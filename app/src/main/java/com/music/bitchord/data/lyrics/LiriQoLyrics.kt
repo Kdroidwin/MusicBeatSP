@@ -82,16 +82,50 @@ internal object LiriQoLyrics {
         val artistMatch = response("", title, artist, 0L, null, full = true)
             ?.let { candidatesForProvider(it, providerId, title, artist, album, durationMs) }
             .orEmpty()
-        if (artistMatch.isNotEmpty() || artist.isBlank()) return@withContext artistMatch
+        if (artistMatch.isNotEmpty()) return@withContext artistMatch
 
         // Provider catalogues don't always agree with local artist credits
         // (multi-artist separators, aliases, or featured artists). If that
         // exact query yields no candidate for this provider, retry by title
         // alone; the search sheet still shows its title/artist match score so
         // the user can distinguish alternate recordings.
-        response("", title, "", 0L, null, full = true)
-            ?.let { candidatesForProvider(it, providerId, title, artist, album, durationMs) }
-            .orEmpty()
+        if (artist.isNotBlank()) {
+            val titleMatch = response("", title, "", 0L, null, full = true)
+                ?.let { candidatesForProvider(it, providerId, title, artist, album, durationMs) }
+                .orEmpty()
+            if (titleMatch.isNotEmpty()) return@withContext titleMatch
+        }
+
+        // The aggregate API only returns providers that found a match. Its
+        // Apple adapter can miss tracks that the app's existing Apple TTML
+        // endpoint recognizes, so keep this source useful with that native
+        // fallback instead of reporting an empty provider search.
+        if (sourceId == "liriqo_apple_music") {
+            val lines = BetterLyrics.lyrics(title, artist, durationMs = 0L, album = null)
+                ?.takeIf { it.isNotEmpty() }
+                ?: return@withContext emptyList()
+            val synced = if (lines.any { it.isWordSynced || it.background?.isWordSynced == true }) {
+                lines.toEnhancedLrc()
+            } else {
+                lines.toLrc()
+            }.takeIf(String::isNotBlank)
+            val plain = lines.joinToString("\n") { it.text }.takeIf(String::isNotBlank)
+            if (synced.isNullOrBlank() && plain.isNullOrBlank()) return@withContext emptyList()
+            return@withContext listOf(
+                SearchCandidate(
+                    id = "apple-music:${title.take(180)}:${artist.take(180)}",
+                    title = title.take(512),
+                    artist = artist.take(512),
+                    album = album?.take(512),
+                    durationSeconds = durationMs.coerceAtLeast(0L).div(1000L)
+                        .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                    provider = "Apple Music",
+                    syncedLyrics = synced,
+                    plainLyrics = plain,
+                ),
+            )
+        }
+        emptyList()
     }
 
     private fun candidatesForProvider(
@@ -105,7 +139,11 @@ internal object LiriQoLyrics {
         val metadata = response["metadata"] as? JsonObject
         return tracks(response)
             .asSequence()
-            .filter { it.string("provider")?.equals(providerId, ignoreCase = true) == true }
+            // The public API has used both its canonical ID and short aliases
+            // ("apple_music" / "apple") across normalized response versions.
+            // Compare canonical identities so a valid provider row isn't
+            // silently discarded by a spelling change upstream.
+            .filter { canonicalProviderId(it.string("provider")) == providerId }
             .take(80)
             // One malformed track must not discard other valid candidates
             // from the same provider response.
@@ -152,7 +190,7 @@ internal object LiriQoLyrics {
                         artist = resultArtist.take(512),
                         album = resultAlbum?.take(512),
                         durationSeconds = resultDuration.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
-                        provider = track.string("upstreamProvider") ?: providerId,
+                        provider = displayProviderName(track.string("upstreamProvider") ?: providerId),
                         syncedLyrics = syncedLyrics,
                         plainLyrics = plainLyrics,
                     )
@@ -275,6 +313,29 @@ internal object LiriQoLyrics {
 
     private fun comparableText(value: String): String =
         Normalizer.normalize(value, Normalizer.Form.NFC).filterNot(Char::isWhitespace)
+
+    private fun canonicalProviderId(value: String?): String? {
+        val normalized = value
+            ?.trim()
+            ?.lowercase()
+            ?.replace(Regex("[^a-z0-9]+"), "_")
+            ?.trim('_')
+            ?: return null
+        return when (normalized) {
+            "apple", "apple_music", "apple_music_liriqo" -> "apple_music_liriqo"
+            "migu", "migu_music" -> "migu"
+            "kuwo", "kuwo_music" -> "kuwo"
+            else -> normalized
+        }
+    }
+
+    private fun displayProviderName(value: String): String =
+        when (canonicalProviderId(value)) {
+            "apple_music_liriqo" -> "Apple Music"
+            "migu" -> "Migu"
+            "kuwo" -> "Kuwo"
+            else -> value.take(128)
+        }
 
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull

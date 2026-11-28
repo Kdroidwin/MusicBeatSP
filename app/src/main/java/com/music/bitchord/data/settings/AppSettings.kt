@@ -4742,6 +4742,7 @@ object AppSettings {
                 .putBoolean(KEY_JOYSOUND_LYRICS_SOURCE_MIGRATED, true)
                 .putBoolean(KEY_HEURISTIC_CHARACTER_SYNC_SOURCE_MIGRATED, true)
                 .putBoolean(KEY_LIRIQO_LYRICS_SOURCES_MIGRATED, true)
+                .putBoolean(KEY_LIRIQO_APPLE_MIGU_DEFAULTS_MIGRATED, true)
                 .apply()
             return allSources.toSet()
         }
@@ -4795,13 +4796,27 @@ object AppSettings {
             changed = ids.add("liriqo_migu") || changed
             edit.putBoolean(KEY_LIRIQO_LYRICS_SOURCES_MIGRATED, true)
         }
+        // A previous build could persist only Kuwo as enabled while the
+        // Apple/Migu LiriQo rows were not yet working. Bring the sibling
+        // sources along once for users who have already opted into this
+        // provider family. They remain individually switchable afterwards.
+        if (!prefs.getBoolean(KEY_LIRIQO_APPLE_MIGU_DEFAULTS_MIGRATED, false) &&
+            "liriqo_kuwo" in ids &&
+            allSources.any { it.id == "liriqo_apple_music" } &&
+            allSources.any { it.id == "liriqo_migu" }
+        ) {
+            changed = ids.add("liriqo_apple_music") || changed
+            changed = ids.add("liriqo_migu") || changed
+            edit.putBoolean(KEY_LIRIQO_APPLE_MIGU_DEFAULTS_MIGRATED, true)
+        }
         if (changed || !prefs.getBoolean(KEY_NETEASE_LYRICS_SOURCE_MIGRATED, false) ||
             !prefs.getBoolean(KEY_PETIT_LYRICS_SOURCE_MIGRATED, false) ||
             !prefs.getBoolean(KEY_QQ_MUSIC_LYRICS_SOURCE_MIGRATED, false) ||
             !prefs.getBoolean(KEY_KUGECI_FOLLOWLYRICS_SOURCE_MIGRATED, false) ||
             !prefs.getBoolean(KEY_JOYSOUND_LYRICS_SOURCE_MIGRATED, false) ||
             !prefs.getBoolean(KEY_HEURISTIC_CHARACTER_SYNC_SOURCE_MIGRATED, false) ||
-            !prefs.getBoolean(KEY_LIRIQO_LYRICS_SOURCES_MIGRATED, false)
+            !prefs.getBoolean(KEY_LIRIQO_LYRICS_SOURCES_MIGRATED, false) ||
+            !prefs.getBoolean(KEY_LIRIQO_APPLE_MIGU_DEFAULTS_MIGRATED, false)
         ) {
             if (changed) edit.putString(KEY_LYRICS_SOURCES, ids.joinToString(","))
             edit.apply()
@@ -6428,6 +6443,7 @@ object AppSettings {
     private const val KEY_JOYSOUND_LYRICS_SOURCE_MIGRATED = "joysound_lyrics_source_migrated"
     private const val KEY_HEURISTIC_CHARACTER_SYNC_SOURCE_MIGRATED = "heuristic_character_sync_source_migrated"
     private const val KEY_LIRIQO_LYRICS_SOURCES_MIGRATED = "liriqo_lyrics_sources_migrated"
+    private const val KEY_LIRIQO_APPLE_MIGU_DEFAULTS_MIGRATED = "liriqo_apple_migu_defaults_migrated"
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
     private const val KEY_SHOW_LYRICS_LOGS = "show_lyrics_logs"
     private const val KEY_AUTO_EMBED_LYRICS = "auto_embed_lyrics"
