@@ -96,13 +96,18 @@ internal object LiriQoLyrics {
             if (titleMatch.isNotEmpty()) return@withContext titleMatch
         }
 
-        // The aggregate API only returns providers that found a match. Its
-        // Apple adapter can miss tracks that the app's existing Apple TTML
-        // endpoint recognizes, so keep this source useful with that native
-        // fallback instead of reporting an empty provider search.
+        // The aggregate API only returns providers that found a match. Use
+        // the app's other public Apple Music TTML catalogues as a fallback;
+        // BetterLyrics' old endpoint now requires an API key and silently
+        // returns an error to this keyless client.
         if (sourceId == "liriqo_apple_music") {
-            val lines = BetterLyrics.lyrics(title, artist, durationMs = 0L, album = null)
+            val lines = BiniLyrics.lyrics(title, artist, durationMs = 0L, album = null)
+                ?.lines
                 ?.takeIf { it.isNotEmpty() }
+                ?: LrcRed.lyrics(title, artist, durationMs = 0L)
+                ?.takeIf { it.isNotEmpty() }
+                ?: PaxSenix.lyrics(title, artist, durationMs = 0L, album = null)
+                    ?.takeIf { it.isNotEmpty() }
                 ?: return@withContext emptyList()
             val synced = if (lines.any { it.isWordSynced || it.background?.isWordSynced == true }) {
                 lines.toEnhancedLrc()
@@ -322,10 +327,14 @@ internal object LiriQoLyrics {
             ?.trim('_')
             ?: return null
         return when (normalized) {
-            "apple", "apple_music", "apple_music_liriqo" -> "apple_music_liriqo"
+            "apple" -> "apple_music_liriqo"
             "migu", "migu_music" -> "migu"
             "kuwo", "kuwo_music" -> "kuwo"
-            else -> normalized
+            else -> if (normalized == "apple_music" || normalized.startsWith("apple_music_")) {
+                "apple_music_liriqo"
+            } else {
+                normalized
+            }
         }
     }
 
