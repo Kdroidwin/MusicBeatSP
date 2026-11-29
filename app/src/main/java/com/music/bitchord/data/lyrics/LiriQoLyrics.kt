@@ -79,6 +79,14 @@ internal object LiriQoLyrics {
         if (title.isBlank()) return@withContext emptyList()
         val catalogVariants = mutableListOf<SearchVariant>()
         val attemptedVariants = mutableSetOf<SearchVariant>()
+        val lookupBaseTitle = stripLookupVersionSuffix(title)
+        if (lookupBaseTitle.isNotBlank() && !lookupBaseTitle.equals(title.trim(), ignoreCase = true)) {
+            // Live recordings often add a suffix that is absent from the
+            // provider's studio-track catalogue title. Search the base title
+            // as a fallback, while retaining the original title for scoring
+            // and for the result the user chooses.
+            catalogVariants += SearchVariant(lookupBaseTitle.take(512), artist.take(512))
+        }
 
         fun collectCatalogVariants(response: JsonObject?) {
             if (response == null) return
@@ -420,9 +428,15 @@ internal object LiriQoLyrics {
         Normalizer.normalize(value, Normalizer.Form.NFC).filterNot(Char::isWhitespace)
 
     private fun comparableTitle(value: String): String =
-        Normalizer.normalize(value, Normalizer.Form.NFKC)
+        stripLookupVersionSuffix(value)
             .lowercase(Locale.ROOT)
             .filter(Char::isLetterOrDigit)
+
+    private fun stripLookupVersionSuffix(value: String): String =
+        TRAILING_LIVE_VERSION.replace(
+            Normalizer.normalize(value, Normalizer.Form.NFKC).trim(),
+            "",
+        ).trim()
 
     private fun canonicalProviderId(value: String?): String? {
         val normalized = value
@@ -461,6 +475,10 @@ internal object LiriQoLyrics {
         (this[key] as? JsonPrimitive)?.booleanOrNull
 
     private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+    private val TRAILING_LIVE_VERSION = Regex(
+        """(?:\s*[\(\[]\s*live(?:\s+(?:version|ver\.?)\s*)?[\)\]]|\s*[-–—]\s*live(?:\s+(?:version|ver\.?)\s*)?)\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
     private const val MAX_CATALOG_VARIANT_QUERIES = 2
     private val SOURCE_PROVIDER_IDS = mapOf(
         "liriqo_apple_music" to "apple_music_liriqo",
