@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.text.Normalizer
+import java.util.Locale
 
 /** Native normalized LiriQo client. Raw Kuwo/Migu payloads are decoded server-side. */
 internal object LiriQoLyrics {
@@ -36,6 +37,8 @@ internal object LiriQoLyrics {
         val syncedLyrics: String?,
         val plainLyrics: String?,
     )
+
+    private data class SearchVariant(val title: String, val artist: String)
 
     private val mutex = Mutex()
     private val cache = LinkedHashMap<String, Cached>()
@@ -74,15 +77,75 @@ internal object LiriQoLyrics {
     ): List<SearchCandidate> = withContext(Dispatchers.IO) {
         val providerId = SOURCE_PROVIDER_IDS[sourceId] ?: return@withContext emptyList()
         if (title.isBlank()) return@withContext emptyList()
+        val catalogVariants = mutableListOf<SearchVariant>()
+        val attemptedVariants = mutableSetOf<SearchVariant>()
+
+        fun collectCatalogVariants(response: JsonObject?) {
+            if (response == null) return
+            val metadata = response["metadata"] as? JsonObject
+            val queryTitle = comparableTitle(title)
+            val pairs = buildList {
+                metadata?.let { add(it.string("title") to it.string("artist")) }
+                tracks(response).forEach { track ->
+                    add(
+                        (track.string("title") ?: metadata?.string("title")) to
+                            (track.string("artist") ?: metadata?.string("artist")),
+                    )
+                }
+            }
+            for ((candidateTitle, candidateArtist) in pairs) {
+                val cleanTitle = candidateTitle?.trim()?.take(512).orEmpty()
+                if (cleanTitle.isBlank() || comparableTitle(cleanTitle) != queryTitle) continue
+                val cleanArtist = candidateArtist?.trim()?.take(512).orEmpty().ifBlank { artist }
+                // A catalogue hit can carry the canonical spelling, script, or
+                // artist credit even when the user's local tags do not. Reuse
+                // that same-track metadata to query providers that missed the
+                // original spelling (for example ReaLize vs ReAliZe).
+                val titleVariant = SearchVariant(cleanTitle, artist.take(512))
+                val creditedVariant = SearchVariant(cleanTitle, cleanArtist)
+                for (variant in listOf(titleVariant, creditedVariant)) {
+                    if ((variant.title != title || variant.artist != artist) &&
+                        variant !in catalogVariants && variant !in attemptedVariants
+                    ) {
+                        catalogVariants += variant
+                    }
+                }
+            }
+        }
+
+        suspend fun searchCatalogVariants(): List<SearchCandidate>? {
+            while (catalogVariants.isNotEmpty() && attemptedVariants.size < MAX_CATALOG_VARIANT_QUERIES) {
+                val variant = catalogVariants.removeAt(0)
+                if (!attemptedVariants.add(variant)) continue
+                val variantResponse = response(
+                    videoId = "",
+                    title = variant.title,
+                    artist = variant.artist,
+                    durationMs = 0L,
+                    album = null,
+                    full = true,
+                )
+                collectCatalogVariants(variantResponse)
+                val matches = variantResponse?.let {
+                    candidatesForProvider(it, providerId, title, artist, album, durationMs)
+                }.orEmpty()
+                if (matches.isNotEmpty()) return matches
+            }
+            return null
+        }
+
         // This is a candidate search, so don't let local album/duration tags
         // filter out a valid provider match. Apple Music and Migu often omit
         // those fields or use different album editions. Local metadata is
         // still attached to incomplete candidates below and used by the UI's
         // match-score ranking.
-        val artistMatch = response("", title, artist, 0L, null, full = true)
+        val artistResponse = response("", title, artist, 0L, null, full = true)
+        collectCatalogVariants(artistResponse)
+        val artistMatch = artistResponse
             ?.let { candidatesForProvider(it, providerId, title, artist, album, durationMs) }
             .orEmpty()
         if (artistMatch.isNotEmpty()) return@withContext artistMatch
+        searchCatalogVariants()?.let { return@withContext it }
 
         // Provider catalogues don't always agree with local artist credits
         // (multi-artist separators, aliases, or featured artists). If that
@@ -90,17 +153,20 @@ internal object LiriQoLyrics {
         // alone; the search sheet still shows its title/artist match score so
         // the user can distinguish alternate recordings.
         if (artist.isNotBlank()) {
-            val titleMatch = response("", title, "", 0L, null, full = true)
+            val titleResponse = response("", title, "", 0L, null, full = true)
+            collectCatalogVariants(titleResponse)
+            val titleMatch = titleResponse
                 ?.let { candidatesForProvider(it, providerId, title, artist, album, durationMs) }
                 .orEmpty()
             if (titleMatch.isNotEmpty()) return@withContext titleMatch
+            searchCatalogVariants()?.let { return@withContext it }
         }
 
         // The service's documented free-text Q route uses a separate query
         // matcher from explicit title/artist metadata. Provider coverage can
         // differ between the two, so use it as a final catalogue search
         // before falling back to the app's Apple-specific sources.
-        val queryMatch = response(
+        val queryResponse = response(
             videoId = "",
             title = title,
             artist = "",
@@ -108,22 +174,36 @@ internal object LiriQoLyrics {
             album = null,
             full = true,
             queryText = listOf(title, artist).filter(String::isNotBlank).joinToString(" "),
-        )?.let { candidatesForProvider(it, providerId, title, artist, album, durationMs) }.orEmpty()
+        )
+        collectCatalogVariants(queryResponse)
+        val queryMatch = queryResponse
+            ?.let { candidatesForProvider(it, providerId, title, artist, album, durationMs) }
+            .orEmpty()
         if (queryMatch.isNotEmpty()) return@withContext queryMatch
+        searchCatalogVariants()?.let { return@withContext it }
 
         // The aggregate API only returns providers that found a match. Use
         // the app's other public Apple Music TTML catalogues as a fallback;
         // BetterLyrics' old endpoint now requires an API key and silently
         // returns an error to this keyless client.
         if (sourceId == "liriqo_apple_music") {
-            val lines = BiniLyrics.lyrics(title, artist, durationMs = 0L, album = null)
-                ?.lines
-                ?.takeIf { it.isNotEmpty() }
-                ?: LrcRed.lyrics(title, artist, durationMs = 0L)
-                ?.takeIf { it.isNotEmpty() }
-                ?: PaxSenix.lyrics(title, artist, durationMs = 0L, album = null)
+            suspend fun appleFallback(query: SearchVariant): List<LyricLine>? =
+                BiniLyrics.lyrics(query.title, query.artist, durationMs = 0L, album = null)
+                    ?.lines
                     ?.takeIf { it.isNotEmpty() }
-                ?: return@withContext emptyList()
+                    ?: LrcRed.lyrics(query.title, query.artist, durationMs = 0L)
+                        ?.takeIf { it.isNotEmpty() }
+                    ?: PaxSenix.lyrics(query.title, query.artist, durationMs = 0L, album = null)
+                        ?.takeIf { it.isNotEmpty() }
+
+            var lines = appleFallback(SearchVariant(title, artist))
+            if (lines.isNullOrEmpty()) {
+                for (variant in attemptedVariants) {
+                    lines = appleFallback(variant)
+                    if (!lines.isNullOrEmpty()) break
+                }
+            }
+            lines = lines?.takeIf { it.isNotEmpty() } ?: return@withContext emptyList()
             val synced = if (lines.any { it.isWordSynced || it.background?.isWordSynced == true }) {
                 lines.toEnhancedLrc()
             } else {
@@ -339,6 +419,11 @@ internal object LiriQoLyrics {
     private fun comparableText(value: String): String =
         Normalizer.normalize(value, Normalizer.Form.NFC).filterNot(Char::isWhitespace)
 
+    private fun comparableTitle(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFKC)
+            .lowercase(Locale.ROOT)
+            .filter(Char::isLetterOrDigit)
+
     private fun canonicalProviderId(value: String?): String? {
         val normalized = value
             ?.trim()
@@ -376,6 +461,7 @@ internal object LiriQoLyrics {
         (this[key] as? JsonPrimitive)?.booleanOrNull
 
     private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+    private const val MAX_CATALOG_VARIANT_QUERIES = 2
     private val SOURCE_PROVIDER_IDS = mapOf(
         "liriqo_apple_music" to "apple_music_liriqo",
         "liriqo_kuwo" to "kuwo",
