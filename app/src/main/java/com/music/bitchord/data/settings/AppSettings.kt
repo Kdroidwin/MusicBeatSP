@@ -4796,12 +4796,11 @@ object AppSettings {
             changed = ids.add("liriqo_migu") || changed
             edit.putBoolean(KEY_LIRIQO_LYRICS_SOURCES_MIGRATED, true)
         }
-        // A previous build could persist only Kuwo as enabled while the
-        // Apple/Migu LiriQo rows were not yet working. Bring the sibling
-        // sources along once for users who have already opted into this
-        // provider family. They remain individually switchable afterwards.
+        // These sources were added after some installs had already saved a
+        // custom provider list. Include them once in those existing lists so
+        // they are actually searched after upgrade; later user toggles remain
+        // authoritative. Do not make this depend on Kuwo being enabled.
         if (!prefs.getBoolean(KEY_LIRIQO_APPLE_MIGU_DEFAULTS_MIGRATED, false) &&
-            "liriqo_kuwo" in ids &&
             allSources.any { it.id == "liriqo_apple_music" } &&
             allSources.any { it.id == "liriqo_migu" }
         ) {
