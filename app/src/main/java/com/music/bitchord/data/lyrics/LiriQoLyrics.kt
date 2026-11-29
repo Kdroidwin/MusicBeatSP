@@ -96,6 +96,21 @@ internal object LiriQoLyrics {
             if (titleMatch.isNotEmpty()) return@withContext titleMatch
         }
 
+        // The service's documented free-text Q route uses a separate query
+        // matcher from explicit title/artist metadata. Provider coverage can
+        // differ between the two, so use it as a final catalogue search
+        // before falling back to the app's Apple-specific sources.
+        val queryMatch = response(
+            videoId = "",
+            title = title,
+            artist = "",
+            durationMs = 0L,
+            album = null,
+            full = true,
+            queryText = listOf(title, artist).filter(String::isNotBlank).joinToString(" "),
+        )?.let { candidatesForProvider(it, providerId, title, artist, album, durationMs) }.orEmpty()
+        if (queryMatch.isNotEmpty()) return@withContext queryMatch
+
         // The aggregate API only returns providers that found a match. Use
         // the app's other public Apple Music TTML catalogues as a fallback;
         // BetterLyrics' old endpoint now requires an API key and silently
@@ -211,19 +226,24 @@ internal object LiriQoLyrics {
         durationMs: Long,
         album: String?,
         full: Boolean,
+        queryText: String? = null,
     ): JsonObject? = mutex.withLock {
         val key = listOf(title.trim(), artist.trim(), album.orEmpty().trim(), durationMs.coerceAtLeast(0L),
-            videoId.takeIf { VIDEO_ID.matches(it) }.orEmpty(), full).joinToString("\u001f")
+            videoId.takeIf { VIDEO_ID.matches(it) }.orEmpty(), full, queryText.orEmpty().trim()).joinToString("\u001f")
         val now = SystemClock.elapsedRealtime()
         cache[key]?.takeIf { now - it.atMs < CACHE_TTL_MS }?.let { return@withLock it.response }
 
         val url = API.toHttpUrl().newBuilder().apply {
             val validVideoId = videoId.takeIf(VIDEO_ID::matches)
             if (validVideoId != null) addQueryParameter("v", validVideoId)
-            addQueryParameter("title", title.take(512))
-            if (artist.isNotBlank()) addQueryParameter("artist", artist.take(512))
-            if (durationMs > 0) addQueryParameter("duration", (durationMs / 1000L).coerceAtLeast(1L).toString())
-            if (!album.isNullOrBlank()) addQueryParameter("album", album.take(512))
+            if (!queryText.isNullOrBlank()) {
+                addQueryParameter("Q", queryText.take(512))
+            } else {
+                addQueryParameter("title", title.take(512))
+                if (artist.isNotBlank()) addQueryParameter("artist", artist.take(512))
+                if (durationMs > 0) addQueryParameter("duration", (durationMs / 1000L).coerceAtLeast(1L).toString())
+                if (!album.isNullOrBlank()) addQueryParameter("album", album.take(512))
+            }
             if (full) addQueryParameter("full", "1")
         }.build().toString()
         val parsed = lyricsGet(url, timeoutSeconds = if (full) 20L else 10L)
