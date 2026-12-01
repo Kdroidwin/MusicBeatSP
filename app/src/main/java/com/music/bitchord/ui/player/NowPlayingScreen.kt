@@ -7355,6 +7355,7 @@ private fun InlineQueue(
     val queueHeadingMusicNoteIcon by AppSettings.queueHeadingMusicNoteIcon.collectAsStateWithLifecycle()
     val queueHeadingItalicPlayQueue by AppSettings.queueHeadingItalicPlayQueue.collectAsStateWithLifecycle()
     val useTrashForClear by AppSettings.queueClearTrashIcon.collectAsStateWithLifecycle()
+    val hideAutoPlayQueueDescription by AppSettings.hideAutoPlayQueueDescription.collectAsStateWithLifecycle()
     val manageQueueDescription = stringResource(R.string.manage_queues)
     val listState = rememberLazyListState()
     val keepScroll = remember(listState) { keepScrollInList(listState) }
@@ -7582,15 +7583,17 @@ private fun InlineQueue(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White,
                             )
-                            Text(
-                                text = when {
-                                    autoplayStart < queue.size -> stringResource(R.string.autoplay_queue_description)
-                                    autoplayEnabled -> stringResource(R.string.autoplay_empty_description)
-                                    else -> stringResource(R.string.autoplay_disabled_description)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.55f),
-                            )
+                            if (!hideAutoPlayQueueDescription) {
+                                Text(
+                                    text = when {
+                                        autoplayStart < queue.size -> stringResource(R.string.autoplay_queue_description)
+                                        autoplayEnabled -> stringResource(R.string.autoplay_empty_description)
+                                        else -> stringResource(R.string.autoplay_disabled_description)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.55f),
+                                )
+                            }
                         }
                         Switch(
                             checked = autoplayEnabled,

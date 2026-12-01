@@ -29,6 +29,10 @@ data class ArtistSignature(
     val aspect: Float,
     /** Lowercased asset format (`svg`, `png`, …); "" when unknown. */
     val format: String = "",
+    /** Keep colours for a user image or Apple editorial logo instead of recolouring signature ink. */
+    val preserveOriginalColors: Boolean = false,
+    /** Optional solid backdrop for an editorial logo supplied by its catalogue page. */
+    val backgroundArgb: Int? = null,
 )
 
 /**

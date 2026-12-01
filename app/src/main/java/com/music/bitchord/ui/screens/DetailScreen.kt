@@ -418,6 +418,11 @@ private fun ArtistHero(
     Box(Modifier.fillMaxWidth()) {
         var showArtistOptions by remember(title, hasCustomArtwork) { mutableStateOf(false) }
         Box(Modifier.fillMaxWidth().height(artHeight)) {
+            val heroActionSurface = if (glassActions && isGlassSupported()) {
+                Modifier.liquidGlass(CircleShape)
+            } else {
+                Modifier.background(Color.Black.copy(alpha = 0.46f), CircleShape)
+            }
             if (onChangeArtwork != null) {
                 Row(
                     modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
@@ -427,7 +432,7 @@ private fun ArtistHero(
                         Box {
                             IconButton(
                                 onClick = { showArtistOptions = true },
-                                modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.46f)),
+                                modifier = Modifier.size(44.dp).clip(CircleShape).then(heroActionSurface),
                             ) {
                                 Icon(
                                     Icons.Rounded.MoreVert,
@@ -459,7 +464,7 @@ private fun ArtistHero(
                     }
                     IconButton(
                         onClick = onChangeArtwork,
-                        modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.46f)),
+                        modifier = Modifier.size(44.dp).clip(CircleShape).then(heroActionSurface),
                     ) {
                         Icon(
                             Icons.Rounded.Edit,
@@ -471,7 +476,7 @@ private fun ArtistHero(
                     if (hasCustomArtwork && onResetArtwork != null) {
                         IconButton(
                             onClick = onResetArtwork,
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.46f)),
+                            modifier = Modifier.size(44.dp).clip(CircleShape).then(heroActionSurface),
                         ) {
                             Icon(
                                 Icons.Rounded.Delete,

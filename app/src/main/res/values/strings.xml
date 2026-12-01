@@ -629,6 +629,8 @@
     <string name="autoplay_queue_description">Similar music, selected to play next</string>
     <string name="autoplay_empty_description">Similar music will keep playing</string>
     <string name="autoplay_disabled_description">Tap to add similar music after this queue</string>
+    <string name="hide_autoplay_queue_description">Hide the AutoPlay queue description</string>
+    <string name="hide_autoplay_queue_description_subtitle">Hide the explanatory line below AutoPlay in the queue. Off by default.</string>
     <string name="video_audio_version_unavailable">No matching audio version was found</string>
     <string name="high_quality_upgrading">High quality, upgrading</string>
     <string name="upgrading_quality">Upgrading quality</string>
@@ -1314,6 +1316,15 @@
     <string name="playlist_detail_action_order">Playlist detail action order</string>
     <string name="playlist_detail_action_order_subtitle">Choose the left-to-right order of the actions above playlist tracks.</string>
     <string name="playlist_detail_action_order_row_subtitle">Use the arrows to move this action.</string>
+    <string name="playlist_detail_liquid_glass_buttons">Liquid Glass playlist controls</string>
+    <string name="playlist_detail_liquid_glass_buttons_subtitle">Use translucent glass surfaces for shuffle, view, reorder, and playback settings. On by default.</string>
+    <string name="playlist_detail_large_play_button">Larger playlist Play button</string>
+    <string name="playlist_detail_large_play_button_subtitle">Make only the playlist Play button about one and a half times larger. On by default.</string>
+    <string name="playlist_artwork_brightness">Playlist artwork background brightness</string>
+    <string name="playlist_artwork_brightness_subtitle">Adjust the artwork-derived background wash for playlists.</string>
+    <string name="playlist_artwork_brightness_light">Brighter</string>
+    <string name="playlist_artwork_brightness_medium">Medium</string>
+    <string name="playlist_artwork_brightness_dark">Darker</string>
     <string name="playlist_action_view_type">View type</string>
     <string name="smart_playlists_enabled">Smart playlists</string>
     <string name="smart_playlists_enabled_subtitle">Enable rule-based playlists for your local music library. Off by default.</string>
@@ -1399,7 +1410,7 @@
     <string name="artist_deezer_artwork_enabled">Use Deezer as an artist-image fallback</string>
     <string name="artist_deezer_artwork_enabled_subtitle">If YouTube Music has no matching artist image, allow a Deezer portrait lookup. User-selected images and YouTube Music images take priority.</string>
     <string name="artist_signatures">Artist signatures</string>
-    <string name="artist_signatures_subtitle">Show handwritten signatures on local artist pages. Configure a signature API URL to use this feature.</string>
+    <string name="artist_signatures_subtitle">Use a saved local artist image first, then a verified Apple Music logo, with the optional API as fallback.</string>
     <string name="artist_signatures_url">Signature API URL</string>
     <string name="artist_signatures_url_hint">https://signatures.example.com</string>
     <string name="artist_signatures_test">Test connection</string>
