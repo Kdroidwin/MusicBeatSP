@@ -1,7 +1,11 @@
 package com.music.bitchord.data.lyrics
 
 import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -16,10 +20,11 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.text.Normalizer
 import java.util.Locale
 
-/** Native normalized LiriQo client. Raw Kuwo/Migu payloads are decoded server-side. */
+/** LiriQo lyrics client, with storefront and direct Migu catalog search fallbacks. */
 internal object LiriQoLyrics {
     private const val API = "https://api.liriqo-alfarrizi.my.id/v1/lyrics"
     private const val CACHE_TTL_MS = 20_000L
@@ -77,6 +82,16 @@ internal object LiriQoLyrics {
     ): List<SearchCandidate> = withContext(Dispatchers.IO) {
         val providerId = SOURCE_PROVIDER_IDS[sourceId] ?: return@withContext emptyList()
         if (title.isBlank()) return@withContext emptyList()
+
+        // LiriQo's aggregate does not consistently include Migu for Japanese
+        // tracks even when Migu itself has the song. Query Migu's public song
+        // catalogue directly first; if it is unavailable, continue through
+        // the existing LiriQo fallbacks below.
+        if (sourceId == "liriqo_migu") {
+            searchMigu(title, artist, durationMs).takeIf { it.isNotEmpty() }?.let {
+                return@withContext it
+            }
+        }
         val catalogVariants = mutableListOf<SearchVariant>()
         val attemptedVariants = mutableSetOf<SearchVariant>()
         val lookupBaseTitle = stripLookupVersionSuffix(title)
@@ -154,6 +169,30 @@ internal object LiriQoLyrics {
             .orEmpty()
         if (artistMatch.isNotEmpty()) return@withContext artistMatch
         searchCatalogVariants()?.let { return@withContext it }
+
+        // Apple's Japanese storefront often indexes a track under its Japanese
+        // title while the lyrics catalogue only knows the English storefront
+        // spelling. Resolve the same Apple track ID through iTunes' US
+        // storefront, then retry LiriQo with that localized title and artist.
+        // This is only a fallback for the Apple provider; the normal Japanese
+        // query remains first and all results still come from LiriQo's Apple
+        // Music provider.
+        if (sourceId == "liriqo_apple_music" && title.any { it.code > 0x7F }) {
+            for (variant in appleCatalogAliases(title, artist, durationMs).take(MAX_APPLE_ALIAS_QUERIES)) {
+                val aliasResponse = response(
+                    videoId = "",
+                    title = variant.title,
+                    artist = variant.artist,
+                    durationMs = 0L,
+                    album = null,
+                    full = true,
+                )
+                val aliasMatches = aliasResponse?.let {
+                    candidatesForProvider(it, providerId, title, artist, album, durationMs)
+                }.orEmpty()
+                if (aliasMatches.isNotEmpty()) return@withContext aliasMatches
+            }
+        }
 
         // Provider catalogues don't always agree with local artist credits
         // (multi-artist separators, aliases, or featured artists). If that
@@ -342,6 +381,191 @@ internal object LiriQoLyrics {
         parsed
     }
 
+    /** Resolve Apple catalog spellings across storefronts for Japanese lyrics searches. */
+    private suspend fun appleCatalogAliases(
+        title: String,
+        artist: String,
+        durationMs: Long,
+    ): List<SearchVariant> {
+        val queryTitle = stripLookupVersionSuffix(title).trim().take(512)
+        val queryArtist = artist.trim().take(512)
+        if (queryTitle.isBlank() || queryArtist.isBlank()) return emptyList()
+
+        val searchUrl = "https://itunes.apple.com/search".toHttpUrl().newBuilder()
+            .addQueryParameter("term", "$queryTitle $queryArtist")
+            .addQueryParameter("entity", "song")
+            .addQueryParameter("limit", "30")
+            .addQueryParameter("country", "jp")
+            .build()
+        val searchRoot = lyricsGet(searchUrl.toString(), timeoutSeconds = 8L)
+            ?.let { runCatching { lyricsJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+            ?: return emptyList()
+        val wantedTitle = comparableTitle(queryTitle)
+        val wantedArtist = comparableMetadata(queryArtist)
+        if (wantedTitle.isBlank() || wantedArtist.isBlank()) return emptyList()
+
+        val trackIds = ((searchRoot["results"] as? JsonArray).orEmpty())
+            .mapNotNull { it as? JsonObject }
+            .mapIndexedNotNull { index, track ->
+                val trackTitle = track.string("trackName")?.take(512).orEmpty()
+                val trackArtist = track.string("artistName")?.take(512).orEmpty()
+                val normalizedTitle = comparableTitle(trackTitle)
+                val normalizedArtist = comparableMetadata(trackArtist)
+                val hasTitle = normalizedTitle == wantedTitle || normalizedTitle.startsWith(wantedTitle)
+                val hasArtist = normalizedArtist == wantedArtist ||
+                    normalizedArtist.startsWith(wantedArtist) || wantedArtist.startsWith(normalizedArtist)
+                val isNonSongVersion = NON_LYRICAL_TRACK_VERSION.containsMatchIn(trackTitle)
+                if (!hasTitle || !hasArtist || isNonSongVersion) return@mapIndexedNotNull null
+                val trackId = track.long("trackId")?.takeIf { it > 0L } ?: return@mapIndexedNotNull null
+                val duration = track.long("trackTimeMillis") ?: 0L
+                AppleSearchTrack(trackId, duration, index)
+            }
+            .distinctBy(AppleSearchTrack::id)
+            .sortedWith(
+                compareBy<AppleSearchTrack> {
+                    if (durationMs > 0L && it.durationMs > 0L) {
+                        kotlin.math.abs(it.durationMs - durationMs)
+                    } else {
+                        0L
+                    }
+                }.thenBy(AppleSearchTrack::index),
+            )
+            .take(MAX_APPLE_ALIAS_QUERIES)
+
+        return trackIds.mapNotNull { track ->
+            val lookupUrl = "https://itunes.apple.com/lookup".toHttpUrl().newBuilder()
+                .addQueryParameter("id", track.id.toString())
+                .addQueryParameter("country", "us")
+                .build()
+            val lookupRoot = lyricsGet(lookupUrl.toString(), timeoutSeconds = 8L)
+                ?.let { runCatching { lyricsJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+                ?: return@mapNotNull null
+            val localizedTrack = ((lookupRoot["results"] as? JsonArray).orEmpty())
+                .firstOrNull() as? JsonObject
+                ?: return@mapNotNull null
+            val localizedTitle = localizedTrack.string("trackName")?.trim()?.take(512).orEmpty()
+            val localizedArtist = localizedTrack.string("artistName")?.trim()?.take(512).orEmpty()
+            if (localizedTitle.isBlank() || localizedArtist.isBlank()) return@mapNotNull null
+            SearchVariant(localizedTitle, localizedArtist)
+        }.distinct()
+    }
+
+    /** Query Migu's catalogue directly when its aggregate provider omits a result. */
+    private suspend fun searchMigu(
+        title: String,
+        artist: String,
+        durationMs: Long,
+    ): List<SearchCandidate> {
+        val query = title.trim().take(256)
+        if (query.isBlank()) return emptyList()
+        val url = MIGU_SEARCH_API.toHttpUrl().newBuilder()
+            .addQueryParameter("text", query)
+            .addQueryParameter("pageNo", "1")
+            .addQueryParameter("pageSize", MAX_MIGU_SEARCH_RESULTS.toString())
+            .addQueryParameter("isCopyright", "1")
+            .addQueryParameter("sort", "1")
+            .addQueryParameter("searchSwitch", MIGU_SEARCH_SWITCH)
+            .build()
+        val root = lyricsGet(url.toString(), headers = MIGU_HEADERS, timeoutSeconds = 8L)
+            ?.let { runCatching { lyricsJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+            ?: return emptyList()
+        if (root.string("code") != "000000") return emptyList()
+        val data = root["songResultData"] as? JsonObject ?: return emptyList()
+        val wanted = comparableMetadata(query)
+        if (wanted.isBlank()) return emptyList()
+        val queryIsLive = isLiveRecording(query)
+        val tracks = (data["result"] as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .mapNotNull { track ->
+                val trackTitle = track.string("name")?.trim()?.take(512).orEmpty()
+                val normalized = comparableMetadata(trackTitle)
+                val metadata = listOf(trackTitle, track["tags"]?.toString().orEmpty()).joinToString(" ")
+                if (trackTitle.isBlank() ||
+                    !(normalized == wanted || normalized.startsWith(wanted)) ||
+                    isLiveRecording(metadata) != queryIsLive ||
+                    NON_LYRICAL_TRACK_VERSION.containsMatchIn(metadata)
+                ) {
+                    null
+                } else {
+                    track
+                }
+            }
+            .distinctBy { it.string("copyrightId") ?: it.string("contentId") ?: it.string("name") }
+            .sortedBy { track ->
+                if (comparableMetadata(track.string("name").orEmpty()) == wanted) 0 else 1
+            }
+            .take(MAX_MIGU_LYRIC_FETCHES)
+        if (tracks.isEmpty()) return emptyList()
+
+        return coroutineScope {
+            tracks.mapIndexed { index, track ->
+                async {
+                    try {
+                        val lyricUrl = track.string("lyricUrl")
+                            ?.toHttpUrlOrNull()
+                            ?.takeIf {
+                                it.isHttps && it.host == MIGU_LYRIC_HOST && it.port == 443 &&
+                                    it.username.isEmpty() && it.password.isEmpty()
+                            }
+                            ?.toString()
+                            ?: return@async null
+                        val raw = lyricsGet(lyricUrl, headers = MIGU_HEADERS, timeoutSeconds = 8L)
+                            ?.takeIf(String::isNotBlank)
+                            ?: return@async null
+                        val lines = ProviderLyrics.parse(raw)
+                            ?.filterNot { isMiguMetadataLine(it.text) }
+                            ?.takeIf { it.isNotEmpty() }
+                            ?: return@async null
+                        val synced = lines.toLrc().takeIf(String::isNotBlank)
+                        val plain = lines.joinToString("\n") { it.text }.takeIf(String::isNotBlank)
+                        if (synced.isNullOrBlank() && plain.isNullOrBlank()) return@async null
+
+                        val singer = ((track["singers"] as? JsonArray).orEmpty())
+                            .mapNotNull { (it as? JsonObject)?.string("name") }
+                            .joinToString(", ")
+                        val album = ((track["albums"] as? JsonArray).orEmpty())
+                            .firstOrNull() as? JsonObject
+                        val resultDuration = track.long("duration")
+                            ?: lines.maxOfOrNull(LyricLine::timeMs)?.div(1000L)
+                                ?.takeIf { it > 0L }
+                                ?.plus(5L)
+                            ?: durationMs.coerceAtLeast(0L).div(1000L)
+                        SearchCandidate(
+                            id = (track.string("copyrightId") ?: track.string("contentId")
+                                ?: "migu:${track.string("name")}:$index").take(512),
+                            title = (track.string("name") ?: title).take(512),
+                            // Migu uses a Chinese transliteration for some
+                            // Japanese artists. Preserve the user's catalogue
+                            // credit so the result remains recognizable and
+                            // receives a fair metadata match score.
+                            artist = artist.ifBlank { singer }.take(512),
+                            album = album?.string("name")?.take(512),
+                            durationSeconds = resultDuration.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                            provider = "Migu",
+                            syncedLyrics = synced,
+                            plainLyrics = plain,
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+    }
+
+    private fun isMiguMetadataLine(value: String): Boolean {
+        val withoutTimestamp = LRC_TIMESTAMP_PREFIX.replaceFirst(value.trim(), "").trim()
+        return MIGU_METADATA_LABEL.containsMatchIn(withoutTimestamp)
+    }
+
+    private fun isLiveRecording(value: String): Boolean {
+        val normalized = value.lowercase(Locale.ROOT)
+        return normalized.contains("live") || TOUR_VERSION.containsMatchIn(normalized) ||
+            normalized.contains("ライブ") || normalized.contains("ライヴ") || normalized.contains("现场")
+    }
+
     private fun tracks(response: JsonObject): List<JsonObject> {
         val candidates = (response["tracks"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
         val primary = response["primary"] as? JsonObject
@@ -432,6 +656,11 @@ internal object LiriQoLyrics {
             .lowercase(Locale.ROOT)
             .filter(Char::isLetterOrDigit)
 
+    private fun comparableMetadata(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFKC)
+            .lowercase(Locale.ROOT)
+            .filter(Char::isLetterOrDigit)
+
     private fun stripLookupVersionSuffix(value: String): String =
         TRAILING_LIVE_VERSION.replace(
             Normalizer.normalize(value, Normalizer.Form.NFKC).trim(),
@@ -479,7 +708,31 @@ internal object LiriQoLyrics {
         """(?:\s*[\(\[]\s*live(?:\s+(?:version|ver\.?)\s*)?[\)\]]|\s*[-–—]\s*live(?:\s+(?:version|ver\.?)\s*)?)\s*$""",
         RegexOption.IGNORE_CASE,
     )
+    private val NON_LYRICAL_TRACK_VERSION = Regex(
+        """(?i)(?:backing\s*track|instrumental|karaoke|no\s*guide|off\s*vocal|オフボーカル|カラオケ|インスト)""",
+    )
+    private val LRC_TIMESTAMP_PREFIX = Regex("""^\[\d{1,3}:\d{2}(?:\.\d{1,3})?]\s*""")
+    private val MIGU_METADATA_LABEL = Regex(
+        """(?i)^(?:(?:歌曲名|歌手名|歌名|歌手|作词|作曲|编曲|演唱|填词|谱曲)\s*(?::|：)?\s*.*|(?:title|artist|composer|lyricist|lyrics?)\s*[:：].*)$""",
+    )
+    private val TOUR_VERSION = Regex("""(?i)\btour\b""")
+    private const val MIGU_SEARCH_API = "https://c.musicapp.migu.cn/v1.0/content/search_all.do"
+    private const val MIGU_LYRIC_HOST = "d.musicapp.migu.cn"
+    private const val MIGU_SEARCH_SWITCH = "{\"song\":1,\"album\":0,\"singer\":0,\"tagSong\":1,\"mvSong\":0,\"bestShow\":1}"
+    private const val MAX_MIGU_SEARCH_RESULTS = 30
+    private const val MAX_MIGU_LYRIC_FETCHES = 5
+    private val MIGU_HEADERS = mapOf(
+        "Accept" to "application/json, text/plain, */*",
+        "Origin" to "https://h5.nf.migu.cn",
+        "Referer" to "https://h5.nf.migu.cn/",
+        "ua" to "Android_migu",
+        "version" to "6.8.8",
+        "channel" to "014021I",
+        "subchannel" to "014021I",
+    )
+    private data class AppleSearchTrack(val id: Long, val durationMs: Long, val index: Int)
     private const val MAX_CATALOG_VARIANT_QUERIES = 2
+    private const val MAX_APPLE_ALIAS_QUERIES = 2
     private val SOURCE_PROVIDER_IDS = mapOf(
         "liriqo_apple_music" to "apple_music_liriqo",
         "liriqo_kuwo" to "kuwo",
