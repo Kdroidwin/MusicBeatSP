@@ -88,7 +88,7 @@ fun LibraryPlaylistCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+        color = Color.Transparent,
         shape = RoundedCornerShape(20.dp),
     ) {
         Column(

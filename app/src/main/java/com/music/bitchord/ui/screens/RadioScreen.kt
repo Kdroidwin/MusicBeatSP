@@ -797,7 +797,6 @@ fun RadioScreen(
                 items(stations, key = { it.id }) { item ->
                     RadioStationRow(
                         station = item,
-                        amoledBlack = amoledBlack,
                         isPlaying = item.id == playingStationId,
                         isStarting = item.id == startingStationId,
                         onDetails = { stationDetail = item },
@@ -1130,7 +1129,6 @@ private fun onsenSong(episode: OnsenEpisode, program: OnsenProgram) = Song(
 @Composable
 private fun RadioStationRow(
     station: Station,
-    amoledBlack: Boolean,
     isPlaying: Boolean,
     isStarting: Boolean,
     onDetails: () -> Unit,
@@ -1140,7 +1138,7 @@ private fun RadioStationRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (amoledBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = Color.Transparent,
         ),
     ) {
         Row(
@@ -1150,9 +1148,7 @@ private fun RadioStationRow(
             AsyncImage(
                 model = station.logoUrl,
                 contentDescription = station.name,
-                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(14.dp)).background(
-                    if (amoledBlack) Color.Black else MaterialTheme.colorScheme.surfaceVariant,
-                ),
+                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(14.dp)).background(Color.Transparent),
                 contentScale = ContentScale.Fit,
             )
             Spacer(Modifier.width(14.dp))
