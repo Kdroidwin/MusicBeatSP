@@ -4,6 +4,7 @@ import com.music.bitchord.data.Http
 import kotlinx.serialization.json.Json
 import okhttp3.FormBody
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
@@ -49,6 +50,7 @@ internal fun lyricsGet(
     url: String,
     headers: Map<String, String> = emptyMap(),
     timeoutSeconds: Long = LYRICS_TIMEOUT_SECONDS,
+    maxResponseBytes: Int = MAX_LYRICS_RESPONSE_BYTES,
 ): String? = runCatching {
     val request = Request.Builder().url(url)
         .header("User-Agent", LYRICS_AGENT)
@@ -62,9 +64,45 @@ internal fun lyricsGet(
             .build()
     }
     requestClient.newCall(request).execute().use { response ->
-        if (response.isSuccessful) Http.readBoundedUtf8(response.body, MAX_LYRICS_RESPONSE_BYTES) else null
+        if (response.isSuccessful) Http.readBoundedUtf8(response.body, maxResponseBytes) else null
     }
 }.getOrNull()
+
+/** Status plus a bounded body for Apple catalog requests; a 401 triggers one token refresh. */
+internal data class AppleCatalogHttpResponse(val statusCode: Int, val body: String?)
+
+private val appleCatalogClient by lazy {
+    authenticatedClient.newBuilder()
+        .callTimeout(12, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
+        // Do not forward a short-lived bearer token through redirects.
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+}
+
+/** Apple Catalog transport with an allowlist and no player/WebDAV credentials or cookies. */
+internal fun appleCatalogGet(url: String, bearer: String): AppleCatalogHttpResponse? = runCatching {
+    if (bearer.isBlank()) return null
+    val parsedUrl = url.toHttpUrlOrNull() ?: return null
+    if (!parsedUrl.isHttps || parsedUrl.host !in APPLE_CATALOG_HOSTS) return null
+    val request = Request.Builder().url(parsedUrl)
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36")
+        .header("Accept", "application/json")
+        .header("Authorization", "Bearer $bearer")
+        .header("Origin", "https://music.apple.com")
+        .header("Referer", "https://music.apple.com/")
+        .build()
+    appleCatalogClient.newCall(request).execute().use { response ->
+        if (response.request.url.host !in APPLE_CATALOG_HOSTS || !response.request.url.isHttps) return null
+        AppleCatalogHttpResponse(
+            statusCode = response.code,
+            body = if (response.isSuccessful) Http.readBoundedUtf8(response.body, MAX_LYRICS_RESPONSE_BYTES) else null,
+        )
+    }
+}.getOrNull()
+
+private val APPLE_CATALOG_HOSTS = setOf("amp-api.music.apple.com", "amp-api-edge.music.apple.com")
 
 /** Body of a successful UTF-8 JSON POST, using a slightly longer deadline for catalogue-backed lyrics. */
 internal fun lyricsPostJson(url: String, json: String): String? = runCatching {

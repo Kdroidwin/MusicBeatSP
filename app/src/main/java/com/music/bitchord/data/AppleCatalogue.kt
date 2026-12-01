@@ -71,6 +71,37 @@ object AppleCatalogue {
     }
 
     /**
+     * Credential-free version for optional artwork lookups. `null` means the
+     * catalog could not be checked; `false` is a completed lookup with no
+     * matching title. This distinction keeps transient network errors from
+     * being cached as a permanent artist mismatch.
+     */
+    fun sharesTitlesResult(artistId: Long, keys: Set<String>): Boolean? {
+        if (keys.isEmpty()) return false
+        return try {
+            val request = Request.Builder()
+                .url("https://itunes.apple.com/lookup?id=$artistId&entity=song&limit=200")
+                .header("User-Agent", USER_AGENT)
+                .build()
+            val body = Http.lyricsClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                Http.readBoundedUtf8(response.body, 2 * 1024 * 1024) ?: return null
+            }
+            val rows = runCatching {
+                json.parseToJsonElement(body).jsonObject["results"]?.jsonArray
+            }.getOrNull() ?: return null
+            rows.any { row ->
+                val fields = runCatching { row.jsonObject }.getOrNull() ?: return@any false
+                listOf("trackName", "collectionName").any { field ->
+                    fields[field]?.jsonPrimitive?.content?.let(::titleKey) in keys
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * The titles a YouTube artist page vouches for — its songs and its own
      * releases (`MPRE…` pages). Playlists and other artists on its shelves are
      * not its catalogue.

@@ -13,6 +13,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
@@ -99,12 +100,43 @@ object PaxSenix {
         cachedAppleToken.get() ?: scrapeAppleToken()?.also(cachedAppleToken::set)
     }
 
-    private fun scrapeAppleToken(): String? {
-        val page = lyricsGet("https://music.apple.com/us/new") ?: return null
-        val scriptPath = APPLE_INDEX_SCRIPT.find(page)?.value ?: return null
-        val script = lyricsGet("https://music.apple.com$scriptPath") ?: return null
-        return APPLE_TOKEN.find(script)?.value
+    /** The anonymous web-player bearer is shared with the Apple Catalog artwork lookup. */
+    internal suspend fun appleMusicWebToken(): String? = appleToken()
+
+    /** Refresh only if [expiredToken] is still current, coalescing simultaneous 401 retries. */
+    internal suspend fun refreshAppleMusicWebToken(expiredToken: String): String? = tokenMutex.withLock {
+        if (cachedAppleToken.get() != expiredToken) return@withLock cachedAppleToken.get()
+        cachedAppleToken.set(null)
+        scrapeAppleToken()?.also(cachedAppleToken::set)
     }
+
+    private fun scrapeAppleToken(): String? {
+        val page = lyricsGet(
+            "https://music.apple.com/us/browse",
+            headers = APPLE_WEB_HEADERS,
+            timeoutSeconds = 10,
+            maxResponseBytes = 4 * 1024 * 1024,
+        ) ?: return null
+        val scriptPaths = APPLE_INDEX_SCRIPT.findAll(page).map { it.value }.distinct().take(4).toList()
+        for (scriptPath in scriptPaths) {
+            val script = lyricsGet(
+                "https://music.apple.com$scriptPath",
+                headers = APPLE_WEB_HEADERS,
+                timeoutSeconds = 12,
+                maxResponseBytes = 8 * 1024 * 1024,
+            ) ?: continue
+            val candidates = APPLE_TOKEN.findAll(script).map { it.value }.distinct().toList()
+            (candidates.firstOrNull(::isAppleWebPlayToken) ?: candidates.firstOrNull())?.let { return it }
+        }
+        return null
+    }
+
+    private fun isAppleWebPlayToken(token: String): Boolean = runCatching {
+        val payload = token.split('.').getOrNull(1) ?: return false
+        val paddedPayload = payload + "=".repeat((4 - payload.length % 4) % 4)
+        val json = String(Base64.getUrlDecoder().decode(paddedPayload), Charsets.UTF_8)
+        "\"iss\":\"AMPWebPlay\"" in json || "\"iss\": \"AMPWebPlay\"" in json
+    }.getOrDefault(false)
 
     private fun searchTrackId(
         path: String,
@@ -346,7 +378,11 @@ object PaxSenix {
     private val ARTIST_KEYS = listOf("artistName", "artist_name")
     private val DURATION_KEYS = listOf("durationInMillis", "durationMs", "duration_ms", "duration")
 
-    private val APPLE_INDEX_SCRIPT = Regex("""/assets/index~[^\"]+\.js""")
+    private val APPLE_WEB_HEADERS = mapOf(
+        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+        "Accept" to "text/html,application/javascript,*/*;q=0.8",
+    )
+    private val APPLE_INDEX_SCRIPT = Regex("""/assets/index(?:-legacy)?[~-][A-Za-z0-9_-]+\.js""")
     private val APPLE_TOKEN = Regex("""eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""")
 }
 

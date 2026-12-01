@@ -126,7 +126,7 @@ import com.music.bitchord.data.settings.PlaylistArtworkBrightness
 import com.music.bitchord.data.settings.GridKind
 import com.music.bitchord.data.canvas.ArtistSignature
 import com.music.bitchord.data.canvas.ArtistSignatureRepository
-import com.music.bitchord.data.canvas.AppleArtistArtRepository
+import com.music.bitchord.data.canvas.AppleArtistLogoRepository
 import com.music.bitchord.data.canvas.SignatureInkTransformation
 import com.music.bitchord.feature.artistimage.data.ArtistPageModeStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -231,7 +231,7 @@ private fun rememberArtistSignature(label: String, isArtist: Boolean, songs: Lis
     val enabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val baseUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
     val signatureUpdates by ArtistSignatureRepository.updates.collectAsStateWithLifecycle()
-    val appleUpdates by AppleArtistArtRepository.updates.collectAsStateWithLifecycle()
+    val appleUpdates by AppleArtistLogoRepository.updates.collectAsStateWithLifecycle()
     val artworkUris by ArtistArtworkStore.imageUris.collectAsStateWithLifecycle()
     val localOnlyArtistNames by ArtistPageModeStore.localOnlyArtistNames.collectAsStateWithLifecycle()
     val effectiveBase = remember(enabled, baseUrl) {
@@ -242,16 +242,19 @@ private fun rememberArtistSignature(label: String, isArtist: Boolean, songs: Lis
     val localImage = remember(label, isArtist, artworkUris) {
         if (isArtist) ArtistArtworkStore.imageUriForLibraryArtist(label, artworkUris) else null
     }
-    val appleCacheKey = "library-signature:$identity"
     var signature by remember(label, isArtist, effectiveBase, localImage, enabled, localOnly) {
         mutableStateOf(
             if (!enabled) null
                 else localImage?.let { ArtistSignature(it, aspect = 3f, preserveOriginalColors = true) }
                 ?: if (!localOnly) {
-                    AppleArtistArtRepository.cached(appleCacheKey)?.let { art ->
-                        art.logoUrl?.let {
-                            ArtistSignature(it, art.logoAspect.coerceIn(1f, 12f), "png", true, art.background)
-                        }
+                    AppleArtistLogoRepository.cached(label)?.let { logo ->
+                        ArtistSignature(
+                            logo.imageUrl,
+                            logo.aspect.coerceIn(1f, 12f),
+                            "png",
+                            true,
+                            logo.backgroundArgb,
+                        )
                     } ?: ArtistSignatureRepository.cached(label, effectiveBase)
                 } else null,
         )
@@ -264,9 +267,15 @@ private fun rememberArtistSignature(label: String, isArtist: Boolean, songs: Lis
         // after its catalogue shares one of this artist's local track titles.
         val titles = songs.map { it.title }.filter(String::isNotBlank).distinct()
         if (titles.isNotEmpty()) {
-            val appleArt = AppleArtistArtRepository.artFor(appleCacheKey, label) { titles }
-            signature = appleArt?.logoUrl?.let {
-                ArtistSignature(it, appleArt.logoAspect.coerceIn(1f, 12f), "png", true, appleArt.background)
+            val appleLogo = AppleArtistLogoRepository.logoFor(label, titles)
+            signature = appleLogo?.let {
+                ArtistSignature(
+                    it.imageUrl,
+                    it.aspect.coerceIn(1f, 12f),
+                    "png",
+                    true,
+                    it.backgroundArgb,
+                )
             }
             if (signature != null) return@LaunchedEffect
         }
