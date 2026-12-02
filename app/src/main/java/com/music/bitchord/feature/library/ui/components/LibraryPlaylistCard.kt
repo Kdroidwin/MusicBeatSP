@@ -64,6 +64,8 @@ fun LibraryPlaylistCard(
     onDelete: () -> Unit,
     onChangeCover: () -> Unit = {},
     onResetCover: () -> Unit = {},
+    onChangeLogo: () -> Unit = {},
+    onResetLogo: () -> Unit = {},
     canMoveUp: Boolean = false,
     canMoveDown: Boolean = false,
     onMoveUp: () -> Unit = {},
@@ -149,10 +151,12 @@ fun LibraryPlaylistCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    AutoFitPlaylistName(
+                    PlaylistNameOrLogo(
                         name = playlist.name,
+                        logoUrl = playlist.customLogoUrl,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLogoHeight = 40.dp,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -196,6 +200,22 @@ fun LibraryPlaylistCard(
                                 onChangeCover()
                             },
                         )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.use_playlist_logo)) },
+                            onClick = {
+                                menuOpen = false
+                                onChangeLogo()
+                            },
+                        )
+                        if (!playlist.customLogoUrl.isNullOrBlank()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reset_playlist_logo)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onResetLogo()
+                                },
+                            )
+                        }
                         if (!playlist.customCoverUrl.isNullOrBlank()) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.reset_playlist_cover)) },

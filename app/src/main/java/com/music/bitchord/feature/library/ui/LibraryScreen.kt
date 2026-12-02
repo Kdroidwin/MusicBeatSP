@@ -141,6 +141,7 @@ import coil3.compose.AsyncImage
 import com.music.bitchord.feature.localmusic.ui.components.DrillDownSongList
 import com.music.bitchord.ui.screens.PlaylistPlaybackSettingsDialog
 import com.music.bitchord.feature.localmusic.ui.components.rememberPlaylistCoverPicker
+import com.music.bitchord.feature.localmusic.ui.components.rememberPlaylistLogoPicker
 import com.music.bitchord.ui.components.FastScroller
 import com.music.bitchord.ui.components.SectionIndexer
 import com.music.bitchord.ui.MainViewModel
@@ -371,6 +372,9 @@ fun LibraryScreen(
     }
     val choosePlaylistCover = rememberPlaylistCoverPicker { playlistId, uri ->
         LocalPlaylistStore.setPlaylistCover(playlistId, uri)
+    }
+    val choosePlaylistLogo = rememberPlaylistLogoPicker { playlistId, uri ->
+        LocalPlaylistStore.setPlaylistLogo(playlistId, uri)
     }
 
     LaunchedEffect(savedDownloadRecords) {
@@ -728,6 +732,9 @@ fun LibraryScreen(
     }
     val visibleDrillDownIsSmartPlaylist = remember(playlists, visibleDrillDownPlaylistId) {
         playlists.firstOrNull { it.id == visibleDrillDownPlaylistId }?.smartDefinition != null
+    }
+    val visibleDrillDownPlaylistLogo = remember(playlists, visibleDrillDownPlaylistId) {
+        playlists.firstOrNull { it.id == visibleDrillDownPlaylistId }?.customLogoUrl
     }
     val visibleDrillDownIsFavorites = visibleDrillDownPlaylistId == null &&
         !directPlaylistOpen && visibleDrillDownArt == "favorites"
@@ -1314,6 +1321,7 @@ fun LibraryScreen(
                         onArtistClick = onOpenArtistPage,
                         // Favorites use the same saved, draggable song ordering as a playlist.
                         isPlaylist = visibleDrillDownPlaylistId != null || visibleDrillDownIsFavorites,
+                        playlistLogoUrl = visibleDrillDownPlaylistLogo,
                         prefetchLocalPlaylistAudio = visibleDrillDownPlaylistId != null,
                         showArtworkInList = showPlaylistSongArtwork,
                         showCollectionArtworkInList = visibleDrillDownPlaylistId == null && showCollectionSongArtwork,
@@ -1912,6 +1920,8 @@ fun LibraryScreen(
                             onDeletePlaylist = { LocalPlaylistStore.deletePlaylist(it.id) },
                             onChangePlaylistCover = { choosePlaylistCover(it.id) },
                             onResetPlaylistCover = { LocalPlaylistStore.setPlaylistCover(it.id, null) },
+                            onChangePlaylistLogo = { choosePlaylistLogo(it.id) },
+                            onResetPlaylistLogo = { LocalPlaylistStore.setPlaylistLogo(it.id, null) },
                             onMovePlaylist = { playlist, offset -> LocalPlaylistStore.movePlaylist(playlist.id, offset) },
                             onCreatePlaylist = { showCreateDialog = true },
                             librarySongs = songs,
@@ -1941,6 +1951,8 @@ fun LibraryScreen(
                             onDeletePlaylist = { LocalPlaylistStore.deletePlaylist(it.id) },
                             onChangePlaylistCover = { choosePlaylistCover(it.id) },
                             onResetPlaylistCover = { LocalPlaylistStore.setPlaylistCover(it.id, null) },
+                            onChangePlaylistLogo = { choosePlaylistLogo(it.id) },
+                            onResetPlaylistLogo = { LocalPlaylistStore.setPlaylistLogo(it.id, null) },
                             onMovePlaylist = { playlist, offset -> LocalPlaylistStore.movePlaylist(playlist.id, offset) },
                             onCreatePlaylist = { showCreateDialog = true },
                             librarySongs = songs,

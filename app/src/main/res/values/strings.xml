@@ -74,6 +74,8 @@
     <string name="no_play_history">No listening history yet</string>
     <string name="change_playlist_cover">Change playlist cover</string>
     <string name="reset_playlist_cover">Use automatic cover</string>
+    <string name="use_playlist_logo">Use a logo instead of the playlist name</string>
+    <string name="reset_playlist_logo">Remove the logo and restore the name</string>
     <string name="replaygain">ReplayGain</string>
     <string name="loudness_normalization">Loudness normalization</string>
     <string name="loudness_normalization_subtitle">Reduces loudness differences between streamed tracks when loudness data is available. Local files use ReplayGain separately.</string>

@@ -117,6 +117,18 @@ object LocalPlaylistStore {
         if (changed) persist()
     }
 
+    /** Stores a user-selected title logo separately from the playlist's cover artwork. */
+    fun setPlaylistLogo(id: String, logoUrl: String?) {
+        val normalized = logoUrl?.trim()?.takeIf(String::isNotEmpty)
+        var changed = false
+        _playlists.value = _playlists.value.map { playlist ->
+            if (playlist.id != id || playlist.customLogoUrl == normalized) return@map playlist
+            changed = true
+            playlist.copy(customLogoUrl = normalized)
+        }
+        if (changed) persist()
+    }
+
     fun deletePlaylist(id: String) {
         _playlists.value = _playlists.value.filterNot { it.id == id }
         persist()

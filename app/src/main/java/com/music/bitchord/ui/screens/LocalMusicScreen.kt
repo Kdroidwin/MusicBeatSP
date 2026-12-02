@@ -148,6 +148,7 @@ import com.music.bitchord.feature.localmusic.data.resolveSmartPlaylistSongs
 import com.music.bitchord.feature.localmusic.ui.components.LocalFoldersTab
 import com.music.bitchord.feature.localmusic.ui.components.LocalPlaylistsTab
 import com.music.bitchord.feature.localmusic.ui.components.rememberPlaylistCoverPicker
+import com.music.bitchord.feature.localmusic.ui.components.rememberPlaylistLogoPicker
 import com.music.bitchord.feature.localmusic.ui.components.BlacklistedFoldersSheet
 import com.music.bitchord.feature.localmusic.ui.components.CreatePlaylistDialog
 import com.music.bitchord.feature.localmusic.ui.components.SmartPlaylistEditorDialog
@@ -377,6 +378,9 @@ fun LocalMusicScreen(
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
     val choosePlaylistCover = rememberPlaylistCoverPicker { playlistId, uri ->
         LocalPlaylistStore.setPlaylistCover(playlistId, uri)
+    }
+    val choosePlaylistLogo = rememberPlaylistLogoPicker { playlistId, uri ->
+        LocalPlaylistStore.setPlaylistLogo(playlistId, uri)
     }
     var activeMenuSong by remember { mutableStateOf<Song?>(null) }
     var detailsSong by remember { mutableStateOf<Song?>(null) }
@@ -1370,6 +1374,7 @@ fun LocalMusicScreen(
                             songs = drillDownSongs,
                             isArtist = drillDownIsArtist,
                             isPlaylist = drillDownPlaylistId != null,
+                            playlistLogoUrl = localPlaylists.firstOrNull { it.id == drillDownPlaylistId }?.customLogoUrl,
                             prefetchLocalPlaylistAudio = drillDownPlaylistId != null,
                             showCollectionArtworkInList = showCollectionSongArtwork &&
                                 drillDownPlaylistId == null && (drillDownIsArtist || drillDownFullScreenArtwork),
@@ -1763,6 +1768,8 @@ fun LocalMusicScreen(
                         onDeletePlaylist = { LocalPlaylistStore.deletePlaylist(it.id) },
                         onChangePlaylistCover = { choosePlaylistCover(it.id) },
                         onResetPlaylistCover = { LocalPlaylistStore.setPlaylistCover(it.id, null) },
+                        onChangePlaylistLogo = { choosePlaylistLogo(it.id) },
+                        onResetPlaylistLogo = { LocalPlaylistStore.setPlaylistLogo(it.id, null) },
                         onMovePlaylist = { playlist, offset -> LocalPlaylistStore.movePlaylist(playlist.id, offset) },
                         librarySongs = songs,
                         contentPadding = bodyContentPadding,

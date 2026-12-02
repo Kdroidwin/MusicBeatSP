@@ -20,6 +20,8 @@ data class LocalPlaylist(
     val coverUrl: String? = null,
     /** Optional user-selected image; [coverUrl] remains the automatic track artwork fallback. */
     val customCoverUrl: String? = null,
+    /** Optional user-selected wordmark shown in place of the playlist title. */
+    val customLogoUrl: String? = null,
     /** Imported display tags for playable URIs that are not present in MediaStore. */
     val songMetadata: Map<String, LocalPlaylistSongMetadata> = emptyMap(),
     /** Explicit tag edits; separate from import snapshots so old cached tags never override fresh MediaStore data. */

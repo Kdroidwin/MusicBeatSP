@@ -46,6 +46,7 @@ import coil3.compose.AsyncImage
 import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.feature.library.ui.components.AutoFitPlaylistName
+import com.music.bitchord.feature.library.ui.components.PlaylistNameOrLogo
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.theme.rememberArtworkPalette
@@ -65,6 +66,8 @@ fun LocalPlaylistItem(
     onDelete: () -> Unit,
     onChangeCover: () -> Unit = {},
     onResetCover: () -> Unit = {},
+    onChangeLogo: () -> Unit = {},
+    onResetLogo: () -> Unit = {},
     canMoveUp: Boolean = false,
     canMoveDown: Boolean = false,
     onMoveUp: () -> Unit = {},
@@ -125,10 +128,12 @@ fun LocalPlaylistItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center,
             ) {
-                AutoFitPlaylistName(
+                PlaylistNameOrLogo(
                     name = playlist.name,
+                    logoUrl = playlist.customLogoUrl,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLogoHeight = 36.dp,
                 )
 
                 Text(
@@ -168,6 +173,22 @@ fun LocalPlaylistItem(
                             onChangeCover()
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.use_playlist_logo)) },
+                        onClick = {
+                            menuOpen = false
+                            onChangeLogo()
+                        },
+                    )
+                    if (!playlist.customLogoUrl.isNullOrBlank()) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reset_playlist_logo)) },
+                            onClick = {
+                                menuOpen = false
+                                onResetLogo()
+                            },
+                        )
+                    }
                     if (!playlist.customCoverUrl.isNullOrBlank()) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.reset_playlist_cover)) },

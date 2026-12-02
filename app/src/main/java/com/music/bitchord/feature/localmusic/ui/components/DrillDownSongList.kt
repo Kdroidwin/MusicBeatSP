@@ -135,6 +135,7 @@ import com.music.bitchord.ui.components.FastScroller
 import com.music.bitchord.ui.components.SectionIndexer
 import com.music.bitchord.feature.artistimage.model.ArtistImage
 import com.music.bitchord.feature.artistimage.data.ArtistArtworkStore
+import com.music.bitchord.feature.library.ui.components.PlaylistLogoImage
 import com.music.bitchord.feature.artistimage.util.ArtistSplitter
 import com.music.bitchord.ui.components.ExplicitSongTitle
 import com.music.bitchord.ui.components.SongArtworkImage
@@ -175,6 +176,7 @@ fun DrillDownHeader(
     isArtist: Boolean = false,
     onBack: (() -> Unit)? = null,
     isPlaylist: Boolean = false,
+    playlistLogoUrl: String? = null,
     fullScreenArtwork: Boolean = false,
     preserveArtworkAspectRatio: Boolean = false,
     showArtworkCollage: Boolean = false,
@@ -201,6 +203,7 @@ fun DrillDownHeader(
             label = label,
             songs = songs,
             isPlaylist = isPlaylist || label.equals("Favorites", ignoreCase = true) || artworkUrl == "favorites",
+            playlistLogoUrl = playlistLogoUrl,
             isArtist = isArtist,
             artistSignature = artistSignature,
             artHeight = artHeight,
@@ -218,6 +221,7 @@ fun DrillDownHeader(
             artistSignature = artistSignature,
             onBack = onBack,
             isPlaylist = isPlaylist,
+            playlistLogoUrl = playlistLogoUrl,
             artists = artists,
             onArtistClick = onArtistClick,
             preserveArtworkAspectRatio = preserveArtworkAspectRatio,
@@ -333,6 +337,7 @@ private fun CompactDrillDownHeader(
     artistSignature: ArtistSignature?,
     onBack: (() -> Unit)?,
     isPlaylist: Boolean,
+    playlistLogoUrl: String?,
     artists: List<String>,
     onArtistClick: ((String) -> Unit)?,
     preserveArtworkAspectRatio: Boolean,
@@ -444,6 +449,12 @@ private fun CompactDrillDownHeader(
                 signature = artistSignature,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
+        } else if (isPlaylist && !playlistLogoUrl.isNullOrBlank()) {
+            PlaylistLogoImage(
+                name = label,
+                logoUrl = playlistLogoUrl,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+            )
         } else {
             PlaylistDetailTitle(
                 title = label,
@@ -485,6 +496,7 @@ private fun FullScreenCollectionHeader(
     songs: List<Song>,
     isPlaylist: Boolean,
     isArtist: Boolean,
+    playlistLogoUrl: String?,
     artistSignature: ArtistSignature?,
     artHeight: Dp,
     palette: ArtworkPalette,
@@ -523,6 +535,12 @@ private fun FullScreenCollectionHeader(
         ) {
             if (isArtist && artistSignature != null) {
                 ArtistSignatureImage(artistSignature, Modifier.padding(bottom = 4.dp))
+            } else if (isPlaylist && !playlistLogoUrl.isNullOrBlank()) {
+                PlaylistLogoImage(
+                    name = label,
+                    logoUrl = playlistLogoUrl,
+                    maxLogoHeight = 88.dp,
+                )
             } else {
                 PlaylistDetailTitle(
                     title = label,
@@ -976,6 +994,7 @@ fun DrillDownSongList(
     isSavedToLibrary: Boolean = false,
     onToggleLibrary: (() -> Unit)? = null,
     isPlaylist: Boolean = false,
+    playlistLogoUrl: String? = null,
     isCollectionDetail: Boolean = true,
     prefetchLocalPlaylistAudio: Boolean = false,
     showHistoryArtworkCollage: Boolean = false,
@@ -1217,6 +1236,7 @@ fun DrillDownSongList(
                         isArtist = isArtist,
                         onBack = onBack,
                         isPlaylist = isPlaylist,
+                        playlistLogoUrl = playlistLogoUrl,
                         showArtworkCollage = showHistoryArtworkCollage,
                         fullScreenArtwork = fullScreenArtwork,
                         preserveArtworkAspectRatio = preserveArtworkAspectRatioInCollections && !isArtist,
@@ -1409,6 +1429,7 @@ fun DrillDownSongList(
                         isArtist = isArtist,
                         onBack = onBack,
                         isPlaylist = isPlaylist,
+                        playlistLogoUrl = playlistLogoUrl,
                         showArtworkCollage = showHistoryArtworkCollage,
                         fullScreenArtwork = fullScreenArtwork,
                         preserveArtworkAspectRatio = preserveArtworkAspectRatioInCollections && !isArtist,

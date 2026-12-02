@@ -15,6 +15,19 @@ import androidx.compose.ui.platform.LocalContext
 fun rememberPlaylistCoverPicker(
     onCoverSelected: (playlistId: String, uri: String) -> Unit,
 ): (String) -> Unit {
+    return rememberPlaylistImagePicker(onCoverSelected)
+}
+
+/** Uses the same durable image picker for a playlist title logo. */
+@Composable
+fun rememberPlaylistLogoPicker(
+    onLogoSelected: (playlistId: String, uri: String) -> Unit,
+): (String) -> Unit = rememberPlaylistImagePicker(onLogoSelected)
+
+@Composable
+private fun rememberPlaylistImagePicker(
+    onImageSelected: (playlistId: String, uri: String) -> Unit,
+): (String) -> Unit {
     val context = LocalContext.current
     var pendingPlaylistId by remember { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -27,7 +40,7 @@ fun rememberPlaylistCoverPicker(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             }
-            onCoverSelected(playlistId, uri.toString())
+            onImageSelected(playlistId, uri.toString())
         }
     }
     return remember(launcher) {
