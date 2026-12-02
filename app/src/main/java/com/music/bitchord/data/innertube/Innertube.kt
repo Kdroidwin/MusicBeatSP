@@ -43,6 +43,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.LinkedHashMap
 import java.util.Locale
 
 /**
@@ -531,8 +532,12 @@ object Innertube {
     suspend fun browse(
         browseId: String,
         params: String? = null,
-        language: String = currentLanguage,
-    ): JsonObject = postMusic("browse", language = language, region = currentRegion) {
+        language: String? = null,
+    ): JsonObject = postMusic(
+        "browse",
+        language = language ?: languageForBrowseId(browseId),
+        region = currentRegion,
+    ) {
             put("browseId", browseId)
             params?.let { put("params", it) }
         }
@@ -545,6 +550,7 @@ object Innertube {
      */
     suspend fun browseContinuation(token: String): JsonObject = postMusic(
         endpoint = "browse",
+        language = languageForContinuation(token),
         // The web client passes the token in the body and the older query-string
         // form is still honoured; both are sent so either is enough.
         query = mapOf("ctoken" to token, "continuation" to token, "type" to "next"),
@@ -623,7 +629,7 @@ object Innertube {
     }
 
     suspend fun search(query: String, params: String? = null): JsonObject =
-        postMusic("search", language = currentLanguage) {
+        postMusic("search", language = languageForSearchQuery(query)) {
             put("query", query)
             params?.let { put("params", it) }
         }
@@ -632,7 +638,7 @@ object Innertube {
     suspend fun searchContinuation(token: String): JsonObject = postMusic(
         endpoint = "search",
         query = mapOf("ctoken" to token, "continuation" to token, "type" to "next"),
-        language = currentLanguage,
+        language = languageForContinuation(token),
     ) {
         put("continuation", token)
     }
@@ -1171,6 +1177,80 @@ object Innertube {
     private const val CPN_ALPHABET =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 
+    /**
+     * Search and browse use the language of the query/result route, while the
+     * rest of the app keeps using its selected UI language. This avoids asking
+     * YouTube Music to localize every English artist name into katakana just
+     * because the app UI is Japanese. Keep the route language with returned
+     * browse ids and continuation tokens so opening an artist page does not
+     * switch back to the app locale.
+     */
+    private const val CONTENT_LANGUAGE_CACHE_SIZE = 512
+    private val contentLanguageLock = Any()
+    private val browseIdLanguages = object : LinkedHashMap<String, String>(CONTENT_LANGUAGE_CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>): Boolean =
+            size > CONTENT_LANGUAGE_CACHE_SIZE
+    }
+    private val continuationLanguages = object : LinkedHashMap<String, String>(CONTENT_LANGUAGE_CACHE_SIZE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>): Boolean =
+            size > CONTENT_LANGUAGE_CACHE_SIZE
+    }
+
+    private fun languageForSearchQuery(query: String): String {
+        var hasKana = false
+        var hasHan = false
+        var hasLatin = false
+        query.codePoints().forEach { codePoint ->
+            when (Character.UnicodeScript.of(codePoint)) {
+                Character.UnicodeScript.HIRAGANA,
+                Character.UnicodeScript.KATAKANA -> hasKana = true
+                Character.UnicodeScript.HAN -> hasHan = true
+                Character.UnicodeScript.LATIN -> hasLatin = true
+                else -> Unit
+            }
+        }
+        return when {
+            hasKana -> "ja"
+            hasHan -> currentLanguage.takeIf { it == "ja" || it == "zh" } ?: "ja"
+            hasLatin -> "en"
+            else -> currentLanguage
+        }
+    }
+
+    private fun languageForBrowseId(browseId: String): String = synchronized(contentLanguageLock) {
+        browseIdLanguages[browseId]
+    } ?: currentLanguage
+
+    private fun languageForContinuation(token: String): String = synchronized(contentLanguageLock) {
+        continuationLanguages[token]
+    } ?: currentLanguage
+
+    /** Remember bounded ids and continuation tokens returned by a content response. */
+    private fun rememberContentLanguage(node: JsonElement, language: String, inContinuation: Boolean = false) {
+        when (node) {
+            is JsonObject -> {
+                (node["browseId"] as? JsonPrimitive)?.contentOrNull
+                    ?.takeIf(String::isNotBlank)
+                    ?.let { id -> synchronized(contentLanguageLock) { browseIdLanguages[id] = language } }
+                val continuationScope = inContinuation || node.keys.any { it.contains("continuation", ignoreCase = true) }
+                node.forEach { (key, value) ->
+                    if (continuationScope && (key == "continuation" || key == "token")) {
+                        (value as? JsonPrimitive)?.contentOrNull
+                            ?.takeIf(String::isNotBlank)
+                            ?.let { token -> synchronized(contentLanguageLock) { continuationLanguages[token] = language } }
+                    }
+                    rememberContentLanguage(
+                        value,
+                        language,
+                        inContinuation = continuationScope || key.contains("continuation", ignoreCase = true),
+                    )
+                }
+            }
+            is JsonArray -> node.forEach { rememberContentLanguage(it, language, inContinuation) }
+            else -> Unit
+        }
+    }
+
     // ---- Request plumbing ---------------------------------------------------
 
     private suspend fun postMusic(
@@ -1240,6 +1320,9 @@ object Innertube {
         if (visitorData == null) {
             visitorData = response["responseContext"]?.jsonObject
                 ?.get("visitorData")?.jsonPrimitive?.content
+        }
+        if (endpoint == "browse" || endpoint == "search") {
+            rememberContentLanguage(response, language)
         }
         return response
     }

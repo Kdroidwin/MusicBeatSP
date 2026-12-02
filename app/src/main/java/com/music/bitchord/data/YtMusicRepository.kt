@@ -1013,11 +1013,11 @@ object YtMusicRepository {
             return Result.failure(IllegalArgumentException("Invalid artist browse id"))
         }
         return call("artist") {
-        // Ask YouTube Music for the overview in the app-selected language. The
-        // Innertube locale follows AppCompat's per-app language, which may differ
-        // from the device language.
+        // If this page was opened from search, keep the query's content language
+        // for its heading and shelves. Untracked/deep-linked pages fall back to
+        // the app locale inside Innertube.browse.
         val page = InnertubeParser.parseArtistPage(
-            Innertube.browse(browseId, language = Innertube.currentLanguage),
+            Innertube.browse(browseId),
         )
         val fullSongs = page.moreSongsBrowseId?.takeIf(SAFE_BROWSE_ID::matches)?.let { playlistId ->
             runCatching { songsPaged(playlistId) }.getOrNull()
