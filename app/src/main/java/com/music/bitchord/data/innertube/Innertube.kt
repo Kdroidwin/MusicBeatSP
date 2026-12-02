@@ -1221,6 +1221,9 @@ object Innertube {
         browseIdLanguages[browseId]
     } ?: currentLanguage
 
+    /** Content language associated with an artist/search route, for localized overview requests. */
+    fun contentLanguageForBrowseId(browseId: String): String = languageForBrowseId(browseId)
+
     private fun languageForContinuation(token: String): String = synchronized(contentLanguageLock) {
         continuationLanguages[token]
     } ?: currentLanguage

@@ -1013,16 +1013,29 @@ object YtMusicRepository {
             return Result.failure(IllegalArgumentException("Invalid artist browse id"))
         }
         return call("artist") {
-        // If this page was opened from search, keep the query's content language
-        // for its heading and shelves. Untracked/deep-linked pages fall back to
-        // the app locale inside Innertube.browse.
-        val page = InnertubeParser.parseArtistPage(
-            Innertube.browse(browseId),
-        )
-        val fullSongs = page.moreSongsBrowseId?.takeIf(SAFE_BROWSE_ID::matches)?.let { playlistId ->
+        // Keep the query-language page for the artist name and shelves. If its
+        // language differs from the app UI, fetch only the overview again in
+        // the selected app language so the artist name keeps its source spelling.
+        val pageResponse = Innertube.browse(browseId)
+        val page = InnertubeParser.parseArtistPage(pageResponse)
+        val displayLanguage = Innertube.currentLanguage
+        val localizedDescription = if (Innertube.contentLanguageForBrowseId(browseId) == displayLanguage) {
+            page.description
+        } else {
+            runCatching {
+                InnertubeParser.parseArtistPage(
+                    Innertube.browse(browseId, language = displayLanguage),
+                ).description
+            }.onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+                ?.takeIf(String::isNotBlank)
+                ?: page.description
+        }
+        val localizedPage = page.copy(description = localizedDescription)
+        val fullSongs = localizedPage.moreSongsBrowseId?.takeIf(SAFE_BROWSE_ID::matches)?.let { playlistId ->
             runCatching { songsPaged(playlistId) }.getOrNull()
         }
-        if (!fullSongs.isNullOrEmpty()) page.copy(songs = fullSongs) else page
+        if (!fullSongs.isNullOrEmpty()) localizedPage.copy(songs = fullSongs) else localizedPage
         }
     }
 
