@@ -533,10 +533,12 @@ object Innertube {
         browseId: String,
         params: String? = null,
         language: String? = null,
+        trackReturnedLanguages: Boolean = true,
     ): JsonObject = postMusic(
         "browse",
         language = language ?: languageForBrowseId(browseId),
         region = currentRegion,
+        trackReturnedLanguages = trackReturnedLanguages,
     ) {
             put("browseId", browseId)
             params?.let { put("params", it) }
@@ -1221,9 +1223,6 @@ object Innertube {
         browseIdLanguages[browseId]
     } ?: currentLanguage
 
-    /** Content language associated with an artist/search route, for localized overview requests. */
-    fun contentLanguageForBrowseId(browseId: String): String = languageForBrowseId(browseId)
-
     private fun languageForContinuation(token: String): String = synchronized(contentLanguageLock) {
         continuationLanguages[token]
     } ?: currentLanguage
@@ -1261,6 +1260,7 @@ object Innertube {
         query: Map<String, String> = emptyMap(),
         language: String = currentLanguage,
         region: String = currentRegion,
+        trackReturnedLanguages: Boolean = true,
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         // This is the common authenticated request path: Home, Library,
@@ -1324,7 +1324,7 @@ object Innertube {
             visitorData = response["responseContext"]?.jsonObject
                 ?.get("visitorData")?.jsonPrimitive?.content
         }
-        if (endpoint == "browse" || endpoint == "search") {
+        if (trackReturnedLanguages && (endpoint == "browse" || endpoint == "search")) {
             rememberContentLanguage(response, language)
         }
         return response
