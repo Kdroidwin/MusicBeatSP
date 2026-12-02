@@ -20,6 +20,8 @@ import java.util.Locale
 object ArtistArtworkStore {
     private const val PREFS = "artist_artwork_overrides"
     private const val KEY_ENTRIES = "entries"
+    private const val KEY_HIDDEN_SIGNATURES = "hidden_signatures"
+    private const val SIGNATURE_PREFIX = "signature:"
     private const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
     private const val MAX_IMAGE_PIXELS = 40_000_000L
 
@@ -43,11 +45,14 @@ object ArtistArtworkStore {
     private var entries: Map<String, Entry> = emptyMap()
     private val _imageUris = MutableStateFlow<Map<String, String>>(emptyMap())
     val imageUris: StateFlow<Map<String, String>> = _imageUris.asStateFlow()
+    private val _hiddenSignatures = MutableStateFlow<Set<String>>(emptySet())
+    val hiddenSignatures: StateFlow<Set<String>> = _hiddenSignatures.asStateFlow()
 
     fun init(context: Context) {
         synchronized(lock) {
             appContext = context.applicationContext
             entries = readEntries(context)
+            _hiddenSignatures.value = readHiddenSignatures(context)
             publishEntries(context)
         }
     }
@@ -60,6 +65,47 @@ object ArtistArtworkStore {
     fun identityKeyFor(artistName: String, browseId: String? = null): String {
         val remoteId = browseId?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("local:") }
         return remoteId?.let { "browse:$it" } ?: keyFor(artistName)
+    }
+
+    fun signatureIdentityKeyFor(artistName: String, browseId: String? = null): String =
+        SIGNATURE_PREFIX + identityKeyFor(artistName, browseId)
+
+    fun signatureImageUriFor(
+        artistName: String,
+        uriMap: Map<String, String> = _imageUris.value,
+        browseId: String? = null,
+    ): String? = uriMap[signatureIdentityKeyFor(artistName, browseId)]
+
+    /** Resolves a local artist row only when its stored remote logo is unambiguous by display name. */
+    fun signatureImageUriForLibraryArtist(
+        artistName: String,
+        uriMap: Map<String, String> = _imageUris.value,
+    ): String? {
+        val normalizedName = keyFor(artistName)
+        uriMap[SIGNATURE_PREFIX + normalizedName]?.let { return it }
+        val matchingKeys = synchronized(lock) {
+            entries.values
+                .filter { it.artistKey.startsWith(SIGNATURE_PREFIX) && keyFor(it.artistName) == normalizedName }
+                .map { it.artistKey }
+                .distinct()
+        }
+        return matchingKeys.singleOrNull()?.let(uriMap::get)
+    }
+
+    fun isSignatureHidden(artistName: String, browseId: String? = null): Boolean =
+        signatureIdentityKeyFor(artistName, browseId) in _hiddenSignatures.value
+
+    fun isSignatureHiddenForLibraryArtist(artistName: String): Boolean {
+        val normalizedName = keyFor(artistName)
+        val hidden = _hiddenSignatures.value
+        if (SIGNATURE_PREFIX + normalizedName in hidden) return true
+        val matchingKeys = synchronized(lock) {
+            entries.values
+                .filter { it.artistKey.startsWith(SIGNATURE_PREFIX) && keyFor(it.artistName) == normalizedName }
+                .map { it.artistKey }
+                .distinct()
+        }
+        return matchingKeys.size == 1 && matchingKeys.single() in hidden
     }
 
     fun imageUriFor(
@@ -87,7 +133,7 @@ object ArtistArtworkStore {
         uriMap[normalizedName]?.let { return it }
         val matchingKeys = synchronized(lock) {
             entries.values
-                .filter { keyFor(it.artistName) == normalizedName }
+                .filter { !it.artistKey.startsWith(SIGNATURE_PREFIX) && keyFor(it.artistName) == normalizedName }
                 .map { it.artistKey }
                 .distinct()
         }
@@ -110,6 +156,21 @@ object ArtistArtworkStore {
         }
     }
 
+    suspend fun setSignature(
+        context: Context,
+        artistName: String,
+        source: Uri,
+        browseId: String? = null,
+    ): Boolean {
+        val key = signatureIdentityKeyFor(artistName, browseId)
+        val saved = set(context, artistName, source, key)
+        if (saved) {
+            updateHiddenSignature(context, key, hidden = false)
+            updateHiddenSignature(context, SIGNATURE_PREFIX + keyFor(artistName), hidden = false)
+        }
+        return saved
+    }
+
     fun remove(context: Context, artistName: String, artistKey: String? = null): Boolean = synchronized(lock) {
         val key = artistKey ?: keyFor(artistName)
         val old = entries[key] ?: return false
@@ -119,6 +180,15 @@ object ArtistArtworkStore {
         entries = updated
         publishEntries(context.applicationContext)
         true
+    }
+
+    /** Removes a custom logo and suppresses fetched logos so the artist falls back to plain text. */
+    fun resetSignatureToText(context: Context, artistName: String, browseId: String? = null) {
+        val key = signatureIdentityKeyFor(artistName, browseId)
+        remove(context, artistName, key)
+        updateHiddenSignature(context, key, hidden = true)
+        // Local library artist rows do not carry the remote browse id.
+        updateHiddenSignature(context, SIGNATURE_PREFIX + keyFor(artistName), hidden = true)
     }
 
     /** Snapshot copied into the backup file; no content URI permissions are needed on restore. */
@@ -260,6 +330,22 @@ object ArtistArtworkStore {
     private fun publishEntries(context: Context) {
         _imageUris.value = entries.mapValues { (_, entry) ->
             Uri.fromFile(File(directory(context), entry.fileName)).toString()
+        }
+    }
+
+    private fun readHiddenSignatures(context: Context): Set<String> = context
+        .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(KEY_HIDDEN_SIGNATURES, emptySet())
+        ?.filter { it.startsWith(SIGNATURE_PREFIX) && it.length <= 550 }
+        ?.toSet()
+        .orEmpty()
+
+    private fun updateHiddenSignature(context: Context, key: String, hidden: Boolean) {
+        synchronized(lock) {
+            val updated = if (hidden) _hiddenSignatures.value + key else _hiddenSignatures.value - key
+            val committed = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putStringSet(KEY_HIDDEN_SIGNATURES, updated).commit()
+            if (committed) _hiddenSignatures.value = updated
         }
     }
 

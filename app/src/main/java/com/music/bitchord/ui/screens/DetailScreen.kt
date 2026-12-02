@@ -58,7 +58,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,8 +69,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.transformations
 import com.music.bitchord.R
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
+import com.music.bitchord.data.canvas.AppleArtistLogo
+import com.music.bitchord.data.canvas.AppleArtistLogoRepository
+import com.music.bitchord.data.canvas.ArtistSignature
+import com.music.bitchord.data.canvas.ArtistSignatureRepository
+import com.music.bitchord.data.canvas.SignatureInkTransformation
 import com.music.bitchord.data.canvas.appleCatalogue
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.DetailPage
@@ -78,6 +87,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.feature.artistimage.data.ArtistArtworkStore
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
 import com.music.bitchord.ui.components.SongRow
@@ -107,6 +117,8 @@ fun DetailScreen(
     contentPadding: PaddingValues,
     onChangeArtistArtwork: (() -> Unit)? = null,
     onResetArtistArtwork: (() -> Unit)? = null,
+    onChangeArtistSignature: (() -> Unit)? = null,
+    onResetArtistSignature: (() -> Unit)? = null,
     isLocalOnlyArtist: Boolean = false,
     onToggleLocalOnlyArtist: ((Boolean) -> Unit)? = null,
     onLocalSectionItemLongPress: ((ShelfItem) -> Unit)? = null,
@@ -118,6 +130,82 @@ fun DetailScreen(
 ) {
     val songsState = page.songs
     val songs = (songsState as? UiState.Success)?.data.orEmpty()
+    var appleArt by remember(page.browseId) { mutableStateOf(AppleArtistArtRepository.cached(page.browseId)) }
+    LaunchedEffect(page.browseId, page.title, page.sections, songsState is UiState.Loading) {
+        if (!page.browseId.startsWith("local:") && AppSettings.youtubeMusicNetworkAllowed && songsState !is UiState.Loading) {
+            appleArt = AppleArtistArtRepository.artFor(page.browseId, page.title) {
+                page.appleCatalogue()
+            } ?: appleArt
+        }
+    }
+    val artistArtworkUris by ArtistArtworkStore.imageUris.collectAsStateWithLifecycle()
+    val hiddenArtistSignatures by ArtistArtworkStore.hiddenSignatures.collectAsStateWithLifecycle()
+    val artistIdentity = page.artistIdentityId ?: page.browseId
+    val customSignatureUri = remember(page.title, artistIdentity, artistArtworkUris) {
+        ArtistArtworkStore.signatureImageUriFor(page.title, artistArtworkUris, artistIdentity)
+    }
+    val signatureHidden = remember(page.title, artistIdentity, hiddenArtistSignatures) {
+        ArtistArtworkStore.isSignatureHidden(page.title, artistIdentity)
+    }
+    val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
+    val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
+    val appleLogoUpdates by AppleArtistLogoRepository.updates.collectAsStateWithLifecycle()
+    val signatureApiUpdates by ArtistSignatureRepository.updates.collectAsStateWithLifecycle()
+    val signatureApiBase = remember(signatureApiEnabled, signatureApiUrl) {
+        ArtistSignatureRepository.effectiveBaseUrl(signatureApiEnabled, signatureApiUrl)
+    }
+    val artistTrackTitles = remember(songs, page.sections) {
+        // Only use songs and the artist's own album/EP shelves as identity
+        // evidence; recommendation and playlist shelves can belong to others.
+        page.appleCatalogue().filter(String::isNotBlank).distinct()
+    }
+    var fetchedArtistSignature by remember(page.title, artistIdentity, signatureApiBase) {
+        mutableStateOf(
+            AppleArtistLogoRepository.cached(page.title)?.toArtistSignature()
+                ?: ArtistSignatureRepository.cached(page.title, signatureApiBase),
+        )
+    }
+    LaunchedEffect(
+        page.title,
+        artistIdentity,
+        artistTrackTitles,
+        signatureApiEnabled,
+        signatureApiBase,
+        isLocalOnlyArtist,
+        signatureHidden,
+        customSignatureUri,
+        appleArt?.logoUrl,
+        appleLogoUpdates,
+        signatureApiUpdates,
+    ) {
+        fetchedArtistSignature = null
+        if (!signatureApiEnabled || signatureHidden || customSignatureUri != null || isLocalOnlyArtist) {
+            return@LaunchedEffect
+        }
+        fetchedArtistSignature = AppleArtistLogoRepository.cached(page.title)?.toArtistSignature()
+            ?: appleArt?.toArtistSignature()
+            ?: ArtistSignatureRepository.cached(page.title, signatureApiBase)
+        if (fetchedArtistSignature != null) return@LaunchedEffect
+
+        // The Apple artist-page response may already carry Apple's official
+        // name logo. Reuse it before making a second catalog request.
+        if (appleArt?.logoUrl != null) return@LaunchedEffect
+
+        fetchedArtistSignature = AppleArtistLogoRepository.logoFor(page.title, artistTrackTitles)?.toArtistSignature()
+        if (fetchedArtistSignature == null && signatureApiBase != null) {
+            fetchedArtistSignature = ArtistSignatureRepository.signatureFor(page.title, signatureApiBase)
+        }
+    }
+    val artistSignature = when {
+        signatureHidden -> null
+        customSignatureUri != null -> ArtistSignature(
+            imageUrl = customSignatureUri,
+            aspect = 3f,
+            preserveOriginalColors = true,
+        )
+        !signatureApiEnabled -> null
+        else -> appleArt?.toArtistSignature() ?: fetchedArtistSignature
+    }
     var artistOverviewExpanded by remember(page.browseId, page.description) { mutableStateOf(false) }
     var artistOverviewOverflows by remember(page.browseId, page.description) { mutableStateOf(false) }
     val showArtistOverview by AppSettings.showArtistOverview.collectAsStateWithLifecycle()
@@ -131,15 +219,6 @@ fun DetailScreen(
     val subscriptionLabel = page.subscription?.let {
         stringResource(if (it.subscribed) R.string.unsubscribe else R.string.subscribe)
     }
-    var appleArt by remember(page.browseId) { mutableStateOf(AppleArtistArtRepository.cached(page.browseId)) }
-    LaunchedEffect(page.browseId, page.title, page.sections, songsState is UiState.Loading) {
-        if (!page.browseId.startsWith("local:") && AppSettings.youtubeMusicNetworkAllowed && songsState !is UiState.Loading) {
-            appleArt = AppleArtistArtRepository.artFor(page.browseId, page.title) {
-                page.appleCatalogue()
-            } ?: appleArt
-        }
-    }
-
     val heroUrl = page.artistArtworkOverride ?: appleArt?.heroUrl ?: page.thumbnailUrl
     val palette = rememberArtworkPalette(imageUrl = heroUrl)
     val wash = palette.wash
@@ -177,6 +256,10 @@ fun DetailScreen(
                     hasCustomArtwork = page.artistArtworkOverride != null,
                     onChangeArtwork = onChangeArtistArtwork,
                     onResetArtwork = onResetArtistArtwork,
+                    artistSignature = artistSignature,
+                    hasCustomSignature = artistSignature != null,
+                    onChangeSignature = onChangeArtistSignature,
+                    onResetSignature = onResetArtistSignature,
                     isLocalOnlyArtist = isLocalOnlyArtist,
                     onToggleLocalOnlyArtist = onToggleLocalOnlyArtist,
                 )
@@ -373,6 +456,16 @@ private fun ArtistPageBackground(
                     IntOffset(0, top)
                 },
         ) {
+            // Paint the same small rendition used by the palette extractor
+            // immediately, then let the full-resolution image replace it.
+            // This gives a slow large artist banner a visible preview without
+            // requesting another intermediate size.
+            AsyncImage(
+                model = heroUrl?.artworkAt(480),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().background(elevated),
+            )
             AsyncImage(
                 model = heroUrl?.artworkAt(1200),
                 contentDescription = title,
@@ -412,18 +505,27 @@ private fun ArtistHero(
     hasCustomArtwork: Boolean,
     onChangeArtwork: (() -> Unit)?,
     onResetArtwork: (() -> Unit)?,
+    artistSignature: ArtistSignature?,
+    hasCustomSignature: Boolean,
+    onChangeSignature: (() -> Unit)?,
+    onResetSignature: (() -> Unit)?,
     isLocalOnlyArtist: Boolean,
     onToggleLocalOnlyArtist: ((Boolean) -> Unit)?,
 ) {
     Box(Modifier.fillMaxWidth()) {
-        var showArtistOptions by remember(title, hasCustomArtwork) { mutableStateOf(false) }
+        var showArtistOptions by remember(title, hasCustomArtwork, hasCustomSignature) { mutableStateOf(false) }
+        var showImageActions by remember(title) { mutableStateOf(false) }
+        var showResetActions by remember(title) { mutableStateOf(false) }
         Box(Modifier.fillMaxWidth().height(artHeight)) {
             val heroActionSurface = if (glassActions && isGlassSupported()) {
                 Modifier.liquidGlass(CircleShape)
             } else {
                 Modifier.background(Color.Black.copy(alpha = 0.46f), CircleShape)
             }
-            if (onChangeArtwork != null) {
+            if (
+                onChangeArtwork != null || onChangeSignature != null || onToggleLocalOnlyArtist != null ||
+                (hasCustomArtwork && onResetArtwork != null) || (hasCustomSignature && onResetSignature != null)
+            ) {
                 Row(
                     modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -462,28 +564,78 @@ private fun ArtistHero(
                             }
                         }
                     }
-                    IconButton(
-                        onClick = onChangeArtwork,
-                        modifier = Modifier.size(44.dp).clip(CircleShape).then(heroActionSurface),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Edit,
-                            contentDescription = stringResource(R.string.change_artist_image),
-                            tint = Color.White,
-                            modifier = Modifier.size(21.dp),
-                        )
-                    }
-                    if (hasCustomArtwork && onResetArtwork != null) {
+                    Box {
                         IconButton(
-                            onClick = onResetArtwork,
+                            onClick = { showImageActions = true },
                             modifier = Modifier.size(44.dp).clip(CircleShape).then(heroActionSurface),
                         ) {
+                            Icon(
+                                Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.change_artist_image),
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showImageActions,
+                            onDismissRequest = { showImageActions = false },
+                        ) {
+                            if (onChangeArtwork != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.artist_choose_background_image)) },
+                                    onClick = {
+                                        showImageActions = false
+                                        onChangeArtwork()
+                                    },
+                                )
+                            }
+                            if (onChangeSignature != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.artist_choose_signature_logo)) },
+                                    onClick = {
+                                        showImageActions = false
+                                        onChangeSignature()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    if ((hasCustomArtwork && onResetArtwork != null) || (hasCustomSignature && onResetSignature != null)) {
+                        Box {
+                            IconButton(
+                                onClick = { showResetActions = true },
+                                modifier = Modifier.size(44.dp).clip(CircleShape).then(heroActionSurface),
+                            ) {
                             Icon(
                                 Icons.Rounded.Delete,
                                 contentDescription = stringResource(R.string.reset_artist_image),
                                 tint = Color.White,
                                 modifier = Modifier.size(21.dp),
                             )
+                            }
+                            DropdownMenu(
+                                expanded = showResetActions,
+                                onDismissRequest = { showResetActions = false },
+                            ) {
+                                if (hasCustomArtwork && onResetArtwork != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.artist_reset_background_image)) },
+                                        onClick = {
+                                            showResetActions = false
+                                            onResetArtwork()
+                                        },
+                                    )
+                                }
+                                if (hasCustomSignature && onResetSignature != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.artist_reset_signature_to_text)) },
+                                        onClick = {
+                                            showResetActions = false
+                                            onResetSignature()
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -492,15 +644,12 @@ private fun ArtistHero(
                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(PAGE_GUTTER),
                 horizontalAlignment = if (centerTitle) Alignment.CenterHorizontally else Alignment.Start,
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                    color = palette.onBackground,
-                    textAlign = if (centerTitle) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = Int.MAX_VALUE,
-                    softWrap = true,
-                    overflow = TextOverflow.Clip,
+                ArtistNameOrLogo(
+                    title = title,
+                    signature = artistSignature,
+                    textStyle = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                    textColor = palette.onBackground,
+                    center = centerTitle,
                 )
             }
         }
@@ -516,6 +665,84 @@ private fun ArtistHero(
         subscribed = subscribed,
         onToggleSubscription = onToggleSubscription,
     )
+}
+
+private fun AppleArtistLogo.toArtistSignature() = ArtistSignature(
+    imageUrl = imageUrl,
+    aspect = aspect.coerceIn(1f, 12f),
+    format = "png",
+    preserveOriginalColors = true,
+    backgroundArgb = backgroundArgb,
+)
+
+private fun com.music.bitchord.data.canvas.AppleArtistArt.toArtistSignature(): ArtistSignature? =
+    logoUrl?.let { url ->
+        ArtistSignature(
+            imageUrl = url,
+            aspect = logoAspect.coerceIn(1f, 12f),
+            format = "png",
+            preserveOriginalColors = true,
+        )
+    }
+
+@Composable
+private fun ArtistNameOrLogo(
+    title: String,
+    signature: ArtistSignature?,
+    textStyle: androidx.compose.ui.text.TextStyle,
+    textColor: Color,
+    center: Boolean,
+) {
+    if (signature == null) {
+        Text(
+            text = title,
+            style = textStyle,
+            color = textColor,
+            textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = Int.MAX_VALUE,
+            softWrap = true,
+            overflow = TextOverflow.Clip,
+        )
+        return
+    }
+
+    val context = LocalContext.current
+    val isVector = signature.format == "svg"
+    val model = remember(signature.imageUrl, signature.format, context) {
+        ImageRequest.Builder(context)
+            .data(signature.imageUrl)
+            .apply {
+                if (!isVector && !signature.preserveOriginalColors) {
+                    transformations(SignatureInkTransformation)
+                }
+            }
+            .build()
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val logoHeight = (maxWidth / signature.aspect.coerceIn(1f, 12f)).coerceIn(42.dp, 116.dp)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(logoHeight)
+                .background(
+                    signature.backgroundArgb?.let(::Color)
+                        ?: if (signature.preserveOriginalColors) Color.Transparent
+                        else if (isVector) Color.White else Color.Black,
+                    RoundedCornerShape(8.dp),
+                )
+                .padding(4.dp),
+            contentAlignment = if (center) Alignment.Center else Alignment.CenterStart,
+        ) {
+            AsyncImage(
+                model = model,
+                contentDescription = stringResource(R.string.artist_signature_logo),
+                contentScale = ContentScale.Fit,
+                colorFilter = if (isVector && !signature.preserveOriginalColors) ColorFilter.tint(Color.White) else null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }
 
 @Composable

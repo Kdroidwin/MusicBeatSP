@@ -3595,7 +3595,7 @@ fun SettingsScreen(
         SettingsSearchEntry(
             title = stringResource(R.string.artist_signatures),
             subtitle = stringResource(R.string.artist_signatures_subtitle),
-            keywords = listOf("artist signature", "signature", "autograph", "アーティスト署名", "署名"),
+            keywords = listOf("artist signature", "signature", "autograph", "Apple Music", "Apple logo", "artist logo", "アーティスト署名", "アーティストロゴ", "Apple Music公式ロゴ", "署名"),
             checked = signatureApiEnabled,
             activate = { AppSettings.setSignatureApiEnabled(!signatureApiEnabled) },
         ),

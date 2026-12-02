@@ -1840,6 +1840,11 @@
     <string name="audio_pipeline_active_limited">Active · format converted</string>
     <string name="change_artist_image">Change artist image</string>
     <string name="reset_artist_image">Reset artist image</string>
+    <string name="artist_choose_background_image">Change background image</string>
+    <string name="artist_choose_signature_logo">Change signature logo</string>
+    <string name="artist_reset_background_image">Restore background image</string>
+    <string name="artist_reset_signature_to_text">Reset signature logo to text</string>
+    <string name="artist_signature_logo">Artist signature logo</string>
     <string name="artist_page_options">Artist page options</string>
     <string name="artist_page_use_local_only">Use this artist’s local library only</string>
     <string name="artist_page_use_default_source">Use the app’s default artist source</string>

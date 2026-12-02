@@ -233,20 +233,26 @@ private fun rememberArtistSignature(label: String, isArtist: Boolean, songs: Lis
     val signatureUpdates by ArtistSignatureRepository.updates.collectAsStateWithLifecycle()
     val appleUpdates by AppleArtistLogoRepository.updates.collectAsStateWithLifecycle()
     val artworkUris by ArtistArtworkStore.imageUris.collectAsStateWithLifecycle()
+    val hiddenSignatures by ArtistArtworkStore.hiddenSignatures.collectAsStateWithLifecycle()
     val localOnlyArtistNames by ArtistPageModeStore.localOnlyArtistNames.collectAsStateWithLifecycle()
     val effectiveBase = remember(enabled, baseUrl) {
         ArtistSignatureRepository.effectiveBaseUrl(enabled, baseUrl)
     }
     val identity = remember(label) { label.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) }
     val localOnly = identity in localOnlyArtistNames
-    val localImage = remember(label, isArtist, artworkUris) {
-        if (isArtist) ArtistArtworkStore.imageUriForLibraryArtist(label, artworkUris) else null
+    val signatureHidden = remember(label, isArtist, hiddenSignatures) {
+        isArtist && ArtistArtworkStore.isSignatureHiddenForLibraryArtist(label)
     }
-    var signature by remember(label, isArtist, effectiveBase, localImage, enabled, localOnly) {
+    val localImage = remember(label, isArtist, artworkUris, signatureHidden) {
+        if (isArtist && !signatureHidden) {
+            ArtistArtworkStore.signatureImageUriForLibraryArtist(label, artworkUris)
+        } else null
+    }
+    var signature by remember(label, isArtist, effectiveBase, localImage, enabled, localOnly, signatureHidden) {
         mutableStateOf(
-            if (!enabled) null
+            if (signatureHidden) null
                 else localImage?.let { ArtistSignature(it, aspect = 3f, preserveOriginalColors = true) }
-                ?: if (!localOnly) {
+                ?: if (enabled && !localOnly) {
                     AppleArtistLogoRepository.cached(label)?.let { logo ->
                         ArtistSignature(
                             logo.imageUrl,
@@ -259,26 +265,24 @@ private fun rememberArtistSignature(label: String, isArtist: Boolean, songs: Lis
                 } else null,
         )
     }
-    LaunchedEffect(label, isArtist, songs, effectiveBase, enabled, localImage, localOnly, signatureUpdates, appleUpdates) {
-        signature = if (enabled) localImage?.let { ArtistSignature(it, aspect = 3f, preserveOriginalColors = true) } else null
-        if (!isArtist || localImage != null || localOnly || !enabled) return@LaunchedEffect
+    LaunchedEffect(label, isArtist, songs, effectiveBase, enabled, localImage, localOnly, signatureHidden, signatureUpdates, appleUpdates) {
+        signature = if (!signatureHidden) localImage?.let { ArtistSignature(it, aspect = 3f, preserveOriginalColors = true) } else null
+        if (!isArtist || localImage != null || localOnly || !enabled || signatureHidden) return@LaunchedEffect
 
-        // A name alone is not a reliable artist identity. Apple is used only
-        // after its catalogue shares one of this artist's local track titles.
+        // Use an exact Apple artist name directly when it is the sole result;
+        // same-name candidates still need a local title match to disambiguate.
         val titles = songs.map { it.title }.filter(String::isNotBlank).distinct()
-        if (titles.isNotEmpty()) {
-            val appleLogo = AppleArtistLogoRepository.logoFor(label, titles)
-            signature = appleLogo?.let {
-                ArtistSignature(
-                    it.imageUrl,
-                    it.aspect.coerceIn(1f, 12f),
-                    "png",
-                    true,
-                    it.backgroundArgb,
-                )
-            }
-            if (signature != null) return@LaunchedEffect
+        val appleLogo = AppleArtistLogoRepository.logoFor(label, titles)
+        signature = appleLogo?.let {
+            ArtistSignature(
+                it.imageUrl,
+                it.aspect.coerceIn(1f, 12f),
+                "png",
+                true,
+                it.backgroundArgb,
+            )
         }
+        if (signature != null) return@LaunchedEffect
         if (effectiveBase != null) {
             signature = ArtistSignatureRepository.cached(label, effectiveBase)
                 ?: ArtistSignatureRepository.signatureFor(label, effectiveBase)
@@ -292,29 +296,31 @@ private fun ArtistSignatureImage(signature: ArtistSignature?, modifier: Modifier
     if (signature == null) return
     val context = LocalContext.current
     val isVector = signature.format == "svg"
-    val imageHeight = (180f / signature.aspect.coerceAtLeast(1f)).coerceIn(36f, 68f).dp
     val model = remember(signature.imageUrl, signature.format, context) {
         ImageRequest.Builder(context)
             .data(signature.imageUrl)
             .apply { if (!isVector && !signature.preserveOriginalColors) transformations(SignatureInkTransformation) }
             .build()
     }
-    AsyncImage(
-        model = model,
-        contentDescription = null,
-        contentScale = ContentScale.Fit,
-        colorFilter = if (isVector && !signature.preserveOriginalColors) ColorFilter.tint(Color.White) else null,
-        modifier = modifier
-            .width(180.dp)
-            .height(imageHeight)
-            .background(
-                signature.backgroundArgb?.let(::Color)
-                    ?: if (signature.preserveOriginalColors) Color.Transparent
-                    else if (isVector) Color.White else Color.Black,
-                RoundedCornerShape(8.dp),
-            )
-            .padding(4.dp),
-    )
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val imageHeight = (maxWidth / signature.aspect.coerceIn(1f, 12f)).coerceIn(42.dp, 116.dp)
+        AsyncImage(
+            model = model,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            colorFilter = if (isVector && !signature.preserveOriginalColors) ColorFilter.tint(Color.White) else null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(imageHeight)
+                .background(
+                    signature.backgroundArgb?.let(::Color)
+                        ?: if (signature.preserveOriginalColors) Color.Transparent
+                        else if (isVector) Color.White else Color.Black,
+                    RoundedCornerShape(8.dp),
+                )
+                .padding(4.dp),
+        )
+    }
 }
 
 @Composable
@@ -432,13 +438,20 @@ private fun CompactDrillDownHeader(
             }
         }
         Spacer(Modifier.height(14.dp))
-        PlaylistDetailTitle(
-            title = label,
-            noAutomaticWrap = isPlaylist && playlistTitleNoWrap,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
-        )
+        if (isArtist && artistSignature != null) {
+            ArtistSignatureImage(
+                signature = artistSignature,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        } else {
+            PlaylistDetailTitle(
+                title = label,
+                noAutomaticWrap = isPlaylist && playlistTitleNoWrap,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+            )
+        }
         if (!isArtist && onArtistClick != null && artists.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             ArtistCreditLinks(
@@ -448,10 +461,6 @@ private fun CompactDrillDownHeader(
                 onArtistClick = onArtistClick,
             )
         }
-        ArtistSignatureImage(
-            signature = artistSignature,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
-        )
         Spacer(Modifier.height(4.dp))
         Text(
             text = buildString {
@@ -511,13 +520,16 @@ private fun FullScreenCollectionHeader(
                 .padding(start = PAGE_GUTTER + 8.dp, end = PAGE_GUTTER + 8.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PlaylistDetailTitle(
-                title = label,
-                noAutomaticWrap = isPlaylist && playlistTitleNoWrap,
-                style = MaterialTheme.typography.headlineMedium,
-                color = palette.onBackground,
-            )
-            ArtistSignatureImage(artistSignature, Modifier.padding(top = 8.dp))
+            if (isArtist && artistSignature != null) {
+                ArtistSignatureImage(artistSignature, Modifier.padding(bottom = 4.dp))
+            } else {
+                PlaylistDetailTitle(
+                    title = label,
+                    noAutomaticWrap = isPlaylist && playlistTitleNoWrap,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = palette.onBackground,
+                )
+            }
             if (artists.isNotEmpty()) {
                 Spacer(Modifier.height(3.dp))
                 ArtistCreditLinks(

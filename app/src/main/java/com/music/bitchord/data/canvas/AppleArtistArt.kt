@@ -6,6 +6,9 @@ import com.music.bitchord.data.Http
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.UiState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -119,30 +122,53 @@ object AppleArtistArtRepository {
         return entry.art
     }
 
-    private fun lookup(artistName: String, key: String, titles: Set<String>): Entry? {
+    private suspend fun lookup(artistName: String, key: String, titles: Set<String>): Entry? {
+        val locale = Locale.getDefault()
+        val storefront = locale.country.lowercase(Locale.ROOT)
+            .takeIf { it.matches(Regex("[a-z]{2}")) }
+            ?: if (locale.language == "ja") "jp" else "us"
         val search = get(
             "https://itunes.apple.com/search?term=${URLEncoder.encode(artistName, "UTF-8")}" +
-                "&entity=musicArtist&limit=5",
+                "&country=$storefront&entity=musicArtist&limit=5",
         ) ?: return null
         val results = JSONObject(search).optJSONArray("results") ?: JSONArray()
-        var page: String? = null
-        for (i in 0 until results.length()) {
-            val r = results.getJSONObject(i)
-            if (r.optString("artistName").normalized() != key) continue
-            val id = r.optLong("artistId").takeIf { it > 0 } ?: continue
-            // Every same-named candidate is checked, not just the first: the one
-            // Apple ranks highest is often the wrong one of two.
-            if (!AppleCatalogue.sharesTitles(id, titles)) {
-                Log.d(TAG, "$artistName: Apple ${r.optString("artistName")} ($id) shares no titles, skipped")
-                continue
-            }
-            // The link carries the artist's slug; the bare id answers with
-            // a redirect to it, one more round trip for the same page.
-            page = r.optString("artistLinkUrl").substringBefore('?').takeIf { it.isNotBlank() }
-                ?: "https://music.apple.com/us/artist/$id"
-            break
+        val candidates = (0 until minOf(results.length(), 5)).mapNotNull { index ->
+            val result = results.optJSONObject(index) ?: return@mapNotNull null
+            val id = result.optLong("artistId").takeIf { it > 0 } ?: return@mapNotNull null
+            result to id
         }
-        if (page == null) return Entry(null)
+        // Check exact localized names first. This usually needs one catalog
+        // lookup and avoids serially querying unrelated search candidates.
+        suspend fun prove(list: List<Pair<JSONObject, Long>>) = coroutineScope {
+            list.map { candidate ->
+                async(Dispatchers.IO) {
+                    candidate to AppleCatalogue.sharesTitlesResult(candidate.second, titles)
+                }
+            }.awaitAll()
+        }
+        val exactCandidates = candidates.filter { it.first.optString("artistName").normalized() == key }
+        val exactProofs = prove(exactCandidates)
+        if (exactProofs.any { it.second == null }) return null
+        val exactMatches = exactProofs.filter { it.second == true }.map { it.first }
+        val selected = if (exactMatches.size == 1) {
+            exactMatches.single()
+        } else {
+            // Apple sometimes localizes or romanizes the same artist name.
+            // Only then check the remaining candidates; run those bounded
+            // checks concurrently so one slow response does not delay all
+            // others in sequence. Keep the title proof and unique-match rule.
+            val exactIds = exactCandidates.mapTo(HashSet()) { it.second }
+            val remaining = candidates.filterNot { it.second in exactIds }
+            val remainingProofs = prove(remaining)
+            if (remainingProofs.any { it.second == null }) return null
+            (exactMatches + remainingProofs.filter { it.second == true }.map { it.first }).singleOrNull()
+        }
+        if (selected == null) return Entry(null)
+        val (selectedResult, id) = selected
+        // The link carries the artist's slug; the bare id answers with
+        // a redirect to it, one more round trip for the same page.
+        val page = selectedResult.optString("artistLinkUrl").substringBefore('?').takeIf { it.isNotBlank() }
+            ?: "https://music.apple.com/us/artist/$id"
 
         val html = get(page) ?: return null
         return Entry(parse(html))

@@ -1493,17 +1493,27 @@ private fun BitChordApp(
 
     val scope = rememberCoroutineScope()
     var pendingArtistImageName by remember { mutableStateOf<String?>(null) }
-    var pendingArtistImageKey by remember { mutableStateOf<String?>(null) }
+    var pendingArtistImageBrowseId by remember { mutableStateOf<String?>(null) }
+    var pendingArtistSignatureImage by remember { mutableStateOf(false) }
     val artistImagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         val artistName = pendingArtistImageName
-        val artistKey = pendingArtistImageKey
+        val artistBrowseId = pendingArtistImageBrowseId
+        val isSignatureImage = pendingArtistSignatureImage
         pendingArtistImageName = null
-        pendingArtistImageKey = null
+        pendingArtistImageBrowseId = null
+        pendingArtistSignatureImage = false
         if (uri != null && !artistName.isNullOrBlank()) {
             scope.launch {
-                val saved = runCatching { ArtistArtworkStore.set(context, artistName, uri, artistKey) }.getOrDefault(false)
+                val saved = runCatching {
+                    if (isSignatureImage) {
+                        ArtistArtworkStore.setSignature(context, artistName, uri, artistBrowseId)
+                    } else {
+                        val key = ArtistArtworkStore.identityKeyFor(artistName, artistBrowseId)
+                        ArtistArtworkStore.set(context, artistName, uri, key)
+                    }
+                }.getOrDefault(false)
                 Toast.makeText(
                     context,
                     if (saved) R.string.artist_image_updated else R.string.artist_image_update_failed,
@@ -1513,9 +1523,10 @@ private fun BitChordApp(
         }
     }
 
-    fun chooseArtistImage(artistName: String, browseId: String? = null) {
+    fun chooseArtistImage(artistName: String, browseId: String? = null, signature: Boolean = false) {
         pendingArtistImageName = artistName
-        pendingArtistImageKey = ArtistArtworkStore.identityKeyFor(artistName, browseId)
+        pendingArtistImageBrowseId = browseId
+        pendingArtistSignatureImage = signature
         artistImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
@@ -1524,6 +1535,10 @@ private fun BitChordApp(
         if (ArtistArtworkStore.remove(context, artistName, key)) {
             Toast.makeText(context, R.string.artist_image_reset_done, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    fun resetArtistSignature(artistName: String, browseId: String?) {
+        ArtistArtworkStore.resetSignatureToText(context, artistName, browseId)
     }
 
     suspend fun writeLocalArtistRename(pending: PendingLocalArtistRename) {
@@ -3372,6 +3387,8 @@ private fun BitChordApp(
                                 contentPadding = listPadding,
                                 onChangeArtistArtwork = { chooseArtistImage(page.title, page.artistIdentityId ?: page.browseId) },
                                 onResetArtistArtwork = { resetArtistImage(page.title, page.artistIdentityId ?: page.browseId) },
+                                onChangeArtistSignature = { chooseArtistImage(page.title, page.artistIdentityId ?: page.browseId, signature = true) },
+                                onResetArtistSignature = { resetArtistSignature(page.title, page.artistIdentityId ?: page.browseId) },
                                 isLocalOnlyArtist = isLocalOnlyArtist,
                                 onToggleLocalOnlyArtist = onToggleLocalOnlyArtist,
                                 onLocalSectionItemLongPress = { item ->

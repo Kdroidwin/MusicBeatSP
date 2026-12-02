@@ -1730,6 +1730,11 @@
     <string name="audio_pipeline_active_limited">有効・形式を変換して出力</string>
     <string name="change_artist_image">アーティスト画像を変更</string>
     <string name="reset_artist_image">アーティスト画像をリセット</string>
+    <string name="artist_choose_background_image">背景画像を変更</string>
+    <string name="artist_choose_signature_logo">署名ロゴを変更</string>
+    <string name="artist_reset_background_image">背景画像を元に戻す</string>
+    <string name="artist_reset_signature_to_text">署名ロゴを文字に戻す</string>
+    <string name="artist_signature_logo">アーティストの署名ロゴ</string>
     <string name="artist_page_options">アーティストページのオプション</string>
     <string name="artist_page_use_local_only">このアーティストは端末内の曲だけを表示</string>
     <string name="artist_page_use_default_source">アプリの既定の表示に戻す</string>
