@@ -128,12 +128,10 @@ fun LocalPlaylistItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center,
             ) {
-                PlaylistNameOrLogo(
+                AutoFitPlaylistName(
                     name = playlist.name,
-                    logoUrl = playlist.customLogoUrl,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLogoHeight = 36.dp,
                 )
 
                 Text(

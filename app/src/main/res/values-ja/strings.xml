@@ -70,6 +70,8 @@
     <string name="reset_playlist_cover">自動画像に戻す</string>
     <string name="use_playlist_logo">プレイリスト名の代わりにロゴを使う</string>
     <string name="reset_playlist_logo">ロゴを削除して文字に戻す</string>
+    <string name="playlist_detail_use_custom_logo">プレイリスト詳細でロゴを使う</string>
+    <string name="playlist_detail_use_custom_logo_subtitle">ライブラリ一覧には名前を表示し、詳細画面のタイトルだけロゴに置き換えます。</string>
     <string name="replaygain">ReplayGain</string>
     <string name="replaygain_description">ReplayGainタグを使って曲の音量を調整します</string>
     <string name="replaygain_scan_description">ReplayGainタグのないローカル曲を解析します。結果はアプリ内に保存し、音源ファイルは変更しません。</string>

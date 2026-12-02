@@ -2304,6 +2304,7 @@ fun SettingsScreen(
     val localMusicMinimumDurationSeconds by AppSettings.localMusicMinimumDurationSeconds.collectAsStateWithLifecycle()
     val keepWavWhenFilteringNonMusicAudio by AppSettings.keepWavWhenFilteringNonMusicAudio.collectAsStateWithLifecycle()
     val autoFitLibraryPlaylistNames by AppSettings.autoFitLibraryPlaylistNames.collectAsStateWithLifecycle()
+    val playlistDetailUseCustomLogo by AppSettings.playlistDetailUseCustomLogo.collectAsStateWithLifecycle()
     val playlistDetailTitleNoWrap by AppSettings.playlistDetailTitleNoWrap.collectAsStateWithLifecycle()
     val showPlaylistSongArtwork by AppSettings.showPlaylistSongArtwork.collectAsStateWithLifecycle()
     val hidePlaylistPlayButtonLabel by AppSettings.hidePlaylistPlayButtonLabel.collectAsStateWithLifecycle()
@@ -2994,6 +2995,12 @@ fun SettingsScreen(
             listOf("playlist", "title", "wrap", "line break", "プレイリスト", "タイトル", "改行", "折り返し"),
             playlistDetailTitleNoWrap,
         ) { AppSettings.setPlaylistDetailTitleNoWrap(!playlistDetailTitleNoWrap) },
+        SettingsSearchEntry(
+            stringResource(R.string.playlist_detail_use_custom_logo),
+            stringResource(R.string.playlist_detail_use_custom_logo_subtitle),
+            listOf("playlist", "logo", "title", "detail", "プレイリスト", "ロゴ", "タイトル", "詳細画面"),
+            playlistDetailUseCustomLogo,
+        ) { AppSettings.setPlaylistDetailUseCustomLogo(!playlistDetailUseCustomLogo) },
         SettingsSearchEntry(stringResource(R.string.filter_non_music_audio), stringResource(R.string.filter_non_music_audio_subtitle), listOf("filter", "audio", "music", "音楽", "フィルター"), filterNonMusicAudio) { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
         SettingsSearchEntry(stringResource(R.string.playlist_song_artwork), stringResource(R.string.playlist_song_artwork_subtitle), listOf("playlist", "artwork", "プレイリスト", "アルバムアート"), showPlaylistSongArtwork) { AppSettings.setShowPlaylistSongArtwork(!showPlaylistSongArtwork) },
         SettingsSearchEntry(stringResource(R.string.refresh_playlist_tags_on_pull), stringResource(R.string.refresh_playlist_tags_on_pull_subtitle), listOf("playlist", "refresh", "metadata", "tags", "artist", "title", "プレイリスト", "更新", "タグ", "アーティスト", "曲名"), refreshPlaylistTagsOnPull) { AppSettings.setRefreshPlaylistTagsOnPull(!refreshPlaylistTagsOnPull) },
@@ -10663,6 +10670,7 @@ private fun LocalMusicSettingsGroup(
     var showPlaylistArtworkVibrancyDialog by remember { mutableStateOf(false) }
     val persistentPlaylistArtwork by AppSettings.persistentPlaylistArtwork.collectAsStateWithLifecycle()
     val playlistDetailTitleNoWrap by AppSettings.playlistDetailTitleNoWrap.collectAsStateWithLifecycle()
+    val playlistDetailUseCustomLogo by AppSettings.playlistDetailUseCustomLogo.collectAsStateWithLifecycle()
     val playlistDetailActionOrder by AppSettings.playlistDetailActionOrder.collectAsStateWithLifecycle()
     val playlistDetailLiquidGlassButtons by AppSettings.playlistDetailLiquidGlassButtons.collectAsStateWithLifecycle()
     val playlistDetailPlayButtonScale by AppSettings.playlistDetailPlayButtonScale.collectAsStateWithLifecycle()
@@ -11348,6 +11356,23 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
             )
         },
         onClick = { AppSettings.setAutoFitLibraryPlaylistNames(!autoFitLibraryPlaylistNames) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.playlist_detail_use_custom_logo),
+        subtitle = stringResource(R.string.playlist_detail_use_custom_logo_subtitle),
+        trailing = {
+            Switch(
+                checked = playlistDetailUseCustomLogo,
+                onCheckedChange = AppSettings::setPlaylistDetailUseCustomLogo,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setPlaylistDetailUseCustomLogo(!playlistDetailUseCustomLogo) },
     )
     RowDivider()
     SettingsRow(

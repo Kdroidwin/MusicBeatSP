@@ -1019,6 +1019,8 @@ fun DrillDownSongList(
     val prefetchContext = LocalContext.current.applicationContext
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
     val hideUnknownPlaylistArtist by AppSettings.hideUnknownPlaylistArtist.collectAsStateWithLifecycle()
+    val playlistDetailUseCustomLogo by AppSettings.playlistDetailUseCustomLogo.collectAsStateWithLifecycle()
+    val detailPlaylistLogoUrl = playlistLogoUrl.takeIf { isPlaylist && playlistDetailUseCustomLogo }
     val artworkRequestPx = if (fullScreenArtwork) FULL_SCREEN_COLLECTION_ART_PX else HEADER_ART_PX
     val selectionArtworkUrl = remember(artworkUrl, songs, artworkRequestPx, folderArtworkFallbackMode) {
         artworkUrl
@@ -1236,7 +1238,7 @@ fun DrillDownSongList(
                         isArtist = isArtist,
                         onBack = onBack,
                         isPlaylist = isPlaylist,
-                        playlistLogoUrl = playlistLogoUrl,
+                        playlistLogoUrl = detailPlaylistLogoUrl,
                         showArtworkCollage = showHistoryArtworkCollage,
                         fullScreenArtwork = fullScreenArtwork,
                         preserveArtworkAspectRatio = preserveArtworkAspectRatioInCollections && !isArtist,
@@ -1429,7 +1431,7 @@ fun DrillDownSongList(
                         isArtist = isArtist,
                         onBack = onBack,
                         isPlaylist = isPlaylist,
-                        playlistLogoUrl = playlistLogoUrl,
+                        playlistLogoUrl = detailPlaylistLogoUrl,
                         showArtworkCollage = showHistoryArtworkCollage,
                         fullScreenArtwork = fullScreenArtwork,
                         preserveArtworkAspectRatio = preserveArtworkAspectRatioInCollections && !isArtist,

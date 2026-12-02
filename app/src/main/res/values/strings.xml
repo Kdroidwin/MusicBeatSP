@@ -76,6 +76,8 @@
     <string name="reset_playlist_cover">Use automatic cover</string>
     <string name="use_playlist_logo">Use a logo instead of the playlist name</string>
     <string name="reset_playlist_logo">Remove the logo and restore the name</string>
+    <string name="playlist_detail_use_custom_logo">Use logo on playlist detail pages</string>
+    <string name="playlist_detail_use_custom_logo_subtitle">Keep playlist names in the library and replace only the detail page title with the selected logo.</string>
     <string name="replaygain">ReplayGain</string>
     <string name="loudness_normalization">Loudness normalization</string>
     <string name="loudness_normalization_subtitle">Reduces loudness differences between streamed tracks when loudness data is available. Local files use ReplayGain separately.</string>

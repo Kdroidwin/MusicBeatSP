@@ -151,12 +151,10 @@ fun LibraryPlaylistCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    PlaylistNameOrLogo(
+                    AutoFitPlaylistName(
                         name = playlist.name,
-                        logoUrl = playlist.customLogoUrl,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLogoHeight = 40.dp,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
