@@ -211,7 +211,7 @@ import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.data.settings.LocalLibraryTab
 import com.music.bitchord.data.settings.LibraryCategory
 import com.music.bitchord.data.settings.PlaylistDetailActionButton
-import com.music.bitchord.data.settings.PlaylistArtworkBrightness
+import com.music.bitchord.data.settings.PlaylistArtworkVibrancy
 import com.music.bitchord.data.settings.LauncherIcon
 import com.music.bitchord.data.settings.SeekButtonMode
 import com.music.bitchord.data.settings.TransportSideAction
@@ -1130,6 +1130,66 @@ private fun playerInkSearchEntry(
     ),
     valueLabel = playerInkValueLabel(value),
     activate = onSelect,
+)
+
+@Composable
+private fun playlistDisplaySearchEntries(
+    liquidGlassButtons: Boolean,
+    playButtonScale: Float,
+    hideAutoPlayDescription: Boolean,
+    artworkVibrancy: PlaylistArtworkVibrancy,
+    hideAutoPlayQueueSection: Boolean,
+): List<SettingsSearchEntry> = listOf(
+    SettingsSearchEntry(
+        title = stringResource(R.string.playlist_detail_liquid_glass_buttons),
+        subtitle = stringResource(R.string.playlist_detail_liquid_glass_buttons_subtitle),
+        keywords = listOf("playlist", "liquid glass", "black", "original", "classic", "プレイリスト", "シャッフル", "表示切替", "並び替え", "再生設定", "黒", "従来", "元のデザイン"),
+        checked = liquidGlassButtons,
+        activate = { AppSettings.setPlaylistDetailLiquidGlassButtons(!liquidGlassButtons) },
+    ),
+    SettingsSearchEntry(
+        title = stringResource(R.string.playlist_play_button_scale),
+        subtitle = stringResource(R.string.playlist_play_button_scale_subtitle),
+        keywords = listOf("playlist", "play button", "size", "scale", "プレイリスト", "再生ボタン", "大きさ", "サイズ", "倍率"),
+        valueLabel = stringResource(R.string.playlist_play_button_scale_value, playButtonScale),
+        sliderValue = playButtonScale,
+        sliderValueRange = 0.9f..1.7f,
+        sliderSteps = 7,
+        onSliderValueChange = AppSettings::setPlaylistDetailPlayButtonScale,
+        activate = {},
+    ),
+    SettingsSearchEntry(
+        title = stringResource(R.string.hide_autoplay_queue_description),
+        subtitle = stringResource(R.string.hide_autoplay_queue_description_subtitle),
+        keywords = listOf("AutoPlay", "autoplay", "auto play", "queue", "description", "similar music", "キュー", "説明", "似た曲", "引続き再生", "引き続き再生", "似た曲が引き続き再生されます", "似た曲が引続き再生されます", "非表示"),
+        checked = hideAutoPlayDescription,
+        activate = { AppSettings.setHideAutoPlayQueueDescription(!hideAutoPlayDescription) },
+    ),
+    SettingsSearchEntry(
+        title = stringResource(R.string.hide_autoplay_queue_section),
+        subtitle = stringResource(R.string.hide_autoplay_queue_section_subtitle),
+        keywords = listOf("AutoPlay", "autoplay", "auto play", "queue", "section", "hide", "キュー", "自動再生", "非表示", "項目"),
+        checked = hideAutoPlayQueueSection,
+        activate = { AppSettings.setHideAutoPlayQueueSection(!hideAutoPlayQueueSection) },
+    ),
+    SettingsSearchEntry(
+        title = stringResource(R.string.playlist_artwork_brightness),
+        subtitle = stringResource(R.string.playlist_artwork_brightness_subtitle),
+        keywords = listOf("playlist", "background", "color", "colour", "saturation", "vivid", "widget", "4x1", "now playing", "プレイリスト", "背景", "色", "鮮やか", "彩度", "ウィジェット", "再生中4×1"),
+        valueLabel = stringResource(
+            when (artworkVibrancy) {
+                PlaylistArtworkVibrancy.SUBTLE -> R.string.playlist_artwork_brightness_light
+                PlaylistArtworkVibrancy.MEDIUM -> R.string.playlist_artwork_brightness_medium
+                PlaylistArtworkVibrancy.VIVID -> R.string.playlist_artwork_brightness_dark
+                PlaylistArtworkVibrancy.MORE_VIVID -> R.string.playlist_artwork_brightness_more_vivid
+                PlaylistArtworkVibrancy.WIDGET_4X1 -> R.string.playlist_artwork_brightness_widget_4x1
+            },
+        ),
+        activate = {
+            val levels = PlaylistArtworkVibrancy.entries
+            AppSettings.setPlaylistArtworkVibrancy(levels[(levels.indexOf(artworkVibrancy) + 1) % levels.size])
+        },
+    ),
 )
 
 @Composable
@@ -2249,6 +2309,10 @@ fun SettingsScreen(
     val hidePlaylistPlayButtonLabel by AppSettings.hidePlaylistPlayButtonLabel.collectAsStateWithLifecycle()
     val hideLibraryNewPlaylistTapLabel by AppSettings.hideLibraryNewPlaylistTapLabel.collectAsStateWithLifecycle()
     val hideAutoPlayQueueDescription by AppSettings.hideAutoPlayQueueDescription.collectAsStateWithLifecycle()
+    val hideAutoPlayQueueSection by AppSettings.hideAutoPlayQueueSection.collectAsStateWithLifecycle()
+    val playlistDetailLiquidGlassButtons by AppSettings.playlistDetailLiquidGlassButtons.collectAsStateWithLifecycle()
+    val playlistDetailPlayButtonScale by AppSettings.playlistDetailPlayButtonScale.collectAsStateWithLifecycle()
+    val playlistArtworkVibrancy by AppSettings.playlistArtworkVibrancy.collectAsStateWithLifecycle()
     val showCollectionSongArtwork by AppSettings.showCollectionSongArtwork.collectAsStateWithLifecycle()
     val hideLocalQuickSearch by AppSettings.hideLocalQuickSearch.collectAsStateWithLifecycle()
     val localSearchCollectionSongArtwork by AppSettings.localSearchCollectionSongArtwork.collectAsStateWithLifecycle()
@@ -3413,7 +3477,13 @@ fun SettingsScreen(
             onSelect = { openPlayerInkPicker(group) },
         )
     }
-    val settingsSearchEntries = buildSettingsSearchEntries() + listOf(
+    val settingsSearchEntries = buildSettingsSearchEntries() + playlistDisplaySearchEntries(
+        liquidGlassButtons = playlistDetailLiquidGlassButtons,
+        playButtonScale = playlistDetailPlayButtonScale,
+        hideAutoPlayDescription = hideAutoPlayQueueDescription,
+        artworkVibrancy = playlistArtworkVibrancy,
+        hideAutoPlayQueueSection = hideAutoPlayQueueSection,
+    ) + listOf(
         SettingsSearchEntry(
             title = stringResource(R.string.download_storage_mode),
             subtitle = stringResource(R.string.download_storage_mode_subtitle),
@@ -5443,6 +5513,19 @@ fun SettingsScreen(
                 selectedIndex = com.music.bitchord.data.settings.AutoplaySource.entries.indexOf(autoplaySource),
                 onSelect = { AppSettings.setAutoplaySource(com.music.bitchord.data.settings.AutoplaySource.entries[it]) },
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.VisibilityOff,
+                title = stringResource(R.string.hide_autoplay_queue_section),
+                subtitle = stringResource(R.string.hide_autoplay_queue_section_subtitle),
+                trailing = {
+                    Switch(
+                        checked = hideAutoPlayQueueSection,
+                        onCheckedChange = AppSettings::setHideAutoPlayQueueSection,
+                    )
+                },
+                onClick = { AppSettings.setHideAutoPlayQueueSection(!hideAutoPlayQueueSection) },
             )
             RowDivider()
             SettingsRow(
@@ -10577,13 +10660,13 @@ private fun LocalMusicSettingsGroup(
     onChoosePlaylistRefreshIndicatorStyle: () -> Unit,
 ) {
     val context = LocalContext.current
-    var showPlaylistArtworkBrightnessDialog by remember { mutableStateOf(false) }
+    var showPlaylistArtworkVibrancyDialog by remember { mutableStateOf(false) }
     val persistentPlaylistArtwork by AppSettings.persistentPlaylistArtwork.collectAsStateWithLifecycle()
     val playlistDetailTitleNoWrap by AppSettings.playlistDetailTitleNoWrap.collectAsStateWithLifecycle()
     val playlistDetailActionOrder by AppSettings.playlistDetailActionOrder.collectAsStateWithLifecycle()
     val playlistDetailLiquidGlassButtons by AppSettings.playlistDetailLiquidGlassButtons.collectAsStateWithLifecycle()
-    val playlistDetailLargePlayButton by AppSettings.playlistDetailLargePlayButton.collectAsStateWithLifecycle()
-    val playlistArtworkBrightness by AppSettings.playlistArtworkBrightness.collectAsStateWithLifecycle()
+    val playlistDetailPlayButtonScale by AppSettings.playlistDetailPlayButtonScale.collectAsStateWithLifecycle()
+    val playlistArtworkVibrancy by AppSettings.playlistArtworkVibrancy.collectAsStateWithLifecycle()
     val artistDetailMostPlayedLabelAsTracks by AppSettings.artistDetailMostPlayedLabelAsTracks.collectAsStateWithLifecycle()
     val artistDetailActionsLiquidGlass by AppSettings.artistDetailActionsLiquidGlass.collectAsStateWithLifecycle()
 SettingsGroup(header = stringResource(R.string.local_music)) {
@@ -10600,17 +10683,15 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
         onClick = { AppSettings.setPlaylistDetailLiquidGlassButtons(!playlistDetailLiquidGlassButtons) },
     )
     RowDivider()
-    SettingsRow(
+    SliderRow(
         icon = Icons.Rounded.PlayArrow,
-        title = stringResource(R.string.playlist_detail_large_play_button),
-        subtitle = stringResource(R.string.playlist_detail_large_play_button_subtitle),
-        trailing = {
-            Switch(
-                checked = playlistDetailLargePlayButton,
-                onCheckedChange = AppSettings::setPlaylistDetailLargePlayButton,
-            )
-        },
-        onClick = { AppSettings.setPlaylistDetailLargePlayButton(!playlistDetailLargePlayButton) },
+        title = stringResource(R.string.playlist_play_button_scale),
+        subtitle = stringResource(R.string.playlist_play_button_scale_subtitle),
+        value = stringResource(R.string.playlist_play_button_scale_value, playlistDetailPlayButtonScale),
+        sliderValue = playlistDetailPlayButtonScale,
+        onSliderValue = AppSettings::setPlaylistDetailPlayButtonScale,
+        valueRange = 0.9f..1.7f,
+        steps = 7,
     )
     RowDivider()
     SettingsRow(
@@ -10618,44 +10699,48 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
         title = stringResource(R.string.playlist_artwork_brightness),
         subtitle = stringResource(R.string.playlist_artwork_brightness_subtitle),
         value = stringResource(
-            when (playlistArtworkBrightness) {
-                PlaylistArtworkBrightness.LIGHT -> R.string.playlist_artwork_brightness_light
-                PlaylistArtworkBrightness.MEDIUM -> R.string.playlist_artwork_brightness_medium
-                PlaylistArtworkBrightness.DARK -> R.string.playlist_artwork_brightness_dark
+            when (playlistArtworkVibrancy) {
+                PlaylistArtworkVibrancy.SUBTLE -> R.string.playlist_artwork_brightness_light
+                PlaylistArtworkVibrancy.MEDIUM -> R.string.playlist_artwork_brightness_medium
+                PlaylistArtworkVibrancy.VIVID -> R.string.playlist_artwork_brightness_dark
+                PlaylistArtworkVibrancy.MORE_VIVID -> R.string.playlist_artwork_brightness_more_vivid
+                PlaylistArtworkVibrancy.WIDGET_4X1 -> R.string.playlist_artwork_brightness_widget_4x1
             },
         ),
-        onClick = { showPlaylistArtworkBrightnessDialog = true },
+        onClick = { showPlaylistArtworkVibrancyDialog = true },
     )
-    if (showPlaylistArtworkBrightnessDialog) {
+    if (showPlaylistArtworkVibrancyDialog) {
         AlertDialog(
-            onDismissRequest = { showPlaylistArtworkBrightnessDialog = false },
+            onDismissRequest = { showPlaylistArtworkVibrancyDialog = false },
             title = { Text(stringResource(R.string.playlist_artwork_brightness)) },
             text = {
                 Column {
-                    PlaylistArtworkBrightness.entries.forEach { brightness ->
+                    PlaylistArtworkVibrancy.entries.forEach { vibrancy ->
                         TextButton(
                             onClick = {
-                                AppSettings.setPlaylistArtworkBrightness(brightness)
-                                showPlaylistArtworkBrightnessDialog = false
+                                AppSettings.setPlaylistArtworkVibrancy(vibrancy)
+                                showPlaylistArtworkVibrancyDialog = false
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
                                 stringResource(
-                                    when (brightness) {
-                                        PlaylistArtworkBrightness.LIGHT -> R.string.playlist_artwork_brightness_light
-                                        PlaylistArtworkBrightness.MEDIUM -> R.string.playlist_artwork_brightness_medium
-                                        PlaylistArtworkBrightness.DARK -> R.string.playlist_artwork_brightness_dark
+                                    when (vibrancy) {
+                                        PlaylistArtworkVibrancy.SUBTLE -> R.string.playlist_artwork_brightness_light
+                                        PlaylistArtworkVibrancy.MEDIUM -> R.string.playlist_artwork_brightness_medium
+                                        PlaylistArtworkVibrancy.VIVID -> R.string.playlist_artwork_brightness_dark
+                                        PlaylistArtworkVibrancy.MORE_VIVID -> R.string.playlist_artwork_brightness_more_vivid
+                                        PlaylistArtworkVibrancy.WIDGET_4X1 -> R.string.playlist_artwork_brightness_widget_4x1
                                     },
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
-                                color = if (brightness == playlistArtworkBrightness) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                color = if (vibrancy == playlistArtworkVibrancy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showPlaylistArtworkBrightnessDialog = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = { showPlaylistArtworkVibrancyDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     RowDivider()

@@ -15,7 +15,6 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import android.util.LruCache
 import androidx.core.graphics.ColorUtils
-import androidx.palette.graphics.Palette
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.PlayerDeepLink
@@ -70,9 +69,9 @@ class MediaWidgetMini : AppWidgetProvider() {
         private const val ALPHA_ENABLED = 255
         private const val ALPHA_DISABLED = 90
         private const val NO_ARTWORK = "mini-widget-no-artwork"
-        private val DEFAULT_SURFACE = 0xFF303442.toInt()
-        private val DEFAULT_FOREGROUND = Color.WHITE
-        private val DEFAULT_ACCENT = 0xFF8B91A4.toInt()
+        private val DEFAULT_SURFACE = MediaWidgetPalette.DEFAULT_SURFACE
+        private val DEFAULT_FOREGROUND = MediaWidgetPalette.DEFAULT_FOREGROUND
+        private val DEFAULT_ACCENT = MediaWidgetPalette.DEFAULT_ACCENT
 
         private data class CachedArtwork(
             val bitmap: Bitmap?,
@@ -178,21 +177,12 @@ class MediaWidgetMini : AppWidgetProvider() {
             val colors = bitmap?.let {
                 withContext(Dispatchers.Default) {
                     runCatching {
-                        val palette = Palette.from(it).maximumColorCount(20).generate()
-                        val sample = (palette.darkMutedSwatch ?: palette.mutedSwatch ?: palette.dominantSwatch)
-                            ?.rgb ?: DEFAULT_SURFACE
-                        val vibrant = (palette.lightVibrantSwatch ?: palette.vibrantSwatch ?: palette.dominantSwatch)
-                            ?.rgb ?: DEFAULT_ACCENT
-                        val surface = ColorUtils.blendARGB(sample, Color.BLACK, 0.34f)
+                        val widgetPalette = MediaWidgetPalette.from(it)
                         CachedArtwork(
                             bitmap = it,
-                            surface = surface,
-                            foreground = if (ColorUtils.calculateContrast(Color.WHITE, surface) >= 4.5) {
-                                Color.WHITE
-                            } else {
-                                Color.BLACK
-                            },
-                            accent = ColorUtils.blendARGB(vibrant, surface, 0.38f),
+                            surface = widgetPalette.surface,
+                            foreground = widgetPalette.foreground,
+                            accent = widgetPalette.accent,
                         )
                     }.getOrNull()
                 }

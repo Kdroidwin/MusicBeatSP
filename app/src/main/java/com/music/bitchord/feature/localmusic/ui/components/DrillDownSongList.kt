@@ -2,6 +2,7 @@ package com.music.bitchord.feature.localmusic.ui.components
 
 import android.os.Build
 import android.net.Uri
+import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,7 +87,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
@@ -122,7 +123,7 @@ import com.music.bitchord.data.settings.LibraryViewType
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER
 import com.music.bitchord.data.settings.PlaylistDetailActionButton
-import com.music.bitchord.data.settings.PlaylistArtworkBrightness
+import com.music.bitchord.data.settings.PlaylistArtworkVibrancy
 import com.music.bitchord.data.settings.GridKind
 import com.music.bitchord.data.canvas.ArtistSignature
 import com.music.bitchord.data.canvas.ArtistSignatureRepository
@@ -712,13 +713,26 @@ fun DrillDownActionRow(
     val whitePlayButton by AppSettings.whiteCollectionPlayButton.collectAsStateWithLifecycle()
     val hidePlaylistPlayButtonLabel by AppSettings.hidePlaylistPlayButtonLabel.collectAsStateWithLifecycle()
     val playlistLiquidGlass by AppSettings.playlistDetailLiquidGlassButtons.collectAsStateWithLifecycle()
-    val largePlaylistPlayButton by AppSettings.playlistDetailLargePlayButton.collectAsStateWithLifecycle()
+    val playlistPlayButtonScale by AppSettings.playlistDetailPlayButtonScale.collectAsStateWithLifecycle()
     val glassPlaylistActions = isPlaylist && playlistLiquidGlass && isGlassSupported()
-    val enlargePlaylistPlay = isPlaylist && largePlaylistPlayButton
+    val playButtonScale = if (isPlaylist) playlistPlayButtonScale.coerceIn(0.9f, 1.7f) else 1f
+    val enlargePlaylistPlay = isPlaylist && playButtonScale > 1f
     val showPlayLabel = (!isCollectionDetail || !hidePlaylistPlayButtonLabel) && !enlargePlaylistPlay
-    val buttonBackground = if (whiteActionButtons) Color.White else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-    val buttonBorder = if (whiteActionButtons) Color.Transparent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-    val buttonContentColor = if (whiteActionButtons) Color.Black else MaterialTheme.colorScheme.onSurface
+    val buttonBackground = when {
+        whiteActionButtons -> Color.White
+        isPlaylist -> Color.Black
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+    }
+    val buttonBorder = when {
+        whiteActionButtons -> Color.Transparent
+        isPlaylist -> Color.White.copy(alpha = 0.08f)
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    }
+    val buttonContentColor = when {
+        whiteActionButtons -> Color.Black
+        isPlaylist -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     val actionContentColor = if (glassPlaylistActions) Color.White else buttonContentColor
     val playButtonBackground = if (isCollectionDetail && whitePlayButton) Color.White else buttonBackground
     val playButtonBorder = if (isCollectionDetail && whitePlayButton) Color.Transparent else buttonBorder
@@ -759,7 +773,7 @@ fun DrillDownActionRow(
 
     @Composable
     fun PlayAction() {
-        val playDiameter = if (enlargePlaylistPlay) 75.dp else 50.dp
+        val playDiameter = (50f * playButtonScale).dp
         val glassPlayBorder = Color.White.copy(alpha = 0.48f)
         Row(
             modifier = Modifier.height(playDiameter)
@@ -776,11 +790,11 @@ fun DrillDownActionRow(
                     },
                 )
                 .clickable { if (songs.isNotEmpty()) onSongClick(songs, 0) }
-                .padding(horizontal = if (showPlayLabel) 28.dp else 8.dp),
+                .padding(horizontal = (if (showPlayLabel) 28f else 8f).times(playButtonScale).dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(BitChordIcons.Play, if (showPlayLabel) null else stringResource(R.string.play), tint = if (glassPlaylistActions) Color.White else playButtonContentColor, modifier = Modifier.size(if (enlargePlaylistPlay) 27.dp else 18.dp))
+            Icon(BitChordIcons.Play, if (showPlayLabel) null else stringResource(R.string.play), tint = if (glassPlaylistActions) Color.White else playButtonContentColor, modifier = Modifier.size((18f * playButtonScale).dp))
             if (showPlayLabel) Spacer(Modifier.width(6.dp))
             if (showPlayLabel) Text(stringResource(R.string.play), style = MaterialTheme.typography.titleMedium, color = if (glassPlaylistActions) Color.White else playButtonContentColor)
         }
@@ -1007,17 +1021,40 @@ fun DrillDownSongList(
         // the background jump even though the visible artwork is identical.
         artPx = CARD_ART_PX,
     )
-    val playlistArtworkBrightness by AppSettings.playlistArtworkBrightness.collectAsStateWithLifecycle()
-    val darkCollectionSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val displayArtworkPalette = remember(artworkPalette, playlistArtworkBrightness, isCollectionDetail, darkCollectionSurface) {
-        val adjustment = if (!isPlaylist) 0f else when (playlistArtworkBrightness) {
-            PlaylistArtworkBrightness.LIGHT -> if (darkCollectionSurface) 0.28f else 0.12f
-            PlaylistArtworkBrightness.MEDIUM -> if (darkCollectionSurface) 0.12f else 0f
-            PlaylistArtworkBrightness.DARK -> if (darkCollectionSurface) -0.12f else -0.18f
-        }
-        if (adjustment == 0f) artworkPalette else {
-            val wash = lerp(artworkPalette.wash, if (adjustment > 0f) Color.White else Color.Black, kotlin.math.abs(adjustment))
-            artworkPalette.copy(background = wash, wash = wash)
+    val playlistArtworkVibrancy by AppSettings.playlistArtworkVibrancy.collectAsStateWithLifecycle()
+    val displayArtworkPalette = remember(artworkPalette, playlistArtworkVibrancy, isPlaylist) {
+        if (!isPlaylist) artworkPalette else {
+            if (playlistArtworkVibrancy == PlaylistArtworkVibrancy.WIDGET_4X1) {
+                val widgetForeground = artworkPalette.widget4x1Foreground
+                artworkPalette.copy(
+                    background = artworkPalette.widget4x1Surface,
+                    wash = artworkPalette.widget4x1Surface,
+                    elevated = artworkPalette.widget4x1Surface,
+                    accent = artworkPalette.widget4x1Accent,
+                    onBackground = widgetForeground,
+                    onBackgroundVariant = widgetForeground.copy(alpha = 0.80f),
+                    divider = widgetForeground.copy(alpha = 0.12f),
+                )
+            } else {
+            val saturationBoost = when (playlistArtworkVibrancy) {
+                PlaylistArtworkVibrancy.SUBTLE -> 0.02f
+                PlaylistArtworkVibrancy.MEDIUM -> 0.12f
+                PlaylistArtworkVibrancy.VIVID -> 0.25f
+                PlaylistArtworkVibrancy.MORE_VIVID -> 0.25f
+                PlaylistArtworkVibrancy.WIDGET_4X1 -> 0f
+            }
+            fun vividColor(color: Color): Color = if (playlistArtworkVibrancy == PlaylistArtworkVibrancy.MORE_VIVID) {
+                color.withMoreVividWarmAndGreenTones()
+            } else {
+                color.withSaturationBoost(saturationBoost)
+            }
+            artworkPalette.copy(
+                background = vividColor(artworkPalette.background),
+                wash = vividColor(artworkPalette.wash),
+                elevated = vividColor(artworkPalette.elevated),
+                accent = vividColor(artworkPalette.accent),
+            )
+            }
         }
     }
     val collectionRainbowBackdropEnabled by AppSettings.collectionQueueRainbowBackdrop.collectAsStateWithLifecycle()
@@ -2115,4 +2152,25 @@ private class PlaylistSongDragState(
         }
         if (autoScrollDir != direction) autoScrollDir = direction
     }
+}
+
+private fun Color.withSaturationBoost(boost: Float): Color {
+    if (boost == 0f) return this
+    val argb = toArgb()
+    val hsv = FloatArray(3)
+    AndroidColor.colorToHSV(argb, hsv)
+    hsv[1] = (hsv[1] + boost).coerceIn(0f, 0.96f)
+    return Color(AndroidColor.HSVToColor(AndroidColor.alpha(argb), hsv))
+}
+
+/** Adds extra saturation to orange, yellow, and foliage hues while preserving blue/purple palettes. */
+private fun Color.withMoreVividWarmAndGreenTones(): Color {
+    val argb = toArgb()
+    val hsv = FloatArray(3)
+    AndroidColor.colorToHSV(argb, hsv)
+    val hue = hsv[0]
+    hsv[1] = (hsv[1] + if (hue in 18f..175f) 0.48f else 0.25f).coerceIn(0f, 0.98f)
+    // Lift muddy yellow-green toward a leafy green without changing orange or cool-color hues.
+    if (hue in 58f..92f) hsv[0] = (hue + 10f).coerceAtMost(110f)
+    return Color(AndroidColor.HSVToColor(AndroidColor.alpha(argb), hsv))
 }

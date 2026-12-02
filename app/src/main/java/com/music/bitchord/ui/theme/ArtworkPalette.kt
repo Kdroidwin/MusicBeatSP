@@ -29,6 +29,7 @@ import coil3.toBitmap
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.widget.MediaWidgetPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.sqrt
@@ -72,6 +73,10 @@ data class ArtworkPalette(
     val divider: Color,
     /** Whether the artwork was decoded; false means the caller is still seeing theme fallback colours. */
     val isResolved: Boolean = true,
+    /** Exact artwork-derived colors used by the Now Playing 4×1 widget. */
+    val widget4x1Surface: Color = Color(MediaWidgetPalette.DEFAULT_SURFACE),
+    val widget4x1Accent: Color = Color(MediaWidgetPalette.DEFAULT_ACCENT),
+    val widget4x1Foreground: Color = Color(MediaWidgetPalette.DEFAULT_FOREGROUND),
 )
 
 /**
@@ -172,6 +177,9 @@ fun rememberArtworkPalette(
         ).value,
         divider = animateColorAsState(target.divider, spec, label = "tintDivider").value,
         isResolved = seed != null,
+        widget4x1Surface = animateColorAsState(target.widget4x1Surface, spec, label = "widgetSurface").value,
+        widget4x1Accent = animateColorAsState(target.widget4x1Accent, spec, label = "widgetAccent").value,
+        widget4x1Foreground = animateColorAsState(target.widget4x1Foreground, spec, label = "widgetForeground").value,
     )
 }
 
@@ -240,6 +248,7 @@ private data class Seed(
     val dominant: Color,
     val vibrant: Color?,
     val edge: Color,
+    val widget4x1Colors: MediaWidgetPalette.Colors,
 )
 
 private fun seedOf(bitmap: Bitmap): Seed? {
@@ -278,6 +287,7 @@ private fun seedOf(bitmap: Bitmap): Seed? {
         dominant = Color(dominant.rgb),
         vibrant = vibrant,
         edge = bitmap.bottomEdgeColor(),
+        widget4x1Colors = MediaWidgetPalette.from(bitmap),
     )
 }
 
@@ -344,6 +354,9 @@ private fun Seed.toPalette(dark: Boolean): ArtworkPalette = if (dark) {
         // names were sinking into the wash on mid-toned sleeves.
         onBackgroundVariant = Color.White.copy(alpha = 0.80f),
         divider = Color.White.copy(alpha = 0.12f),
+        widget4x1Surface = Color(widget4x1Colors.surface),
+        widget4x1Accent = Color(widget4x1Colors.accent),
+        widget4x1Foreground = Color(widget4x1Colors.foreground),
     )
 } else {
     val accent = vibrant ?: Color(0xFF424242)
@@ -361,6 +374,9 @@ private fun Seed.toPalette(dark: Boolean): ArtworkPalette = if (dark) {
         onBackground = Color.Black,
         onBackgroundVariant = Color.Black.copy(alpha = 0.70f),
         divider = Color.Black.copy(alpha = 0.10f),
+        widget4x1Surface = Color(widget4x1Colors.surface),
+        widget4x1Accent = Color(widget4x1Colors.accent),
+        widget4x1Foreground = Color(widget4x1Colors.foreground),
     )
 }
 

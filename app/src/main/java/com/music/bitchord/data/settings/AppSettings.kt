@@ -26,6 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToInt
 
 /** Maximum blur radius for the player-only artwork backdrop, in dp. */
 const val MAX_PLAYER_ARTWORK_BLUR_DP = 128f
@@ -249,8 +250,8 @@ enum class PlaylistDetailActionButton {
     SHUFFLE, PLAY, VIEW_TYPE, REORDER, SAVE_TO_LIBRARY, PLAYBACK_SETTINGS, MORE,
 }
 
-/** Artwork-wash brightness on local playlist and album detail pages. */
-enum class PlaylistArtworkBrightness { LIGHT, MEDIUM, DARK }
+/** Saturation level for artwork-derived playlist and album detail colors. */
+enum class PlaylistArtworkVibrancy { SUBTLE, MEDIUM, VIVID, MORE_VIVID, WIDGET_4X1 }
 
 val DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER = PlaylistDetailActionButton.entries.toList()
 
@@ -1485,11 +1486,11 @@ object AppSettings {
     val persistentPlaylistArtwork = MutableStateFlow(true)
     val playlistDetailActionOrder = MutableStateFlow(DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER)
     /** Shows playlist detail controls as translucent Liquid Glass surfaces. */
-    val playlistDetailLiquidGlassButtons = MutableStateFlow(true)
-    /** Makes only the playlist detail play control larger than its sibling actions. */
-    val playlistDetailLargePlayButton = MutableStateFlow(true)
-    /** Brightness of the palette-derived wash on playlist and album detail pages. */
-    val playlistArtworkBrightness = MutableStateFlow(PlaylistArtworkBrightness.MEDIUM)
+    val playlistDetailLiquidGlassButtons = MutableStateFlow(false)
+    /** Relative size of the playlist detail play control; kept at 1.3× for new installs. */
+    val playlistDetailPlayButtonScale = MutableStateFlow(1.3f)
+    /** Saturation of playlist artwork colors, changed without increasing their brightness. */
+    val playlistArtworkVibrancy = MutableStateFlow(PlaylistArtworkVibrancy.MEDIUM)
     /** Enables creation of rule-based local smart playlists; kept opt-in. */
     val smartPlaylistsEnabled = MutableStateFlow(false)
     /** On wide layouts, replaces the left page with synced lyrics beside the docked player. */
@@ -1524,6 +1525,8 @@ object AppSettings {
     val artistDetailActionsLiquidGlass = MutableStateFlow(true)
     /** Hides the explanatory AutoPlay line under the queue section title. */
     val hideAutoPlayQueueDescription = MutableStateFlow(false)
+    /** Hides the AutoPlay control and its suggested-track section in the queue without changing playback. */
+    val hideAutoPlayQueueSection = MutableStateFlow(false)
     /** Hides subscriber and monthly-listener counts without hiding the artist description. */
     val hideArtistAudienceStats = MutableStateFlow(false)
     val localMusicViewType = MutableStateFlow(LibraryViewType.LIST)
@@ -2077,15 +2080,34 @@ object AppSettings {
         fullBleedPanelsUseSquareBackdrop.value = prefs.getBoolean(KEY_FULL_BLEED_PANELS_SQUARE_BACKDROP, true)
         hidePlaylistPlayButtonLabel.value = prefs.getBoolean(KEY_HIDE_PLAYLIST_PLAY_BUTTON_LABEL, false)
         whiteCollectionPlayButton.value = prefs.getBoolean(KEY_WHITE_COLLECTION_PLAY_BUTTON, true)
-        playlistDetailLiquidGlassButtons.value = prefs.getBoolean(KEY_PLAYLIST_DETAIL_LIQUID_GLASS_BUTTONS, true)
-        playlistDetailLargePlayButton.value = prefs.getBoolean(KEY_PLAYLIST_DETAIL_LARGE_PLAY_BUTTON, true)
-        playlistArtworkBrightness.value = runCatching {
-            PlaylistArtworkBrightness.valueOf(
-                prefs.getString(KEY_PLAYLIST_ARTWORK_BRIGHTNESS, PlaylistArtworkBrightness.MEDIUM.name)
-                    ?: PlaylistArtworkBrightness.MEDIUM.name,
-            )
-        }.getOrDefault(PlaylistArtworkBrightness.MEDIUM)
+        playlistDetailLiquidGlassButtons.value = prefs.getBoolean(KEY_PLAYLIST_DETAIL_LIQUID_GLASS_BUTTONS, false)
+        playlistDetailPlayButtonScale.value = (
+            if (prefs.contains(KEY_PLAYLIST_DETAIL_PLAY_BUTTON_SCALE)) {
+                prefs.getFloat(KEY_PLAYLIST_DETAIL_PLAY_BUTTON_SCALE, 1.3f)
+            } else if (prefs.contains(KEY_PLAYLIST_DETAIL_LARGE_PLAY_BUTTON)) {
+                // Preserve an explicit choice from older versions. An untouched install receives
+                // the new 1.3× default instead of the old implicit 1.5× size.
+                if (prefs.getBoolean(KEY_PLAYLIST_DETAIL_LARGE_PLAY_BUTTON, true)) 1.5f else 1f
+            } else {
+                1.3f
+            }
+        ).coerceIn(0.9f, 1.7f)
+        val savedPlaylistVibrancy = prefs.getString(KEY_PLAYLIST_ARTWORK_VIBRANCY, null)
+        playlistArtworkVibrancy.value = if (savedPlaylistVibrancy != null) {
+            runCatching { PlaylistArtworkVibrancy.valueOf(savedPlaylistVibrancy) }
+                .getOrDefault(PlaylistArtworkVibrancy.MEDIUM)
+        } else {
+            // Keep an explicit older choice as a nearby saturation level; an untouched install
+            // keeps the middle level and may opt into the stronger warm/foliage saturation.
+            when (prefs.getString(KEY_PLAYLIST_ARTWORK_BRIGHTNESS, null)) {
+                "LIGHT" -> PlaylistArtworkVibrancy.SUBTLE
+                "MEDIUM" -> PlaylistArtworkVibrancy.MEDIUM
+                "DARK" -> PlaylistArtworkVibrancy.VIVID
+                else -> PlaylistArtworkVibrancy.MEDIUM
+            }
+        }
         hideAutoPlayQueueDescription.value = prefs.getBoolean(KEY_HIDE_AUTOPLAY_QUEUE_DESCRIPTION, false)
+        hideAutoPlayQueueSection.value = prefs.getBoolean(KEY_HIDE_AUTOPLAY_QUEUE_SECTION, false)
         showPlayerTopGrabber.value = prefs.getBoolean(KEY_SHOW_PLAYER_TOP_GRABBER, true)
         whiteCollectionActionButtons.value = prefs.getBoolean(KEY_WHITE_COLLECTION_ACTION_BUTTONS, false)
         settingsTopBarUsesMoreIcon.value = prefs.getBoolean(KEY_SETTINGS_TOP_BAR_MORE_ICON, false)
@@ -3215,19 +3237,31 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_PLAYLIST_DETAIL_LIQUID_GLASS_BUTTONS, value).apply()
     }
 
-    fun setPlaylistDetailLargePlayButton(value: Boolean) {
-        playlistDetailLargePlayButton.value = value
-        prefs.edit().putBoolean(KEY_PLAYLIST_DETAIL_LARGE_PLAY_BUTTON, value).apply()
+    fun setPlaylistDetailPlayButtonScale(value: Float) {
+        val safe = ((value.coerceIn(0.9f, 1.7f) * 10f).roundToInt() / 10f)
+        playlistDetailPlayButtonScale.value = safe
+        prefs.edit()
+            .putFloat(KEY_PLAYLIST_DETAIL_PLAY_BUTTON_SCALE, safe)
+            .remove(KEY_PLAYLIST_DETAIL_LARGE_PLAY_BUTTON)
+            .apply()
     }
 
-    fun setPlaylistArtworkBrightness(value: PlaylistArtworkBrightness) {
-        playlistArtworkBrightness.value = value
-        prefs.edit().putString(KEY_PLAYLIST_ARTWORK_BRIGHTNESS, value.name).apply()
+    fun setPlaylistArtworkVibrancy(value: PlaylistArtworkVibrancy) {
+        playlistArtworkVibrancy.value = value
+        prefs.edit()
+            .putString(KEY_PLAYLIST_ARTWORK_VIBRANCY, value.name)
+            .remove(KEY_PLAYLIST_ARTWORK_BRIGHTNESS)
+            .apply()
     }
 
     fun setHideAutoPlayQueueDescription(value: Boolean) {
         hideAutoPlayQueueDescription.value = value
         prefs.edit().putBoolean(KEY_HIDE_AUTOPLAY_QUEUE_DESCRIPTION, value).apply()
+    }
+
+    fun setHideAutoPlayQueueSection(value: Boolean) {
+        hideAutoPlayQueueSection.value = value
+        prefs.edit().putBoolean(KEY_HIDE_AUTOPLAY_QUEUE_SECTION, value).apply()
     }
 
     fun setShowPlayerTopGrabber(value: Boolean) {
@@ -6242,9 +6276,13 @@ object AppSettings {
     private const val KEY_HIDE_PLAYLIST_PLAY_BUTTON_LABEL = "hide_playlist_play_button_label"
     private const val KEY_WHITE_COLLECTION_PLAY_BUTTON = "white_collection_play_button"
     private const val KEY_PLAYLIST_DETAIL_LIQUID_GLASS_BUTTONS = "playlist_detail_liquid_glass_buttons"
+    private const val KEY_PLAYLIST_DETAIL_PLAY_BUTTON_SCALE = "playlist_detail_play_button_scale"
+    /** Legacy boolean retained only to migrate users' previous size selection. */
     private const val KEY_PLAYLIST_DETAIL_LARGE_PLAY_BUTTON = "playlist_detail_large_play_button"
     private const val KEY_PLAYLIST_ARTWORK_BRIGHTNESS = "playlist_artwork_brightness"
+    private const val KEY_PLAYLIST_ARTWORK_VIBRANCY = "playlist_artwork_vibrancy"
     private const val KEY_HIDE_AUTOPLAY_QUEUE_DESCRIPTION = "hide_autoplay_queue_description"
+    private const val KEY_HIDE_AUTOPLAY_QUEUE_SECTION = "hide_autoplay_queue_section"
     private const val KEY_SHOW_PLAYER_TOP_GRABBER = "show_player_top_grabber"
     private const val KEY_WHITE_COLLECTION_ACTION_BUTTONS = "white_collection_action_buttons"
     private const val KEY_SETTINGS_TOP_BAR_MORE_ICON = "settings_top_bar_more_icon"

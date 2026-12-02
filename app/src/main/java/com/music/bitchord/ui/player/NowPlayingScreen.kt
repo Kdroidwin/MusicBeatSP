@@ -7356,6 +7356,7 @@ private fun InlineQueue(
     val queueHeadingItalicPlayQueue by AppSettings.queueHeadingItalicPlayQueue.collectAsStateWithLifecycle()
     val useTrashForClear by AppSettings.queueClearTrashIcon.collectAsStateWithLifecycle()
     val hideAutoPlayQueueDescription by AppSettings.hideAutoPlayQueueDescription.collectAsStateWithLifecycle()
+    val hideAutoPlayQueueSection by AppSettings.hideAutoPlayQueueSection.collectAsStateWithLifecycle()
     val manageQueueDescription = stringResource(R.string.manage_queues)
     val listState = rememberLazyListState()
     val keepScroll = remember(listState) { keepScrollInList(listState) }
@@ -7377,7 +7378,7 @@ private fun InlineQueue(
     // start pointing at the wrong songs. Each swap is sent to the player as
     // it happens instead, and the rows animate into place off the live order.
     val manualRows = queue.subList(0, autoplayStart)
-    val autoplayRows = queue.subList(autoplayStart, queue.size)
+    val autoplayRows = if (hideAutoPlayQueueSection) emptyList() else queue.subList(autoplayStart, queue.size)
     // A song can be queued twice, so videoId alone isn't always a unique key
     // — LazyColumn throws on a repeat. Suffixing by how many times that id
     // has already been seen keeps every key unique while staying stable
@@ -7392,8 +7393,8 @@ private fun InlineQueue(
     // indices, which is what [onMove] and the rest of the callbacks take.
     // Keep the AutoPlay control visible while off too, so the queue itself
     // always offers a way to enable it.
-    val headingShown = true
-    val headingCount = 1
+    val headingShown = !hideAutoPlayQueueSection
+    val headingCount = if (headingShown) 1 else 0
     // Nothing moves at or above the track playing right now: what's already
     // been played is history, and the current row is the boundary the sections
     // are drawn from. Only what's still to come is the user's to reorder.
@@ -7427,7 +7428,12 @@ private fun InlineQueue(
             // Keep the current track in view while exposing the two most
             // recent tracks above it when this queue has playback history.
             // The rest of history remains reachable by scrolling upward.
-            listState.scrollToItem(queueInitialVisibleIndex(currentIndex, autoplayStart))
+            val initialIndex = if (hideAutoPlayQueueSection) {
+                (currentIndex - 2).coerceAtLeast(0)
+            } else {
+                queueInitialVisibleIndex(currentIndex, autoplayStart)
+            }
+            if (initialIndex < manualRows.size) listState.scrollToItem(initialIndex)
         }
     }
 
