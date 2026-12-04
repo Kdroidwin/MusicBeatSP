@@ -4609,14 +4609,19 @@ class PlaybackService : MediaLibraryService() {
             autoplaySeed = null
             active.repeatMode = Player.REPEAT_MODE_OFF
             active.shuffleModeEnabled = false
+            val canPlayAtCurrentVolume = canStartPlaybackAtCurrentVolume()
+            if (!canPlayAtCurrentVolume) {
+                // A previously playing queue may still have playWhenReady set.
+                // Clear it before preparing the externally selected file so a
+                // zero-volume guard never lets the new item start transiently.
+                active.pause()
+            }
             active.setMediaItems(listOf(song.toMediaItem()), 0, 0L)
             restoreLongTrackPosition(active, song)
             active.prepare()
-            if (!canStartPlaybackAtCurrentVolume()) {
-                restoreExternalPreview(active)
-                return@launch
+            if (canPlayAtCurrentVolume && prepareReplayGainBeforePlayback(active)) {
+                active.play()
             }
-            if (prepareReplayGainBeforePlayback(active)) active.play()
             updateExternalAudioPopup(active)
         }
     }

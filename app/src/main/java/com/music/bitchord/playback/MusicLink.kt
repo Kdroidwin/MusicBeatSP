@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,7 +73,7 @@ object MusicLink {
     val pending: StateFlow<LinkRequest?> = _pending.asStateFlow()
 
     /** Reads an incoming intent, and reports whether it carried a request. */
-    fun consume(intent: Intent?): Boolean {
+    fun consume(context: Context, intent: Intent?): Boolean {
         if (intent == null) return false
         // This Activity has to be exported for file managers, share sheets,
         // widgets and YouTube links. Treat every parcel supplied by another
@@ -83,23 +84,29 @@ object MusicLink {
             when (intent.action) {
                 Intent.ACTION_VIEW -> {
                     val uri = intent.data
+                    val mimeType = uri?.let { localFileMimeType(context, intent, it) }
+                    val fileName = uri?.let { localFileName(context, it, mimeType) }
                     when {
-                        uri != null && isSafeLocalUri(uri) && isZipArchiveIntent(intent.type, uri) ->
+                        uri != null && isSafeLocalUri(uri) && isZipArchiveIntent(mimeType, uri, fileName) ->
                             LinkRequest.ExternalZip(uri.toString())
-                        uri != null && isSafeLocalUri(uri) && isVideoFileIntent(intent.type, uri) ->
+                        uri != null && isSafeLocalUri(uri) && isVideoFileIntent(mimeType, uri, fileName) ->
                             LinkRequest.ExternalVideo(uri.toString())
-                        uri != null && isSafeLocalUri(uri) && isAudioFileIntent(intent.type, uri) ->
+                        uri != null && isSafeLocalUri(uri) && isAudioFileIntent(mimeType, uri, fileName) ->
                             LinkRequest.ExternalAudio(uri.toString())
                         else -> uri?.let(::parse)
                     }
                 }
                 Intent.ACTION_SEND -> {
-                    val mimeType = normalizedMimeType(intent.type)
                     val sharedUri = sharedUri(intent)
-                    if (sharedUri != null && isSafeLocalUri(sharedUri) && isZipArchiveIntent(mimeType, sharedUri)) {
+                    val mimeType = sharedUri?.let { localFileMimeType(context, intent, it) }
+                        ?: normalizedMimeType(intent.type)
+                    val fileName = sharedUri?.let { localFileName(context, it, mimeType) }
+                    if (sharedUri != null && isSafeLocalUri(sharedUri) && isZipArchiveIntent(mimeType, sharedUri, fileName)) {
                         LinkRequest.ExternalZip(sharedUri.toString())
-                    } else if (sharedUri != null && isSafeLocalUri(sharedUri) && isVideoFileIntent(mimeType, sharedUri)) {
+                    } else if (sharedUri != null && isSafeLocalUri(sharedUri) && isVideoFileIntent(mimeType, sharedUri, fileName)) {
                         LinkRequest.ExternalVideo(sharedUri.toString())
+                    } else if (sharedUri != null && isSafeLocalUri(sharedUri) && isAudioFileIntent(mimeType, sharedUri, fileName)) {
+                        LinkRequest.ExternalAudio(sharedUri.toString())
                     } else if (mimeType == "text/plain") {
                         intent.getStringExtra(Intent.EXTRA_TEXT)
                             ?.takeIf { it.length <= MAX_SHARED_TEXT_CHARS }
@@ -147,9 +154,10 @@ object MusicLink {
             intent.data ?: sharedUri(intent)
         }.getOrNull() ?: return
         if (!isSafeLocalUri(uri)) return
-        val mimeType = normalizedMimeType(intent.type)
-        val supported = isAudioFileIntent(mimeType, uri) || isVideoFileIntent(mimeType, uri) ||
-            isZipArchiveIntent(mimeType, uri)
+        val mimeType = localFileMimeType(context, intent, uri)
+        val fileName = localFileName(context, uri, mimeType)
+        val supported = isAudioFileIntent(mimeType, uri, fileName) ||
+            isVideoFileIntent(mimeType, uri, fileName) || isZipArchiveIntent(mimeType, uri, fileName)
         if (!supported || uri.scheme != "content") return
         val persistable = intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
         val readable = intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
@@ -212,26 +220,69 @@ object MusicLink {
         }
     }
 
-    private fun isAudioFileIntent(mimeType: String?, uri: Uri): Boolean {
+    private fun isAudioFileIntent(mimeType: String?, uri: Uri, fileName: String? = null): Boolean {
         if (mimeType?.substringBefore(';')?.trim()?.lowercase()?.startsWith("audio/") == true) {
             return true
         }
-        val name = uri.lastPathSegment.orEmpty().substringBefore('?').lowercase()
+        val name = (fileName ?: uri.lastPathSegment).orEmpty().substringBefore('?').lowercase()
         return AUDIO_EXTENSIONS.any(name::endsWith) || FFMPEG_AUDIO_EXTENSIONS.any(name::endsWith)
     }
 
-    private fun isVideoFileIntent(mimeType: String?, uri: Uri): Boolean {
+    private fun isVideoFileIntent(mimeType: String?, uri: Uri, fileName: String? = null): Boolean {
         val normalized = mimeType?.substringBefore(';')?.trim()?.lowercase()
         if (normalized?.startsWith("video/") == true) return true
         if (normalized?.startsWith("audio/") == true) return false
-        val name = uri.lastPathSegment.orEmpty().substringBefore('?').lowercase()
+        val name = (fileName ?: uri.lastPathSegment).orEmpty().substringBefore('?').lowercase()
         return VIDEO_EXTENSIONS.any(name::endsWith)
     }
 
-    private fun isZipArchiveIntent(mimeType: String?, uri: Uri): Boolean {
+    private fun isZipArchiveIntent(mimeType: String?, uri: Uri, fileName: String? = null): Boolean {
         val type = mimeType?.substringBefore(';')?.trim()?.lowercase()
         if (type in ZIP_MIME_TYPES) return true
-        return uri.lastPathSegment.orEmpty().substringBefore('?').endsWith(".zip", ignoreCase = true)
+        return (fileName ?: uri.lastPathSegment).orEmpty().substringBefore('?').endsWith(".zip", ignoreCase = true)
+    }
+
+    /** Resolve provider MIME/name when a file manager gives us an opaque document URI. */
+    private fun localFileMimeType(context: Context, intent: Intent, uri: Uri): String? {
+        if (!isSafeLocalUri(uri)) return null
+        val supplied = normalizedMimeType(intent.type)
+        if (supplied?.startsWith("audio/") == true || supplied?.startsWith("video/") == true ||
+            supplied in ZIP_MIME_TYPES || hasSupportedFileSuffix(uri.lastPathSegment)
+        ) return supplied
+
+        val resolverType = if (uri.scheme.equals("content", ignoreCase = true)) {
+            runCatching { normalizedMimeType(context.contentResolver.getType(uri)) }.getOrNull()
+        } else null
+        return resolverType?.takeIf {
+            it.startsWith("audio/") || it.startsWith("video/") || it in ZIP_MIME_TYPES
+        } ?: supplied ?: resolverType
+    }
+
+    private fun localFileName(context: Context, uri: Uri, mimeType: String? = null): String? {
+        if (!isSafeLocalUri(uri)) return null
+        val pathName = uri.lastPathSegment
+        if (mimeType?.startsWith("audio/") == true || mimeType?.startsWith("video/") == true ||
+            mimeType in ZIP_MIME_TYPES || hasSupportedFileSuffix(pathName)
+        ) return pathName
+        val providerName = if (uri.scheme.equals("content", ignoreCase = true)) {
+            runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (index >= 0) cursor.getString(index) else null
+                        } else null
+                    }
+            }.getOrNull()
+        } else null
+        return providerName?.takeIf { it.isNotBlank() && it.length <= MAX_DISPLAY_NAME_CHARS }
+            ?: pathName?.takeIf { it.isNotBlank() && it.length <= MAX_DISPLAY_NAME_CHARS }
+    }
+
+    private fun hasSupportedFileSuffix(name: String?): Boolean {
+        val lower = name.orEmpty().substringBefore('?').lowercase()
+        return AUDIO_EXTENSIONS.any(lower::endsWith) || FFMPEG_AUDIO_EXTENSIONS.any(lower::endsWith) ||
+            VIDEO_EXTENSIONS.any(lower::endsWith) || lower.endsWith(".zip")
     }
 
     private fun track(videoId: String): LinkRequest.Track? =
@@ -278,6 +329,7 @@ object MusicLink {
     private const val MAX_LOCAL_URI_LENGTH = 8_192
     private const val MAX_AUTHORITY_CHARS = 255
     private const val MAX_MIME_TYPE_CHARS = 128
+    private const val MAX_DISPLAY_NAME_CHARS = 512
     private const val MAX_SHARED_TEXT_CHARS = 16 * 1024
     private const val MAX_REMOTE_ID_LENGTH = 256
     private const val MAX_SEARCH_QUERY_LENGTH = 500

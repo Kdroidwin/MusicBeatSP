@@ -161,6 +161,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.music.bitchord.feature.localmusic.ui.components.LocalAudioPermissionDialog
 import androidx.compose.runtime.getValue
@@ -399,6 +400,16 @@ class MainActivity : AppCompatActivity() {
     /** A Library playlist detail is open in the currently selected tab. */
     private var libraryPlaylistDetailActive = false
     private var musicOnlyModeLockTaskStarted = false
+    private var externalMusicLinkJob: Job? = null
+
+    /** Resolve provider MIME/name metadata away from the UI thread. */
+    private fun consumeExternalMusicLink(intent: Intent?) {
+        externalMusicLinkJob?.cancel()
+        externalMusicLinkJob = lifecycleScope.launch(Dispatchers.IO) {
+            MusicLink.retainPersistableAudioPermission(this@MainActivity, intent)
+            MusicLink.consume(this@MainActivity, intent)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -408,9 +419,9 @@ class MainActivity : AppCompatActivity() {
         // the request already standing by the time BitChordApp first reads it.
         PlayerDeepLink.consume(intent)
         MediaControlDeepLink.consume(intent)
-        // Likewise for a link tapped or shared from another app — see [MusicLink].
-        MusicLink.retainPersistableAudioPermission(this, intent)
-        MusicLink.consume(intent)
+        // Provider MIME/name lookups can involve IPC, so file links are parsed
+        // off the UI thread; MusicLink retains the pending request until collected.
+        consumeExternalMusicLink(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val customThemeImageUri by AppSettings.customThemeImageUri.collectAsStateWithLifecycle()
@@ -688,8 +699,7 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         PlayerDeepLink.consume(intent)
         MediaControlDeepLink.consume(intent)
-        MusicLink.retainPersistableAudioPermission(this, intent)
-        MusicLink.consume(intent)
+        consumeExternalMusicLink(intent)
     }
 }
 

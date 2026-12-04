@@ -54,6 +54,7 @@ import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.isSameTrackAs
 import com.music.bitchord.data.model.SongMenu
 import com.music.bitchord.data.model.SubscriptionState
 import com.music.bitchord.data.model.UiState
@@ -596,7 +597,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * clearing the cache so newly embedded or edited lyrics appear immediately.
      */
     fun reloadLyrics(song: Song? = null) {
-        val target = song ?: lastSong ?: return
+        val currentlyLoadedSong = lastSong
+        val target = when {
+            song == null -> currentlyLoadedSong ?: return
+            currentlyLoadedSong == null -> song
+            currentlyLoadedSong.isSameTrackAs(song) -> currentlyLoadedSong
+            else -> return
+        }
         lyricsFor = null
         loadLyrics(
             videoId = target.videoId,
