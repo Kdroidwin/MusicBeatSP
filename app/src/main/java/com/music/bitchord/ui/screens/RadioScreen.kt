@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +51,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +85,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ThemeMode
+import com.music.bitchord.feature.localsearch.ui.components.LocalSearchField
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.beginRadioQueue
 import com.music.bitchord.playback.playSongs
@@ -700,7 +703,10 @@ fun RadioScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.offset(y = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             if (isRadikoSelected) {
                                 TextButton(onClick = { showRecordingFavorites = true }) {
                                     Icon(Icons.Rounded.Star, contentDescription = null)
@@ -732,20 +738,14 @@ fun RadioScreen(
                             }
                         }
                     }
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                        label = {
-                            Text(
-                                stringResource(
-                                    if (selectedRadioService == RadioService.RADIKO) R.string.radio_search_station
-                                    else R.string.radio_onsen_search,
-                                ),
-                            )
-                        },
+                    LocalSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        onSearch = {},
+                        placeholder = stringResource(
+                            if (selectedRadioService == RadioService.RADIKO) R.string.radio_search_station
+                            else R.string.radio_onsen_search,
+                        ),
                     )
                     if (networkUnavailable) {
                         Card(colors = CardDefaults.cardColors(
@@ -762,6 +762,7 @@ fun RadioScreen(
                         Card(
                             colors = CardDefaults.cardColors(
                                 containerColor = if (amoledBlack) Color.Black else MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = if (amoledBlack) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
                             shape = RoundedCornerShape(20.dp),
                         ) {
@@ -903,27 +904,43 @@ private fun RadioServiceDialog(
                     selected = selectedService == RadioService.RADIKO,
                     onClick = { onSelect(RadioService.RADIKO) },
                     label = { Text(stringResource(R.string.radio_service_radiko)) },
+                    colors = radioFilterChipColors(),
+                    border = null,
                 )
                 FilterChip(
                     selected = selectedService == RadioService.ONSEN,
                     onClick = { onSelect(RadioService.ONSEN) },
                     label = { Text(stringResource(R.string.radio_service_onsen)) },
+                    colors = radioFilterChipColors(),
+                    border = null,
                 )
                 FilterChip(
                     selected = selectedService == RadioService.RSS,
                     onClick = { onSelect(RadioService.RSS) },
                     label = { Text(stringResource(R.string.radio_service_rss)) },
+                    colors = radioFilterChipColors(),
+                    border = null,
                 )
                 FilterChip(
                     selected = selectedService == RadioService.YOUTUBE_PODCASTS,
                     onClick = { onSelect(RadioService.YOUTUBE_PODCASTS) },
                     label = { Text(stringResource(R.string.radio_service_youtube_podcasts)) },
+                    colors = radioFilterChipColors(),
+                    border = null,
                 )
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }
+
+@Composable
+private fun radioFilterChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = Color.Transparent,
+    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    selectedContainerColor = Color.Transparent,
+    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+)
 
 @Composable
 private fun OnsenProgramRow(
@@ -937,6 +954,7 @@ private fun OnsenProgramRow(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (amoledBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
         Row(
@@ -961,7 +979,7 @@ private fun OnsenProgramRow(
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(program.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(program.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 program.performer?.takeIf(String::isNotBlank)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -1012,6 +1030,7 @@ private fun OnsenProgramDetail(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (amoledBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1029,7 +1048,7 @@ private fun OnsenProgramDetail(
                                 Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             program.description.takeIf(String::isNotBlank)?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 5, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -1076,6 +1095,7 @@ private fun OnsenEpisodeRow(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (amoledBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
         Row(
@@ -1084,7 +1104,7 @@ private fun OnsenEpisodeRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(episode.title.ifBlank { stringResource(R.string.radio_onsen_episode_play) }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(episode.title.ifBlank { stringResource(R.string.radio_onsen_episode_play) }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 episode.deliveryDate?.takeIf(String::isNotBlank)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -1139,6 +1159,7 @@ private fun RadioStationRow(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
         Row(
@@ -1153,7 +1174,7 @@ private fun RadioStationRow(
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(station.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(station.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(station.id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (isPlaying) Text(stringResource(R.string.radio_now_playing), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
@@ -1206,12 +1227,13 @@ private fun RadioStationDetail(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back)) }
-                    Text(station.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(station.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Card(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (amoledBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1263,6 +1285,8 @@ private fun RadioStationDetail(
                                         softWrap = false,
                                     )
                                 },
+                                colors = radioFilterChipColors(),
+                                border = null,
                             )
                         }
                     }
@@ -1302,6 +1326,7 @@ private fun RadioScheduleRow(program: ProgramEntry, isCurrent: Boolean, amoledBl
             containerColor = if (amoledBlack) {
                 if (isCurrent) Color(0xFF171717) else Color.Black
             } else if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (!amoledBlack && isCurrent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
         ),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1431,11 +1456,15 @@ private fun RadioProgramDialog(
                             selected = selectedRepeat == RadioFavoriteRepeat.WEEKLY,
                             onClick = { selectedRepeat = RadioFavoriteRepeat.WEEKLY },
                             label = { Text(stringResource(R.string.radio_recording_weekly)) },
+                            colors = radioFilterChipColors(),
+                            border = null,
                         )
                         FilterChip(
                             selected = selectedRepeat == RadioFavoriteRepeat.DAILY,
                             onClick = { selectedRepeat = RadioFavoriteRepeat.DAILY },
                             label = { Text(stringResource(R.string.radio_recording_daily)) },
+                            colors = radioFilterChipColors(),
+                            border = null,
                         )
                     }
                 }

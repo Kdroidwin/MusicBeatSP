@@ -117,7 +117,7 @@ fun LyricsEditorScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LyricsEditorViewModel = viewModel(),
-    onLyricsSaved: (() -> Unit)? = null,
+    onLyricsSaved: ((String) -> Unit)? = null,
     playbackPositionMs: Long = 0L,
     playbackDurationMs: Long = 0L,
     playbackIsPlaying: Boolean = false,
@@ -256,7 +256,7 @@ fun LyricsEditorScreen(
             )
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             if (success) {
-                onLyricsSaved?.invoke()
+                onLyricsSaved?.invoke(currentText)
             }
         }
     }

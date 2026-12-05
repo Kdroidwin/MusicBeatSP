@@ -617,6 +617,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /** Immediately show the exact text the editor just saved for the playing track. */
+    fun applySavedLyrics(song: Song, rawLyrics: String) {
+        val current = lastSong ?: return
+        if (!current.isSameTrackAs(song)) return
+
+        lyricsRequestGeneration++
+        lyricsJob?.cancel()
+        pendingLyricsProvider = null
+        val parsed = EmbeddedLyrics.parseLyrics(rawLyrics).withBackgroundVocals()
+        _lyrics.value = parsed.takeIf { lines -> lines.any { !it.isGap && it.text.isNotBlank() } }
+        _lyricsSource.value = null
+        _lyricsChecked.value = true
+        _lyricsVideoId.value = current.videoId
+        // Hold the just-saved version for this track until either lyrics
+        // settings change or playback moves to another item. Otherwise the
+        // playback effect can immediately reload a higher-priority stale copy.
+        lyricsFor = LyricsLoadKey(
+            videoId = current.videoId,
+            sources = AppSettings.lyricsSources.value,
+            sourceOrder = AppSettings.lyricsSourceOrder.value.map { it.id },
+            prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+            preferEmbeddedLocalLyrics = AppSettings.preferEmbeddedLocalLyrics.value,
+        )
+    }
+
     private val _account = MutableStateFlow<Account?>(null)
     val account: StateFlow<Account?> = _account.asStateFlow()
 

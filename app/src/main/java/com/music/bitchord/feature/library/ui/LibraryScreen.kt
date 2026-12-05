@@ -305,7 +305,7 @@ fun LibraryScreen(
     /** Opens the selected track directly in its details sheet. */
     onOpenSongDetails: ((Song) -> Unit)? = null,
     onDeleteSong: ((Song) -> Unit)? = null,
-    onSongTagsOrLyricsSaved: ((Song) -> Unit)? = null,
+    onSongTagsOrLyricsSaved: ((Song, String?) -> Unit)? = null,
     onSongMetadataUpdated: ((Song) -> Unit)? = null,
     onLocalMusicChanged: (() -> Unit)? = null,
     songDropdownMenu: (@Composable (Song) -> Unit)? = null,
@@ -606,7 +606,7 @@ fun LibraryScreen(
                 LocalFavoritesStore.addFavorite(song.favoriteStoreKey(), updatedSong)
             }
             onSongMetadataUpdated?.invoke(updatedSong)
-            onSongTagsOrLyricsSaved?.invoke(updatedSong)
+            onSongTagsOrLyricsSaved?.invoke(updatedSong, null)
         }
         if (updatedTracks.isNotEmpty()) onLocalMusicChanged?.invoke()
         Toast.makeText(

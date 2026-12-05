@@ -2126,6 +2126,7 @@ fun SettingsScreen(
     val lyricsSyncFiveSecondSeek by AppSettings.lyricsSyncFiveSecondSeek.collectAsStateWithLifecycle()
     val hidePlayerHeaderDuringLyrics by AppSettings.hidePlayerHeaderDuringLyrics.collectAsStateWithLifecycle()
     val showPlayerLyricsStrip by AppSettings.showPlayerLyricsStrip.collectAsStateWithLifecycle()
+    val hidePlayerLyricsStripChevron by AppSettings.hidePlayerLyricsStripChevron.collectAsStateWithLifecycle()
     val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val youtubeMusicEnabled by AppSettings.youtubeMusicEnabled.collectAsStateWithLifecycle()
     val youtubeMusicSearchDefault by AppSettings.youtubeMusicSearchDefault.collectAsStateWithLifecycle()
@@ -2609,6 +2610,7 @@ fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.music_only_device_mode), stringResource(R.string.music_only_device_mode_subtitle), listOf("music only", "screen pinning", "lock screen", "home", "音楽専用", "画面固定", "ロック画面", "ホーム"), musicOnlyDeviceMode) { AppSettings.setMusicOnlyDeviceMode(!musicOnlyDeviceMode) },
         SettingsSearchEntry(stringResource(R.string.hide_player_artist), stringResource(R.string.hide_player_artist_subtitle), listOf("artist", "アーティスト", "player"), hidePlayerArtist) { AppSettings.setHidePlayerArtist(!hidePlayerArtist) },
         SettingsSearchEntry(stringResource(R.string.player_lyrics_strip), stringResource(R.string.player_lyrics_strip_subtitle), listOf("lyrics", "歌詞", "strip", "player"), showPlayerLyricsStrip) { AppSettings.setShowPlayerLyricsStrip(!showPlayerLyricsStrip) },
+        SettingsSearchEntry(stringResource(R.string.hide_player_lyrics_strip_chevron), stringResource(R.string.hide_player_lyrics_strip_chevron_subtitle), listOf("lyrics", "歌詞", "seek bar", "chevron", "arrow", "矢印", "右向き", "シークバー"), hidePlayerLyricsStripChevron) { AppSettings.setHidePlayerLyricsStripChevron(!hidePlayerLyricsStripChevron) },
         SettingsSearchEntry(
             stringResource(R.string.lyrics_replace_artwork_only),
             stringResource(R.string.lyrics_replace_artwork_only_subtitle),
@@ -7821,6 +7823,23 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { AppSettings.setShowPlayerLyricsStrip(!showPlayerLyricsStrip) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.AutoMirrored.Rounded.Notes,
+                title = stringResource(R.string.hide_player_lyrics_strip_chevron),
+                subtitle = stringResource(R.string.hide_player_lyrics_strip_chevron_subtitle),
+                trailing = {
+                    Switch(
+                        checked = hidePlayerLyricsStripChevron,
+                        onCheckedChange = AppSettings::setHidePlayerLyricsStripChevron,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = { AppSettings.setHidePlayerLyricsStripChevron(!hidePlayerLyricsStripChevron) },
             )
             RowDivider()
             SettingsRow(

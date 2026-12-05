@@ -3277,7 +3277,10 @@ private fun BitChordApp(
                                     songs = grouped,
                                 )
                             },
-                            onSongTagsOrLyricsSaved = { viewModel.reloadLyrics(it) },
+                            onSongTagsOrLyricsSaved = { song, lyrics ->
+                                if (lyrics != null) viewModel.applySavedLyrics(song, lyrics)
+                                else viewModel.reloadLyrics(song)
+                            },
                             onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                             contentPadding = listPadding,
                             showTabRow = true,
@@ -3726,7 +3729,10 @@ private fun BitChordApp(
                                 onPlayNext = playNext,
                                 onAddToQueue = addToQueue,
                                 onDeleteSong = { viewModel.loadLocalMusic() },
-                                onSongTagsOrLyricsSaved = { viewModel.reloadLyrics(it) },
+                                onSongTagsOrLyricsSaved = { song, lyrics ->
+                                    if (lyrics != null) viewModel.applySavedLyrics(song, lyrics)
+                                    else viewModel.reloadLyrics(song)
+                                },
                                 onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                                 onCollectionNavigationChanged = onCollectionNavigationChanged,
                                 onOpenArtistPage = { artist, _ -> openPlayerArtistPage(artist) },
@@ -3776,7 +3782,10 @@ private fun BitChordApp(
                                 onPlayNext = playNext,
                                 onAddToQueue = addToQueue,
                                 onDeleteSong = { viewModel.loadLocalMusic() },
-                                onSongTagsOrLyricsSaved = { viewModel.reloadLyrics(it) },
+                                onSongTagsOrLyricsSaved = { song, lyrics ->
+                                    if (lyrics != null) viewModel.applySavedLyrics(song, lyrics)
+                                    else viewModel.reloadLyrics(song)
+                                },
                                 onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                                 onCollectionNavigationChanged = onCollectionNavigationChanged,
                                 onOpenArtistPage = { artist, _ -> openPlayerArtistPage(artist) },
@@ -3826,7 +3835,10 @@ private fun BitChordApp(
                                 onPlayNext = playNext,
                                 onAddToQueue = addToQueue,
                                 onDeleteSong = { viewModel.loadLocalMusic() },
-                                onSongTagsOrLyricsSaved = { viewModel.reloadLyrics(it) },
+                                onSongTagsOrLyricsSaved = { song, lyrics ->
+                                    if (lyrics != null) viewModel.applySavedLyrics(song, lyrics)
+                                    else viewModel.reloadLyrics(song)
+                                },
                                 onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                                 onCollectionNavigationChanged = onCollectionNavigationChanged,
                                 onOpenArtistPage = { artist, _ -> openPlayerArtistPage(artist) },
@@ -3874,7 +3886,10 @@ private fun BitChordApp(
                                 onPlayNext = playNext,
                                 onAddToQueue = addToQueue,
                                 onDeleteSong = { viewModel.loadLocalMusic() },
-                                onSongTagsOrLyricsSaved = { viewModel.reloadLyrics(it) },
+                                onSongTagsOrLyricsSaved = { song, lyrics ->
+                                    if (lyrics != null) viewModel.applySavedLyrics(song, lyrics)
+                                    else viewModel.reloadLyrics(song)
+                                },
                                 onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                                 onCollectionNavigationChanged = onCollectionNavigationChanged,
                                 onOpenArtistPage = { artist, _ -> openPlayerArtistPage(artist) },
@@ -3911,7 +3926,10 @@ private fun BitChordApp(
                                     onPlayNext = playNext,
                                     onAddToQueue = addToQueue,
                                     onDeleteSong = { viewModel.loadLocalMusic() },
-                                    onSongTagsOrLyricsSaved = { viewModel.reloadLyrics(it) },
+                                    onSongTagsOrLyricsSaved = { song, lyrics ->
+                                        if (lyrics != null) viewModel.applySavedLyrics(song, lyrics)
+                                        else viewModel.reloadLyrics(song)
+                                    },
                                     onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                                     onLocalMusicChanged = { viewModel.loadLocalMusic() },
                                     initialFilterRequest = libraryFilterRequest,
@@ -4125,7 +4143,10 @@ private fun BitChordApp(
                                 onPlayNext = playNext,
                                 onAddToQueue = addToQueue,
                                 onDeleteSong = { viewModel.loadLocalMusic() },
-                                onSongTagsOrLyricsSaved = { viewModel.reloadLyrics(it) },
+                                onSongTagsOrLyricsSaved = { song, lyrics ->
+                                    if (lyrics != null) viewModel.applySavedLyrics(song, lyrics)
+                                    else viewModel.reloadLyrics(song)
+                                },
                                 onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                                 onCollectionNavigationChanged = onCollectionNavigationChanged,
                                 onOpenArtistPage = { artist, _ -> openPlayerArtistPage(artist) },
@@ -4164,7 +4185,10 @@ private fun BitChordApp(
                                 onPlayNext = playNext,
                                 onAddToQueue = addToQueue,
                                 onDeleteSong = { viewModel.loadLocalMusic() },
-                                onSongTagsOrLyricsSaved = { viewModel.reloadLyrics(it) },
+                                onSongTagsOrLyricsSaved = { song, lyrics ->
+                                    if (lyrics != null) viewModel.applySavedLyrics(song, lyrics)
+                                    else viewModel.reloadLyrics(song)
+                                },
                                 onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                                 onCollectionNavigationChanged = onCollectionNavigationChanged,
                                 onOpenArtistPage = { artist, _ -> openPlayerArtistPage(artist) },
@@ -4837,8 +4861,8 @@ private fun BitChordApp(
                             showLyricsEditor = false
                             songActions = null
                         },
-                        onLyricsSaved = {
-                            viewModel.reloadLyrics(song)
+                        onLyricsSaved = { savedLyrics ->
+                            viewModel.applySavedLyrics(song, savedLyrics)
                         },
                     )
                 }

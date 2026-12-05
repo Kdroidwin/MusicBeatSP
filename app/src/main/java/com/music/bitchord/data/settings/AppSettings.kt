@@ -1186,6 +1186,8 @@ object AppSettings {
 
     /** Presentation-only switch for the one-line lyric above the seek bar. */
     val showPlayerLyricsStrip = MutableStateFlow(true)
+    /** Hides only the seek-bar lyric strip's disclosure glyph; the row remains clickable. */
+    val hidePlayerLyricsStripChevron = MutableStateFlow(true)
 
     /** Blocks app-managed network requests while keeping local and cached media available. */
     val offlineMode = MutableStateFlow(false)
@@ -2312,6 +2314,7 @@ object AppSettings {
         lyricsReplaceArtworkOnly.value = prefs.getBoolean(KEY_LYRICS_REPLACE_ARTWORK_ONLY, false)
         hidePlayerHeaderDuringLyrics.value = prefs.getBoolean(KEY_HIDE_PLAYER_HEADER_DURING_LYRICS, false)
         showPlayerLyricsStrip.value = prefs.getBoolean(KEY_SHOW_PLAYER_LYRICS_STRIP, true)
+        hidePlayerLyricsStripChevron.value = prefs.getBoolean(KEY_HIDE_PLAYER_LYRICS_STRIP_CHEVRON, true)
         val wasOffline = offlineMode.value
         offlineMode.value = prefs.getBoolean(KEY_OFFLINE_MODE, false)
         radioAreaId.value = prefs.getString(KEY_RADIO_AREA_ID, "JP13")
@@ -4507,6 +4510,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_PLAYER_LYRICS_STRIP, value).apply()
     }
 
+    fun setHidePlayerLyricsStripChevron(value: Boolean) {
+        hidePlayerLyricsStripChevron.value = value
+        prefs.edit().putBoolean(KEY_HIDE_PLAYER_LYRICS_STRIP_CHEVRON, value).apply()
+    }
+
     fun setOfflineMode(value: Boolean) {
         val wasOffline = offlineMode.value
         offlineMode.value = value
@@ -6451,6 +6459,7 @@ object AppSettings {
     private const val KEY_LYRICS_REPLACE_ARTWORK_ONLY = "lyrics_replace_artwork_only"
     private const val KEY_HIDE_PLAYER_HEADER_DURING_LYRICS = "hide_player_header_during_lyrics"
     private const val KEY_SHOW_PLAYER_LYRICS_STRIP = "show_player_lyrics_strip"
+    private const val KEY_HIDE_PLAYER_LYRICS_STRIP_CHEVRON = "hide_player_lyrics_strip_chevron"
     private const val KEY_OFFLINE_MODE = "offline_mode"
     private const val KEY_RADIO_AREA_ID = "radio_area_id"
     private const val KEY_RADIO_SERVICE = "radio_service"

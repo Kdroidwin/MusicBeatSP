@@ -362,7 +362,7 @@ fun LocalMusicScreen(
     onPlayNext: ((Song) -> Unit)? = null,
     onAddToQueue: ((Song) -> Unit)? = null,
     onDeleteSong: ((Song) -> Unit)? = null,
-    onSongTagsOrLyricsSaved: ((Song) -> Unit)? = null,
+    onSongTagsOrLyricsSaved: ((Song, String?) -> Unit)? = null,
     onSongMetadataUpdated: ((Song) -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
@@ -789,7 +789,7 @@ fun LocalMusicScreen(
                 albumArtist = tags.albumArtist,
             )
             onSongMetadataUpdated?.invoke(updatedSong)
-            onSongTagsOrLyricsSaved?.invoke(updatedSong)
+            onSongTagsOrLyricsSaved?.invoke(updatedSong, null)
         }
         if (refreshedTracks.isNotEmpty()) {
             val updatedByKey = refreshedTracks.associate { (updatedSong, _) ->
@@ -1954,7 +1954,7 @@ fun LocalMusicScreen(
                     onSongMetadataUpdated?.invoke(updatedSong)
                     tagEditorSong = null
                     onDeleteSong?.invoke(updatedSong)
-                    onSongTagsOrLyricsSaved?.invoke(updatedSong)
+                    onSongTagsOrLyricsSaved?.invoke(updatedSong, null)
                 },
             )
         }
@@ -1979,8 +1979,8 @@ fun LocalMusicScreen(
                 onSyncSeek = if (isActiveLyricsTrack) onLyricsEditorSeek else null,
                 onSyncPrevious = if (isActiveLyricsTrack) onLyricsEditorPrevious else null,
                 onSyncNext = if (isActiveLyricsTrack) onLyricsEditorNext else null,
-                onLyricsSaved = {
-                    onSongTagsOrLyricsSaved?.invoke(song)
+                onLyricsSaved = { savedLyrics ->
+                    onSongTagsOrLyricsSaved?.invoke(song, savedLyrics)
                 },
             )
         }

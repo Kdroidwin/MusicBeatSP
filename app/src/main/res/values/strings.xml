@@ -1077,6 +1077,8 @@
     <string name="hide_lyrics_status_text_subtitle">Show the song lyrics instead of generated playback messages</string>
     <string name="player_lyrics_strip">Show lyric above seek bar</string>
     <string name="player_lyrics_strip_subtitle">Show or hide the player’s one-line lyric without disabling lyrics</string>
+    <string name="hide_player_lyrics_strip_chevron">Hide the lyric strip arrow</string>
+    <string name="hide_player_lyrics_strip_chevron_subtitle">Hide only the right arrow. Tapping the lyric still opens the lyrics screen. On by default.</string>
     <string name="artwork_tap_opens_lyrics">Tap album art to show lyrics</string>
     <string name="artwork_tap_opens_lyrics_subtitle">A single tap on the player artwork opens the lyrics panel</string>
     <string name="lyrics_replace_artwork_only">Show integrated lyrics in the player</string>

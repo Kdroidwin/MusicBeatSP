@@ -6233,6 +6233,7 @@ private fun CurrentLyricLine(
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     val hideLyricsStatusText by AppSettings.hideLyricsStatusText.collectAsStateWithLifecycle()
+    val hideDisclosureChevron by AppSettings.hidePlayerLyricsStripChevron.collectAsStateWithLifecycle()
     val animateLyricTransitions by AppSettings.playerArtworkTransition.collectAsStateWithLifecycle()
     if (!isSynced) {
         val previewLine = remember(lines) {
@@ -6386,12 +6387,14 @@ private fun CurrentLyricLine(
         }
         Spacer(Modifier.width(6.dp))
         // Disclosure hint: this strip opens the full lyrics screen.
-        Icon(
-            imageVector = BitChordIcons.ChevronRight,
-            contentDescription = null,
-            tint = LocalPlayerLyricInk.current.copy(alpha = 0.5f),
-            modifier = Modifier.size(14.dp),
-        )
+        if (!hideDisclosureChevron) {
+            Icon(
+                imageVector = BitChordIcons.ChevronRight,
+                contentDescription = null,
+                tint = LocalPlayerLyricInk.current.copy(alpha = 0.5f),
+                modifier = Modifier.size(14.dp),
+            )
+        }
     }
 }
 

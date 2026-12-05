@@ -958,6 +958,8 @@
     <string name="hide_lyrics_status_text_subtitle">自動生成の再生メッセージの代わりに歌詞を表示します</string>
     <string name="player_lyrics_strip">シークバー上の歌詞を表示</string>
     <string name="player_lyrics_strip_subtitle">歌詞機能を無効にせず、プレーヤーの一行歌詞だけを表示・非表示にします</string>
+    <string name="hide_player_lyrics_strip_chevron">歌詞欄の右矢印を非表示</string>
+    <string name="hide_player_lyrics_strip_chevron_subtitle">矢印だけを隠します。歌詞欄をタップして歌詞画面を開く動作は変わりません。デフォルトでON。</string>
     <string name="artwork_tap_opens_lyrics">アルバムアートをタップして歌詞を表示</string>
     <string name="artwork_tap_opens_lyrics_subtitle">プレーヤーのアートワークを一度タップすると歌詞画面を開きます</string>
     <string name="lyrics_replace_artwork_only">プレーヤー内に歌詞を表示</string>
