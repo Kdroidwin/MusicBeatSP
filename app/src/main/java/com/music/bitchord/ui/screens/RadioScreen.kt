@@ -704,7 +704,7 @@ fun RadioScreen(
                             )
                         }
                         Row(
-                            modifier = Modifier.offset(y = 16.dp),
+                            modifier = Modifier.offset(y = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (isRadikoSelected) {
@@ -1260,7 +1260,12 @@ private fun RadioStationDetail(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.radio_program_schedule), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.radio_program_schedule),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                    )
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onAddKeywordFavorite, enabled = !networkUnavailable) {
                         Icon(Icons.Rounded.Star, contentDescription = null)
