@@ -1426,6 +1426,8 @@
     <string name="artist_signatures_subtitle">Use a saved local artist image first, then a verified Apple Music logo, with the optional API as fallback.</string>
     <string name="load_online_artwork_for_local_artists">Online art for this device’s artists</string>
     <string name="load_online_artwork_for_local_artists_subtitle">Load online artist backgrounds and Apple Music logos on local artist pages. On by default.</string>
+    <string name="load_online_artwork_for_search_artists">Online art for artists opened from Search</string>
+    <string name="load_online_artwork_for_search_artists_subtitle">Load artist backgrounds and Apple Music logos when opening an artist from Search. On by default.</string>
     <string name="artist_signatures_url">Signature API URL</string>
     <string name="artist_signatures_url_hint">https://signatures.example.com</string>
     <string name="artist_signatures_test">Test connection</string>
@@ -2411,6 +2413,18 @@
     <string name="font_error_typeface">Android could not load this font.</string>
     <string name="font_applied">Applied font “%1$s”.</string>
     <string name="font_load_error">Could not load font: %1$s</string>
+    <string name="widget_custom_font">Widget-only font</string>
+    <string name="widget_custom_font_subtitle">Override widget text only. Off by default.</string>
+    <string name="widget_font_family">Widget font family</string>
+    <string name="widget_font_family_subtitle">Tap to cycle through sans-serif, serif, and monospace.</string>
+    <string name="widget_font_sans">Sans-serif</string>
+    <string name="widget_font_serif">Serif</string>
+    <string name="widget_font_monospace">Monospace</string>
+    <string name="player_lyrics_custom_font_enabled">Use a separate player lyrics font</string>
+    <string name="player_lyrics_custom_font_subtitle">Apply a separately selected font only to lyrics in the expanded player. Off by default.</string>
+    <string name="player_lyrics_custom_font">Player lyrics font</string>
+    <string name="player_lyrics_custom_font_picker_subtitle">Import a .ttf or .otf font for player lyrics only.</string>
+    <string name="player_lyrics_custom_font_reset">Restore inherited font</string>
     <string name="lock_bottom_bar_expanded">Keep the mini player expanded</string>
     <string name="lock_bottom_bar_expanded_subtitle">Keep the navigation bar and mini player expanded while scrolling.</string>
     <string name="volume_handoff">Separate MusicBeatSP volume</string>

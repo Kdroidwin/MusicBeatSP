@@ -596,6 +596,7 @@ object MainNavigationTabs {
 object AppSettings {
 
     private val DEFAULT_ARTIST_SLASH_SEPARATOR_EXCEPTIONS = listOf("22/7", "22／7", "AC/CD", "AC/DC")
+    private val WIDGET_FONT_FAMILIES = listOf("sans-serif", "serif", "monospace")
 
     private lateinit var prefs: SharedPreferences
     private lateinit var appContext: Context
@@ -728,6 +729,8 @@ object AppSettings {
     val signatureApiUrl = MutableStateFlow("")
     /** Allows local artist pages to load online Apple Music artwork and logos. */
     val loadOnlineArtworkForLocalArtists = MutableStateFlow(true)
+    /** Allows artist pages opened from search to load online artwork and logos. */
+    val loadOnlineArtworkForSearchArtists = MutableStateFlow(true)
 
     /** Prefer an attached USB audio output over the system's normal route. */
     val preferUsbDac = MutableStateFlow(false)
@@ -788,6 +791,13 @@ object AppSettings {
     /** User-imported .ttf/.otf font copied to app-private storage. */
     val customFontPath = MutableStateFlow("")
     val customFontName = MutableStateFlow("")
+    /** Optional player-lyrics font, independent from the app-wide font. */
+    val playerLyricsCustomFontEnabled = MutableStateFlow(false)
+    val playerLyricsCustomFontPath = MutableStateFlow("")
+    val playerLyricsCustomFontName = MutableStateFlow("")
+    /** Optional home-screen widget typeface override, independent from app typography. */
+    val widgetCustomFontEnabled = MutableStateFlow(false)
+    val widgetFontFamily = MutableStateFlow("sans-serif")
     /** Persisted SAF URI used by the optional user-selected image theme. */
     val customThemeImageUri = MutableStateFlow<String?>(null)
     /** Uses the current track artwork for Material accents without recolouring app surfaces. */
@@ -1948,6 +1958,7 @@ object AppSettings {
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
         loadOnlineArtworkForLocalArtists.value = prefs.getBoolean(KEY_LOAD_ONLINE_ARTWORK_FOR_LOCAL_ARTISTS, true)
+        loadOnlineArtworkForSearchArtists.value = prefs.getBoolean(KEY_LOAD_ONLINE_ARTWORK_FOR_SEARCH_ARTISTS, true)
         preferUsbDac.value = prefs.getBoolean(KEY_PREFER_USB_DAC, false)
         speakerPlaybackAllowed.value = prefs.getBoolean(KEY_SPEAKER_PLAYBACK_ALLOWED, true)
         autoPlayOnHeadphoneConnect.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_HEADPHONE_CONNECT, false)
@@ -2050,6 +2061,12 @@ object AppSettings {
         libraryGridPlaylistMenuUsesArtworkColor.value = prefs.getBoolean(KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR, true)
         customFontPath.value = prefs.getString(KEY_CUSTOM_FONT_PATH, "").orEmpty()
         customFontName.value = prefs.getString(KEY_CUSTOM_FONT_NAME, "").orEmpty()
+        playerLyricsCustomFontEnabled.value = prefs.getBoolean(KEY_PLAYER_LYRICS_CUSTOM_FONT_ENABLED, false)
+        playerLyricsCustomFontPath.value = prefs.getString(KEY_PLAYER_LYRICS_CUSTOM_FONT_PATH, "").orEmpty()
+        playerLyricsCustomFontName.value = prefs.getString(KEY_PLAYER_LYRICS_CUSTOM_FONT_NAME, "").orEmpty()
+        widgetCustomFontEnabled.value = prefs.getBoolean(KEY_WIDGET_CUSTOM_FONT_ENABLED, false)
+        widgetFontFamily.value = prefs.getString(KEY_WIDGET_FONT_FAMILY, "sans-serif")
+            .orEmpty().takeIf { it in WIDGET_FONT_FAMILIES } ?: "sans-serif"
         playlistTrackMenuUsesArtworkColor.value = prefs.getBoolean(KEY_PLAYLIST_TRACK_MENU_ARTWORK_COLOR, true)
         playlistPlaybackSettingsUseArtworkColor.value = prefs.getBoolean(KEY_PLAYLIST_PLAYBACK_SETTINGS_ARTWORK_COLOR, true)
         playerTitleFontSizeSp.value = prefs.getFloat(KEY_PLAYER_TITLE_FONT_SIZE_SP, 20f).coerceIn(12f, 36f)
@@ -5255,6 +5272,43 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LOAD_ONLINE_ARTWORK_FOR_LOCAL_ARTISTS, value).apply()
     }
 
+    fun setLoadOnlineArtworkForSearchArtists(value: Boolean) {
+        loadOnlineArtworkForSearchArtists.value = value
+        prefs.edit().putBoolean(KEY_LOAD_ONLINE_ARTWORK_FOR_SEARCH_ARTISTS, value).apply()
+    }
+
+    fun setPlayerLyricsCustomFontEnabled(value: Boolean) {
+        playerLyricsCustomFontEnabled.value = value
+        prefs.edit().putBoolean(KEY_PLAYER_LYRICS_CUSTOM_FONT_ENABLED, value).apply()
+    }
+
+    fun setPlayerLyricsCustomFont(path: String, displayName: String) {
+        playerLyricsCustomFontPath.value = path
+        playerLyricsCustomFontName.value = displayName
+        prefs.edit()
+            .putString(KEY_PLAYER_LYRICS_CUSTOM_FONT_PATH, path)
+            .putString(KEY_PLAYER_LYRICS_CUSTOM_FONT_NAME, displayName)
+            .apply()
+    }
+
+    fun setWidgetCustomFontEnabled(value: Boolean) {
+        widgetCustomFontEnabled.value = value
+        prefs.edit().putBoolean(KEY_WIDGET_CUSTOM_FONT_ENABLED, value).apply()
+    }
+
+    fun setWidgetFontFamily(value: String) {
+        val normalized = value.takeIf { it in WIDGET_FONT_FAMILIES } ?: "sans-serif"
+        widgetFontFamily.value = normalized
+        prefs.edit().putString(KEY_WIDGET_FONT_FAMILY, normalized).apply()
+    }
+
+    fun nextWidgetFontFamily(): String {
+        val current = widgetFontFamily.value
+        val next = WIDGET_FONT_FAMILIES[(WIDGET_FONT_FAMILIES.indexOf(current).coerceAtLeast(0) + 1) % WIDGET_FONT_FAMILIES.size]
+        setWidgetFontFamily(next)
+        return next
+    }
+
     fun setSignatureApiUrl(value: String) {
         val normalized = normalizeSignatureApiUrl(value)
         signatureApiUrl.value = normalized
@@ -6252,6 +6306,7 @@ object AppSettings {
     private const val KEY_SIGNATURE_API_ENABLED = "artist_signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "artist_signature_api_url"
     private const val KEY_LOAD_ONLINE_ARTWORK_FOR_LOCAL_ARTISTS = "load_online_artwork_for_local_artists"
+    private const val KEY_LOAD_ONLINE_ARTWORK_FOR_SEARCH_ARTISTS = "load_online_artwork_for_search_artists"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_SPEAKER_PLAYBACK_ALLOWED = "speaker_playback_allowed"
     private const val KEY_AUTO_PLAY_ON_HEADPHONE_CONNECT = "auto_play_on_headphone_connect"
@@ -6287,6 +6342,11 @@ object AppSettings {
     private const val KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR = "library_grid_playlist_menu_artwork_color"
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
     private const val KEY_CUSTOM_FONT_NAME = "custom_font_name"
+    private const val KEY_PLAYER_LYRICS_CUSTOM_FONT_ENABLED = "player_lyrics_custom_font_enabled"
+    private const val KEY_PLAYER_LYRICS_CUSTOM_FONT_PATH = "player_lyrics_custom_font_path"
+    private const val KEY_PLAYER_LYRICS_CUSTOM_FONT_NAME = "player_lyrics_custom_font_name"
+    private const val KEY_WIDGET_CUSTOM_FONT_ENABLED = "widget_custom_font_enabled"
+    private const val KEY_WIDGET_FONT_FAMILY = "widget_font_family"
     private const val KEY_PLAYLIST_TRACK_MENU_ARTWORK_COLOR = "playlist_track_menu_artwork_color"
     private const val KEY_PLAYLIST_PLAYBACK_SETTINGS_ARTWORK_COLOR = "playlist_playback_settings_artwork_color"
     private const val KEY_PLAYER_TITLE_FONT_SIZE_SP = "player_title_font_size_sp"

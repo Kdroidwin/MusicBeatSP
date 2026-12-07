@@ -245,14 +245,14 @@ abstract class MediaWidget : AppWidgetProvider() {
             // artist beneath it.
             views.setTextViewText(
                 R.id.widget_title,
-                if (snapshot.hasTrack) {
+                WidgetFont.apply(context, if (snapshot.hasTrack) {
                     snapshot.title
                 } else {
                     context.getString(R.string.widget_nothing_played)
-                },
+                }),
             )
             if (size.wide) {
-                views.setTextViewText(R.id.widget_artist, snapshot.artist)
+                views.setTextViewText(R.id.widget_artist, WidgetFont.apply(context, snapshot.artist))
                 views.setViewVisibility(
                     R.id.widget_artist,
                     if (snapshot.artist.isBlank()) View.GONE else View.VISIBLE,

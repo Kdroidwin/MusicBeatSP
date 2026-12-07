@@ -309,6 +309,7 @@ import com.music.bitchord.feature.lyrics.PlamoLyricsTranslation
 import com.music.bitchord.ui.components.LyricsLogConsole
 import com.music.bitchord.ui.player.components.DoubleTapSeekArea
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.theme.CustomFont
 import com.music.bitchord.data.settings.RetroPlayerBackground
 import com.music.bitchord.data.settings.LyricsTextAlignment
 import com.music.bitchord.data.settings.SeekButtonMode
@@ -5389,6 +5390,12 @@ private fun LyricsPanel(
     val hideLyricsUnavailableLabel by AppSettings.hideLyricsUnavailableLabel.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
+    val playerLyricsCustomFontEnabled by AppSettings.playerLyricsCustomFontEnabled.collectAsStateWithLifecycle()
+    val playerLyricsCustomFontPath by AppSettings.playerLyricsCustomFontPath.collectAsStateWithLifecycle()
+    val playerLyricsCustomFontFamily = remember(playerLyricsCustomFontEnabled, playerLyricsCustomFontPath) {
+        if (playerLyricsCustomFontEnabled) playerLyricsCustomFontPath.takeIf(String::isNotBlank)?.let(CustomFont::familyFor)
+        else null
+    }
     val lyricsTextAlignment by AppSettings.lyricsTextAlignment.collectAsStateWithLifecycle()
     val lyricTextAlign = when (lyricsTextAlignment) {
         LyricsTextAlignment.LEFT -> TextAlign.Left
@@ -5621,7 +5628,7 @@ private fun LyricsPanel(
                     }
                 }
             } else {
-                val style = if (isSynced) {
+                val defaultStyle = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
                         fontSize = (27f * lyricsFontScale).sp,
                         lineHeight = (33f * lyricsFontScale).sp,
@@ -5633,6 +5640,9 @@ private fun LyricsPanel(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+                val style = defaultStyle.copy(
+                    fontFamily = playerLyricsCustomFontFamily ?: defaultStyle.fontFamily,
+                )
                 // The playing line swells a touch. Anchored to its left edge,
                 // so the words don't slide sideways under the highlight as it
                 // grows — scaling about the centre would fight the sweep.

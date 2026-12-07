@@ -293,6 +293,81 @@ private data class SettingsSearchEntry(
 }
 
 @Composable
+private fun searchArtistArtworkSearchEntries(): List<SettingsSearchEntry> {
+    val enabled by AppSettings.loadOnlineArtworkForSearchArtists.collectAsStateWithLifecycle()
+    return listOf(
+        SettingsSearchEntry(
+            title = stringResource(R.string.load_online_artwork_for_search_artists),
+            subtitle = stringResource(R.string.load_online_artwork_for_search_artists_subtitle),
+            keywords = listOf("search", "artist", "online artwork", "logo", "background", "検索", "アーティスト", "オンライン画像", "ロゴ", "背景"),
+            checked = enabled,
+            activate = { AppSettings.setLoadOnlineArtworkForSearchArtists(!enabled) },
+        ),
+    )
+}
+
+@Composable
+private fun dedicatedFontSettingsSearchEntries(): List<SettingsSearchEntry> {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val widgetFontEnabled by AppSettings.widgetCustomFontEnabled.collectAsStateWithLifecycle()
+    val widgetFontFamily by AppSettings.widgetFontFamily.collectAsStateWithLifecycle()
+    val lyricsFontEnabled by AppSettings.playerLyricsCustomFontEnabled.collectAsStateWithLifecycle()
+    val lyricsFontPath by AppSettings.playerLyricsCustomFontPath.collectAsStateWithLifecycle()
+    val lyricsFontName by AppSettings.playerLyricsCustomFontName.collectAsStateWithLifecycle()
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { selected ->
+        if (selected == null) return@rememberLauncherForActivityResult
+        com.music.bitchord.ui.theme.CustomFont.importForPlayerLyrics(context, selected)
+            .onSuccess { name -> Toast.makeText(context, context.getString(R.string.font_applied, name), Toast.LENGTH_SHORT).show() }
+            .onFailure { error -> Toast.makeText(context, context.getString(R.string.font_load_error, error.message.orEmpty()), Toast.LENGTH_LONG).show() }
+    }
+    return listOf(
+        SettingsSearchEntry(
+            title = stringResource(R.string.widget_custom_font),
+            subtitle = stringResource(R.string.widget_custom_font_subtitle),
+            keywords = listOf("widget", "font", "typeface", "ウィジェット", "フォント", "書体"),
+            checked = widgetFontEnabled,
+            activate = {
+                AppSettings.setWidgetCustomFontEnabled(!widgetFontEnabled)
+                com.music.bitchord.widget.MediaWidget.refresh(context)
+            },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.widget_font_family),
+            subtitle = stringResource(R.string.widget_font_family_subtitle),
+            keywords = listOf("widget", "font", "sans", "serif", "monospace", "ウィジェット", "フォント"),
+            valueLabel = stringResource(
+                when (widgetFontFamily) {
+                    "serif" -> R.string.widget_font_serif
+                    "monospace" -> R.string.widget_font_monospace
+                    else -> R.string.widget_font_sans
+                },
+            ),
+            activate = {
+                AppSettings.nextWidgetFontFamily()
+                com.music.bitchord.widget.MediaWidget.refresh(context)
+            },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.player_lyrics_custom_font_enabled),
+            subtitle = stringResource(R.string.player_lyrics_custom_font_subtitle),
+            keywords = listOf("player", "lyrics", "font", "typeface", "プレイヤー", "歌詞", "フォント", "書体"),
+            checked = lyricsFontEnabled,
+            activate = { AppSettings.setPlayerLyricsCustomFontEnabled(!lyricsFontEnabled) },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.player_lyrics_custom_font),
+            subtitle = stringResource(R.string.player_lyrics_custom_font_picker_subtitle),
+            keywords = listOf("player", "lyrics", "font", "ttf", "otf", "プレイヤー", "歌詞", "フォント"),
+            valueLabel = if (lyricsFontPath.isNotBlank()) lyricsFontName.ifBlank { stringResource(R.string.font_custom) }
+                else stringResource(R.string.font_default),
+            activate = {
+                fontPicker.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/octet-stream", "*/*"))
+            },
+        ),
+    )
+}
+
+@Composable
 private fun darPcmUpsamplingSearchEntry(enabled: Boolean): SettingsSearchEntry = SettingsSearchEntry(
     title = stringResource(R.string.dar_pcm_upsampling),
     subtitle = stringResource(R.string.dar_pcm_upsampling_subtitle),
@@ -2425,7 +2500,6 @@ fun SettingsScreen(
     val chooseCustomFont: () -> Unit = {
         customFontPicker.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/octet-stream", "*/*"))
     }
-
     @Composable
     fun buildPlayerSurfaceSearchEntriesPart1(): List<SettingsSearchEntry> = listOf(
         SettingsSearchEntry(stringResource(R.string.hide_lyrics_status_text), stringResource(R.string.hide_lyrics_status_text_subtitle), listOf("lyrics", "歌詞", "状態", "status"), hideLyricsStatusText) { AppSettings.setHideLyricsStatusText(!hideLyricsStatusText) },
@@ -3495,7 +3569,10 @@ fun SettingsScreen(
             onSelect = { openPlayerInkPicker(group) },
         )
     }
-    val settingsSearchEntries = buildSettingsSearchEntries() + playlistDisplaySearchEntries(
+    val settingsSearchEntries = buildSettingsSearchEntries() +
+        searchArtistArtworkSearchEntries() +
+        dedicatedFontSettingsSearchEntries() +
+        playlistDisplaySearchEntries(
         liquidGlassButtons = playlistDetailLiquidGlassButtons,
         playButtonScale = playlistDetailPlayButtonScale,
         hideAutoPlayDescription = hideAutoPlayQueueDescription,
@@ -6365,6 +6442,8 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
             )
             RowDivider()
+            PlayerLyricsCustomFontSettingsRows()
+            RowDivider()
             SettingsRow(
                 icon = Icons.AutoMirrored.Rounded.Notes,
                 title = stringResource(R.string.lyrics_text_alignment),
@@ -6491,6 +6570,8 @@ fun SettingsScreen(
             )
             RowDivider()
             CustomFontSettingsRows(onPickFont = chooseCustomFont)
+            RowDivider()
+            WidgetFontSettingsRows()
             RowDivider()
             GridSizeSettingsRows()
             RowDivider()
@@ -11131,6 +11212,8 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
     RowDivider()
     LocalArtistOnlineArtworkSettingsRow()
     RowDivider()
+    SearchArtistOnlineArtworkSettingsRow()
+    RowDivider()
     SpotifyCanvasSettingsRows(onOpenSetup = onOpenSpotifyCanvasSetup)
     RowDivider()
     LocalMusicFolderRootsSettingsRows(
@@ -11640,6 +11723,23 @@ private fun LocalArtistOnlineArtworkSettingsRow() {
 }
 
 @Composable
+private fun SearchArtistOnlineArtworkSettingsRow() {
+    val enabled by AppSettings.loadOnlineArtworkForSearchArtists.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.Cloud,
+        title = stringResource(R.string.load_online_artwork_for_search_artists),
+        subtitle = stringResource(R.string.load_online_artwork_for_search_artists_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setLoadOnlineArtworkForSearchArtists,
+            )
+        },
+        onClick = { AppSettings.setLoadOnlineArtworkForSearchArtists(!enabled) },
+    )
+}
+
+@Composable
 private fun ArtistSignatureApiSettingsDialog(
     show: Boolean,
     onDismiss: () -> Unit,
@@ -11915,6 +12015,95 @@ private fun CustomFontSettingsRows(onPickFont: () -> Unit) {
             icon = Icons.Rounded.DeleteSweep,
             title = stringResource(R.string.font_reset),
             onClick = { com.music.bitchord.ui.theme.CustomFont.reset(context) },
+        )
+    }
+}
+
+@Composable
+private fun WidgetFontSettingsRows() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val enabled by AppSettings.widgetCustomFontEnabled.collectAsStateWithLifecycle()
+    val family by AppSettings.widgetFontFamily.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.Language,
+        title = stringResource(R.string.widget_custom_font),
+        subtitle = stringResource(R.string.widget_custom_font_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = {
+                    AppSettings.setWidgetCustomFontEnabled(it)
+                    com.music.bitchord.widget.MediaWidget.refresh(context)
+                },
+            )
+        },
+        onClick = {
+            AppSettings.setWidgetCustomFontEnabled(!enabled)
+            com.music.bitchord.widget.MediaWidget.refresh(context)
+        },
+    )
+    if (enabled) {
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.Language,
+            title = stringResource(R.string.widget_font_family),
+            subtitle = stringResource(R.string.widget_font_family_subtitle),
+            value = stringResource(
+                when (family) {
+                    "serif" -> R.string.widget_font_serif
+                    "monospace" -> R.string.widget_font_monospace
+                    else -> R.string.widget_font_sans
+                },
+            ),
+            onClick = {
+                AppSettings.nextWidgetFontFamily()
+                com.music.bitchord.widget.MediaWidget.refresh(context)
+            },
+        )
+    }
+}
+
+@Composable
+private fun PlayerLyricsCustomFontSettingsRows() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val enabled by AppSettings.playerLyricsCustomFontEnabled.collectAsStateWithLifecycle()
+    val fontPath by AppSettings.playerLyricsCustomFontPath.collectAsStateWithLifecycle()
+    val fontName by AppSettings.playerLyricsCustomFontName.collectAsStateWithLifecycle()
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { selected ->
+        if (selected == null) return@rememberLauncherForActivityResult
+        com.music.bitchord.ui.theme.CustomFont.importForPlayerLyrics(context, selected)
+            .onSuccess { name -> Toast.makeText(context, context.getString(R.string.font_applied, name), Toast.LENGTH_SHORT).show() }
+            .onFailure { error -> Toast.makeText(context, context.getString(R.string.font_load_error, error.message.orEmpty()), Toast.LENGTH_LONG).show() }
+    }
+    SettingsRow(
+        icon = Icons.AutoMirrored.Rounded.Notes,
+        title = stringResource(R.string.player_lyrics_custom_font_enabled),
+        subtitle = stringResource(R.string.player_lyrics_custom_font_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setPlayerLyricsCustomFontEnabled,
+            )
+        },
+        onClick = { AppSettings.setPlayerLyricsCustomFontEnabled(!enabled) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Language,
+        title = stringResource(R.string.player_lyrics_custom_font),
+        subtitle = stringResource(R.string.player_lyrics_custom_font_picker_subtitle),
+        value = if (fontPath.isNotBlank()) fontName.ifBlank { stringResource(R.string.font_custom) }
+            else stringResource(R.string.font_default),
+        onClick = {
+            fontPicker.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/octet-stream", "*/*"))
+        },
+    )
+    if (fontPath.isNotBlank()) {
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.DeleteSweep,
+            title = stringResource(R.string.player_lyrics_custom_font_reset),
+            onClick = { com.music.bitchord.ui.theme.CustomFont.resetPlayerLyrics(context) },
         )
     }
 }

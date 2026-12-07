@@ -1307,6 +1307,8 @@
     <string name="artist_signatures_subtitle">保存済みのローカル画像、照合済みApple Musicロゴ、任意の署名APIの順に使用します。</string>
     <string name="load_online_artwork_for_local_artists">この端末のアーティスト画像をオンライン取得</string>
     <string name="load_online_artwork_for_local_artists_subtitle">端末内アーティストの詳細で背景画像とApple Musicロゴを読み込みます。初期設定はオンです。</string>
+    <string name="load_online_artwork_for_search_artists">検索から開いたアーティスト画像をオンライン取得</string>
+    <string name="load_online_artwork_for_search_artists_subtitle">検索結果からアーティストを開いたとき、背景画像とApple Musicロゴを読み込みます。初期設定はオンです。</string>
     <string name="artist_signatures_url">署名APIのURL</string>
     <string name="artist_signatures_url_hint">https://signatures.example.com</string>
     <string name="artist_signatures_test">接続テスト</string>
@@ -2384,6 +2386,18 @@
     <string name="font_error_typeface">このフォントを読み込めませんでした。</string>
     <string name="font_applied">フォント「%1$s」を適用しました。</string>
     <string name="font_load_error">フォントを読み込めません: %1$s</string>
+    <string name="widget_custom_font">ウィジェット専用フォント</string>
+    <string name="widget_custom_font_subtitle">ウィジェットの文字だけに書体を適用します。初期設定はオフです。</string>
+    <string name="widget_font_family">ウィジェットのフォント</string>
+    <string name="widget_font_family_subtitle">タップするたびにサンセリフ、セリフ、等幅を切り替えます。</string>
+    <string name="widget_font_sans">サンセリフ</string>
+    <string name="widget_font_serif">セリフ</string>
+    <string name="widget_font_monospace">等幅</string>
+    <string name="player_lyrics_custom_font_enabled">プレイヤー歌詞に専用フォントを使う</string>
+    <string name="player_lyrics_custom_font_subtitle">全画面プレイヤーの歌詞だけに専用フォントを適用します。初期設定はオフです。</string>
+    <string name="player_lyrics_custom_font">プレイヤー歌詞のフォント</string>
+    <string name="player_lyrics_custom_font_picker_subtitle">歌詞専用の.ttfまたは.otfフォントを読み込みます。</string>
+    <string name="player_lyrics_custom_font_reset">引き継いだフォントに戻す</string>
     <string name="lock_bottom_bar_expanded">ミニプレイヤーを展開状態で固定</string>
     <string name="lock_bottom_bar_expanded_subtitle">スクロール中もナビゲーションバーとミニプレイヤーを縮小しません。</string>
     <string name="volume_handoff">MusicBeatSPと他アプリの音量を分ける</string>

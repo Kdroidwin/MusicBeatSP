@@ -119,9 +119,9 @@ class MediaWidgetMini : AppWidgetProvider() {
                 art.bitmap?.let { views.setImageViewBitmap(R.id.widget_mini_art, it) }
                 views.setTextViewText(
                     R.id.widget_mini_title,
-                    if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played),
+                    WidgetFont.apply(context, if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played)),
                 )
-                views.setTextViewText(R.id.widget_mini_artist, snapshot.artist)
+                views.setTextViewText(R.id.widget_mini_artist, WidgetFont.apply(context, snapshot.artist))
                 views.setTextColor(R.id.widget_mini_title, art.foreground)
                 views.setTextColor(R.id.widget_mini_artist, ColorUtils.setAlphaComponent(art.foreground, 205))
                 views.setImageViewResource(

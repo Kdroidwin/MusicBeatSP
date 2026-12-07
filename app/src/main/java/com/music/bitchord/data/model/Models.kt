@@ -594,6 +594,8 @@ data class DetailPage(
     val localSectionsCount: Int = 0,
     /** Stable remote identity retained when this artist is shown from the local library. */
     val artistIdentityId: String? = null,
+    /** Marks artist pages opened from Search so their online artwork can be controlled separately. */
+    val openedFromSearch: Boolean = false,
 )
 
 /**

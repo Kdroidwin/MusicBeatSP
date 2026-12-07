@@ -122,7 +122,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                 artwork.bitmap?.let { views.setImageViewBitmap(R.id.widget_pill_art, it) }
                 views.setTextViewText(
                     R.id.widget_pill_title,
-                    if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played),
+                    WidgetFont.apply(context, if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played)),
                 )
                 views.setTextColor(R.id.widget_pill_title, DEFAULT_TEXT)
                 views.setImageViewResource(

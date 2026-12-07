@@ -1506,6 +1506,7 @@ private fun BitChordApp(
     }
 
     val scope = rememberCoroutineScope()
+    var searchOpenedBrowseId by remember { mutableStateOf<String?>(null) }
     var pendingArtistImageName by remember { mutableStateOf<String?>(null) }
     var pendingArtistImageBrowseId by remember { mutableStateOf<String?>(null) }
     var pendingArtistSignatureImage by remember { mutableStateOf(false) }
@@ -3059,10 +3060,14 @@ private fun BitChordApp(
                     },
                     transitionSpec = {
                         val tabSwap = initialState.startsWith(TAB_KEY) && targetState.startsWith(TAB_KEY)
+                        val searchDetailSwap = searchOpenedBrowseId?.let { browseId ->
+                            (initialState == "$TAB_KEY$TAB_SEARCH" && targetState == browseId) ||
+                                (initialState == browseId && targetState == "$TAB_KEY$TAB_SEARCH")
+                        } == true
                         val artistDetailSwap = noAnimationArtistDetailId?.let {
                             initialState == it || targetState == it
                         } == true
-                        if (tabSwap || artistDetailSwap) {
+                        if (tabSwap || searchDetailSwap || artistDetailSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
                             fadeIn(tween(180)) togetherWith fadeOut(tween(180))
@@ -4010,12 +4015,14 @@ private fun BitChordApp(
                                 onConfiguredSourceTrackClick = { song -> play(listOf(song), 0) },
                                 onArtistCreditClick = { artist -> openPlayerArtistPage(artist) },
                                 onYoutubeMusicBrowseClick = { item ->
+                                    searchOpenedBrowseId = item.browseId
                                     viewModel.openDetail(
                                         browseId = item.browseId,
                                         title = item.title,
                                         subtitle = item.subtitle,
                                         thumbnailUrl = item.thumbnailUrl,
                                         type = item.type,
+                                        openedFromSearch = true,
                                     )
                                 },
                                     onRootListScrollChanged = onRootLibraryOrSearchScrolled,

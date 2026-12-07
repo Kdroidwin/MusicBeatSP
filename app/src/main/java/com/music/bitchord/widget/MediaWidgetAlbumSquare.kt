@@ -111,7 +111,7 @@ class MediaWidgetAlbumSquare : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_media_album_square)
             views.setTextViewText(
                 R.id.widget_album_title,
-                if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played),
+                WidgetFont.apply(context, if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played)),
             )
             art?.let { views.setImageViewBitmap(R.id.widget_album_art, it) }
             views.setOnClickPendingIntent(R.id.widget_album_root, openPlayer(context))

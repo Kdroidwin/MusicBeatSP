@@ -2688,6 +2688,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         type: BrowseType = BrowseType.OTHER,
         artistIdentityId: String? = null,
         fallbackArtistName: String? = null,
+        openedFromSearch: Boolean = false,
     ) {
         val resolved = browseTypeOf(browseId, type)
         val cachedLocal = (_localSongs.value as? UiState.Success)?.data
@@ -2727,6 +2728,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             artistIdentityId = artistIdentityId ?: browseId.takeIf {
                 resolved == BrowseType.ARTIST && !it.startsWith("local:")
             },
+            openedFromSearch = openedFromSearch,
         )
         viewModelScope.launch {
             var sections = emptyList<HomeShelf>()

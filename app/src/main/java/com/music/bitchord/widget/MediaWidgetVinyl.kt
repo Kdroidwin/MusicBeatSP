@@ -109,9 +109,9 @@ class MediaWidgetVinyl : AppWidgetProvider() {
                 }
                 views.setTextViewText(
                     R.id.widget_vinyl_title,
-                    if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played),
+                    WidgetFont.apply(context, if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played)),
                 )
-                views.setTextViewText(R.id.widget_vinyl_artist, snapshot.artist)
+                views.setTextViewText(R.id.widget_vinyl_artist, WidgetFont.apply(context, snapshot.artist))
                 views.setOnClickPendingIntent(R.id.widget_vinyl_root, openPlayer(context))
                 WidgetOpacity.applyBackground(views, R.id.widget_vinyl_surface)
                 WidgetOpacity.apply(views, R.id.widget_vinyl_root)

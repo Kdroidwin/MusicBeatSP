@@ -24,14 +24,30 @@ import java.io.RandomAccessFile
  */
 object CustomFont {
     private const val DIR = "fonts"
+    private const val PLAYER_LYRICS_DIR = "fonts/player-lyrics"
 
     /** Copies [uri] in, checks Android can load it, and makes it the app font. Returns the display name. */
-    fun import(context: Context, uri: Uri): Result<String> = runCatching {
+    fun import(context: Context, uri: Uri): Result<String> = importInto(context, uri, DIR) { path, name ->
+        AppSettings.setCustomFont(path, name)
+    }
+
+    /** Imports a separate font used only by lyrics in the expanded player. */
+    fun importForPlayerLyrics(context: Context, uri: Uri): Result<String> =
+        importInto(context, uri, PLAYER_LYRICS_DIR) { path, name ->
+            AppSettings.setPlayerLyricsCustomFont(path, name)
+        }
+
+    private fun importInto(
+        context: Context,
+        uri: Uri,
+        directory: String,
+        onImported: (String, String) -> Unit,
+    ): Result<String> = runCatching {
         val displayName = queryDisplayName(context, uri) ?: "custom font"
         val ext = displayName.substringAfterLast('.', "ttf").lowercase()
         require(ext == "ttf" || ext == "otf") { context.getString(R.string.font_error_type) }
 
-        val dir = File(context.filesDir, DIR).apply { mkdirs() }
+        val dir = File(context.filesDir, directory).apply { mkdirs() }
         val target = File(dir, "custom_${System.currentTimeMillis()}.$ext")
         context.contentResolver.openInputStream(uri)?.use { input ->
             target.outputStream().use { input.copyTo(it) }
@@ -45,7 +61,7 @@ object CustomFont {
 
         // Only the newest import is kept.
         dir.listFiles()?.filter { it != target }?.forEach { it.delete() }
-        AppSettings.setCustomFont(target.absolutePath, displayName)
+        onImported(target.absolutePath, displayName)
         displayName
     }
 
@@ -53,6 +69,13 @@ object CustomFont {
     fun reset(context: Context) {
         File(context.filesDir, DIR).listFiles()?.forEach { it.delete() }
         AppSettings.setCustomFont("", "")
+    }
+
+    /** Restores the inherited app font for lyrics and removes only the lyric-specific import. */
+    fun resetPlayerLyrics(context: Context) {
+        File(context.filesDir, PLAYER_LYRICS_DIR).listFiles()?.forEach { it.delete() }
+        AppSettings.setPlayerLyricsCustomFont("", "")
+        AppSettings.setPlayerLyricsCustomFontEnabled(false)
     }
 
     /**

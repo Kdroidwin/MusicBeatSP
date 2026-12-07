@@ -199,11 +199,11 @@ private object NowPlayingWidgetRenderer {
 
         views.setTextViewText(
             R.id.widget_title,
-            when {
+            WidgetFont.apply(context, when {
                 !snapshot.hasTrack -> context.getString(R.string.widget_nothing_played)
                 snapshot.artist.isBlank() -> snapshot.title
                 else -> "${snapshot.title} - ${snapshot.artist}"
-            },
+            }),
         )
         views.setImageViewResource(
             R.id.widget_toggle,
