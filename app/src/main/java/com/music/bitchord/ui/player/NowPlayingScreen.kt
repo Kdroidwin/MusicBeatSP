@@ -1467,6 +1467,8 @@ fun NowPlayingScreen(
     val useLibraryIconForPlaylistControl by AppSettings.useLibraryIconForPlaylistControl.collectAsStateWithLifecycle()
     val keepArtworkFullSizeWhenPaused by AppSettings.keepArtworkFullSizeWhenPaused.collectAsStateWithLifecycle()
     val hideVolumeBar by AppSettings.hideVolumeBar.collectAsStateWithLifecycle()
+    val expandFullScreenArtworkWhenVolumeBarHidden by
+        AppSettings.expandFullScreenArtworkWhenVolumeBarHidden.collectAsStateWithLifecycle()
     val playerVolumeBarVerticalOffsetDp by AppSettings.playerVolumeBarVerticalOffsetDp.collectAsStateWithLifecycle()
     val hideRadioPlaybackBar by AppSettings.hideRadioPlaybackBar.collectAsStateWithLifecycle()
     val playerSeekBarThicknessDp by AppSettings.playerSeekBarThicknessDp.collectAsStateWithLifecycle()
@@ -2602,7 +2604,25 @@ fun NowPlayingScreen(
                 // ratcheted open a little at a time and the sleeve paid for it.
                 val integratedLyrics = lyricsOpen && lyricsReplaceArtworkOnly
                 val appliedControlSpread = if (compactTabletLandscape) 0.dp else controlSpread
-                val roomy = maxHeight + if (lyricsOpen && !integratedLyrics) 0.dp else appliedControlSpread
+                // Hiding the volume slider shortens the controls below this
+                // weighted box. By default, spend that recovered height on
+                // empty space rather than silently enlarging the artwork. Keep
+                // the old reflow available as an opt-in for users who prefer it.
+                val hiddenVolumeArtworkCompensation = if (
+                    heroMode &&
+                    hideVolumeBar &&
+                    !expandFullScreenArtworkWhenVolumeBarHidden &&
+                    (!lyricsOpen || integratedLyrics)
+                ) {
+                    val hiddenVolumeGap = if (compactTabletLandscape) 8.dp else 24.dp
+                    val visibleVolumeGap = if (compactTabletLandscape) 6.dp else 18.dp
+                    val volumeSliderTouchHeight = (playerVolumeBarThicknessDp + 26).dp
+                    (visibleVolumeGap + volumeSliderTouchHeight - hiddenVolumeGap).coerceAtLeast(0.dp)
+                } else {
+                    0.dp
+                }
+                val artworkGeometryHeight = (maxHeight - hiddenVolumeArtworkCompensation).coerceAtLeast(THUMB_SIZE)
+                val roomy = artworkGeometryHeight + if (lyricsOpen && !integratedLyrics) 0.dp else appliedControlSpread
                 // The sleeve is square, so it is bounded by whichever of the
                 // two axes runs out first: the player's width on a phone, or —
                 // on a tablet, where there is width to spare — the height left
@@ -2614,12 +2634,12 @@ fun NowPlayingScreen(
                 // takes the gaps below to catch up with a change in their own
                 // height: a sleeve a few dp under for one frame is a better
                 // failure than a credits row overhanging the lyric strip.
-                val walkmanTopGap = minOf(40.dp, maxHeight * 0.08f)
-                val walkmanHeightLimit = maxHeight - walkmanTopGap - ART_TITLE_GAP - HEADER_HEIGHT
+                val walkmanTopGap = minOf(40.dp, artworkGeometryHeight * 0.08f)
+                val walkmanHeightLimit = artworkGeometryHeight - walkmanTopGap - ART_TITLE_GAP - HEADER_HEIGHT
                 val fullArt = if (retroPlayerLayout) {
                     minOf(maxWidth * 0.76f, walkmanHeightLimit)
                 } else {
-                    minOf(wantArt, maxHeight - ART_TITLE_GAP - HEADER_HEIGHT)
+                    minOf(wantArt, artworkGeometryHeight - ART_TITLE_GAP - HEADER_HEIGHT)
                 }.coerceAtLeast(THUMB_SIZE)
                 // What's left over once the sleeve, the gap and the credits have
                 // had theirs. A few dp on a phone; the better part of a
@@ -2695,7 +2715,7 @@ fun NowPlayingScreen(
                 val groupTop = if (retroPlayerLayout) {
                     walkmanTopGap
                 } else {
-                    (maxHeight - expandedArtHeight - ART_TITLE_GAP - HEADER_HEIGHT)
+                    (artworkGeometryHeight - expandedArtHeight - ART_TITLE_GAP - HEADER_HEIGHT)
                         .coerceAtLeast(0.dp) / 2
                 }
                 var settledArtWidth by remember(song.videoId) { mutableStateOf(expandedArtWidth) }

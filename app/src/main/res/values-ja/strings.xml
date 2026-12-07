@@ -1601,8 +1601,10 @@
     <string name="player_seek_bar_thickness">再生バーの太さ</string>
     <string name="player_volume_bar_thickness">音量バーの太さ</string>
     <string name="player_volume_bar_vertical_offset">音量バーの上下位置</string>
-    <string name="player_volume_bar_vertical_offset_subtitle">プレイヤーの音量スライダーと左右の音量アイコンを上下に移動します。マイナスで上、プラスで下へ動きます。</string>
+    <string name="player_volume_bar_vertical_offset_subtitle">プレイヤーの音量スライダーと左右の音量アイコンを上下に移動します。上方向へ最大96 dp動かせます。</string>
     <string name="player_volume_bar_vertical_offset_value">%1$d dp</string>
+    <string name="expand_artwork_when_volume_hidden">音量バー非表示時にアートを拡大</string>
+    <string name="expand_artwork_when_volume_hidden_subtitle">音量バーを隠したとき、空いた領域を使って全画面アートを大きく表示します。</string>
     <string name="player_bar_thickness_subtitle">表示するバーの太さを2〜14 dpで調整します</string>
     <string name="player_bar_thickness_value">%1$d dp</string>
     <string name="player_details_actions">プレーヤーの詳細メニュー</string>

@@ -1718,8 +1718,10 @@
     <string name="player_seek_bar_thickness">Playback bar thickness</string>
     <string name="player_volume_bar_thickness">Volume bar thickness</string>
     <string name="player_volume_bar_vertical_offset">Volume bar vertical position</string>
-    <string name="player_volume_bar_vertical_offset_subtitle">Move the player volume slider and speaker icons up or down. Negative moves up; positive moves down.</string>
+    <string name="player_volume_bar_vertical_offset_subtitle">Move the player volume slider and speaker icons up or down by up to 96 dp.</string>
     <string name="player_volume_bar_vertical_offset_value">%1$d dp</string>
+    <string name="expand_artwork_when_volume_hidden">Expand artwork when volume bar is hidden</string>
+    <string name="expand_artwork_when_volume_hidden_subtitle">Use the extra player space for larger full-screen artwork while the volume bar is hidden.</string>
     <string name="player_bar_thickness_subtitle">Adjust the visible bar thickness from 2 to 14 dp</string>
     <string name="player_bar_thickness_value">%1$d dp</string>
     <string name="player_details_actions">Player details menu</string>

@@ -377,11 +377,23 @@ private fun playerVolumeBarVerticalOffsetSearchEntries(): List<SettingsSearchEnt
             keywords = listOf("player", "volume", "bar", "position", "vertical", "offset", "プレイヤー", "音量", "バー", "位置", "上下"),
             valueLabel = stringResource(R.string.player_volume_bar_vertical_offset_value, offset),
             sliderValue = offset.toFloat(),
-            sliderValueRange = -16f..16f,
-            sliderSteps = 31,
+            sliderValueRange = -96f..16f,
+            sliderSteps = 111,
             onSliderValueChange = { AppSettings.setPlayerVolumeBarVerticalOffsetDp(it.roundToInt()) },
             activate = {},
         ),
+    )
+}
+
+@Composable
+private fun expandArtworkWhenVolumeBarHiddenSearchEntry(): SettingsSearchEntry {
+    val enabled by AppSettings.expandFullScreenArtworkWhenVolumeBarHidden.collectAsStateWithLifecycle()
+    return SettingsSearchEntry(
+        title = stringResource(R.string.expand_artwork_when_volume_hidden),
+        subtitle = stringResource(R.string.expand_artwork_when_volume_hidden_subtitle),
+        keywords = listOf("player", "artwork", "volume", "hide", "expand", "プレイヤー", "アート", "音量バー", "非表示", "拡大"),
+        checked = enabled,
+        activate = { AppSettings.setExpandFullScreenArtworkWhenVolumeBarHidden(!enabled) },
     )
 }
 
@@ -2391,6 +2403,8 @@ fun SettingsScreen(
     val replayGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val hideVolumeBar by AppSettings.hideVolumeBar.collectAsStateWithLifecycle()
+    val expandFullScreenArtworkWhenVolumeBarHidden by
+        AppSettings.expandFullScreenArtworkWhenVolumeBarHidden.collectAsStateWithLifecycle()
     val hideRadioPlaybackBar by AppSettings.hideRadioPlaybackBar.collectAsStateWithLifecycle()
     val playerSeekBarThicknessDp by AppSettings.playerSeekBarThicknessDp.collectAsStateWithLifecycle()
     val playerVolumeBarThicknessDp by AppSettings.playerVolumeBarThicknessDp.collectAsStateWithLifecycle()
@@ -3591,6 +3605,7 @@ fun SettingsScreen(
         searchArtistArtworkSearchEntries() +
         dedicatedFontSettingsSearchEntries() +
         playerVolumeBarVerticalOffsetSearchEntries() +
+        listOf(expandArtworkWhenVolumeBarHiddenSearchEntry()) +
         playlistDisplaySearchEntries(
         liquidGlassButtons = playlistDetailLiquidGlassButtons,
         playButtonScale = playlistDetailPlayButtonScale,
@@ -8960,6 +8975,29 @@ fun SettingsScreen(
                 },
                 onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
             )
+            if (hideVolumeBar) {
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Fullscreen,
+                    title = stringResource(R.string.expand_artwork_when_volume_hidden),
+                    subtitle = stringResource(R.string.expand_artwork_when_volume_hidden_subtitle),
+                    trailing = {
+                        Switch(
+                            checked = expandFullScreenArtworkWhenVolumeBarHidden,
+                            onCheckedChange = AppSettings::setExpandFullScreenArtworkWhenVolumeBarHidden,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                checkedBorderColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    },
+                    onClick = {
+                        AppSettings.setExpandFullScreenArtworkWhenVolumeBarHidden(
+                            !expandFullScreenArtworkWhenVolumeBarHidden,
+                        )
+                    },
+                )
+            }
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.Radio,
@@ -12101,8 +12139,8 @@ private fun PlayerVolumeBarVerticalOffsetSettingsRows() {
     Slider(
         value = offset.toFloat(),
         onValueChange = { AppSettings.setPlayerVolumeBarVerticalOffsetDp(it.roundToInt()) },
-        valueRange = -16f..16f,
-        steps = 31,
+        valueRange = -96f..16f,
+        steps = 111,
         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
     )
 }

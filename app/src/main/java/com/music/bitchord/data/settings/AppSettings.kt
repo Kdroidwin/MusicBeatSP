@@ -1002,6 +1002,8 @@ object AppSettings {
 
     /** Hides the volume slider on the main player, leaving the rest of the layout to reflow. */
     val hideVolumeBar = MutableStateFlow(false)
+    /** Lets full-screen artwork use the extra height when the player volume bar is hidden. */
+    val expandFullScreenArtworkWhenVolumeBarHidden = MutableStateFlow(false)
 
     /** Hides the seek bar and timestamps while a live radio station is playing. */
     val hideRadioPlaybackBar = MutableStateFlow(true)
@@ -2220,7 +2222,9 @@ object AppSettings {
         hideRadioTopLabels.value = prefs.getBoolean(KEY_HIDE_RADIO_TOP_LABELS, false)
         playerSeekBarThicknessDp.value = prefs.getInt(KEY_PLAYER_SEEK_BAR_THICKNESS_DP, 7).coerceIn(2, 14)
         playerVolumeBarThicknessDp.value = prefs.getInt(KEY_PLAYER_VOLUME_BAR_THICKNESS_DP, 6).coerceIn(2, 14)
-        playerVolumeBarVerticalOffsetDp.value = prefs.getInt(KEY_PLAYER_VOLUME_BAR_VERTICAL_OFFSET_DP, 0).coerceIn(-16, 16)
+        playerVolumeBarVerticalOffsetDp.value = prefs.getInt(KEY_PLAYER_VOLUME_BAR_VERTICAL_OFFSET_DP, 0).coerceIn(-96, 16)
+        expandFullScreenArtworkWhenVolumeBarHidden.value =
+            prefs.getBoolean(KEY_EXPAND_FULLSCREEN_ARTWORK_WHEN_VOLUME_HIDDEN, false)
         swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, false)
         dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, false)
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
@@ -3775,6 +3779,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_HIDE_VOLUME_BAR, value).apply()
     }
 
+    fun setExpandFullScreenArtworkWhenVolumeBarHidden(value: Boolean) {
+        expandFullScreenArtworkWhenVolumeBarHidden.value = value
+        prefs.edit().putBoolean(KEY_EXPAND_FULLSCREEN_ARTWORK_WHEN_VOLUME_HIDDEN, value).apply()
+    }
+
     fun setHideRadioPlaybackBar(value: Boolean) {
         hideRadioPlaybackBar.value = value
         prefs.edit().putBoolean(KEY_HIDE_RADIO_PLAYBACK_BAR, value).apply()
@@ -3798,7 +3807,7 @@ object AppSettings {
     }
 
     fun setPlayerVolumeBarVerticalOffsetDp(value: Int) {
-        val normalized = value.coerceIn(-16, 16)
+        val normalized = value.coerceIn(-96, 16)
         playerVolumeBarVerticalOffsetDp.value = normalized
         prefs.edit().putInt(KEY_PLAYER_VOLUME_BAR_VERTICAL_OFFSET_DP, normalized).apply()
     }
@@ -6462,6 +6471,7 @@ object AppSettings {
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"
     private const val KEY_STOP_ON_TASK_REMOVED = "stop_on_task_removed"
     private const val KEY_HIDE_VOLUME_BAR = "hide_volume_bar"
+    private const val KEY_EXPAND_FULLSCREEN_ARTWORK_WHEN_VOLUME_HIDDEN = "expand_fullscreen_artwork_when_volume_hidden"
     private const val KEY_HIDE_RADIO_PLAYBACK_BAR = "hide_radio_playback_bar"
     private const val KEY_HIDE_RADIO_TOP_LABELS = "hide_radio_top_labels"
     private const val KEY_PLAYER_SEEK_BAR_THICKNESS_DP = "player_seek_bar_thickness_dp"
