@@ -368,6 +368,24 @@ private fun dedicatedFontSettingsSearchEntries(): List<SettingsSearchEntry> {
 }
 
 @Composable
+private fun playerVolumeBarVerticalOffsetSearchEntries(): List<SettingsSearchEntry> {
+    val offset by AppSettings.playerVolumeBarVerticalOffsetDp.collectAsStateWithLifecycle()
+    return listOf(
+        SettingsSearchEntry(
+            title = stringResource(R.string.player_volume_bar_vertical_offset),
+            subtitle = stringResource(R.string.player_volume_bar_vertical_offset_subtitle),
+            keywords = listOf("player", "volume", "bar", "position", "vertical", "offset", "プレイヤー", "音量", "バー", "位置", "上下"),
+            valueLabel = stringResource(R.string.player_volume_bar_vertical_offset_value, offset),
+            sliderValue = offset.toFloat(),
+            sliderValueRange = -16f..16f,
+            sliderSteps = 31,
+            onSliderValueChange = { AppSettings.setPlayerVolumeBarVerticalOffsetDp(it.roundToInt()) },
+            activate = {},
+        ),
+    )
+}
+
+@Composable
 private fun darPcmUpsamplingSearchEntry(enabled: Boolean): SettingsSearchEntry = SettingsSearchEntry(
     title = stringResource(R.string.dar_pcm_upsampling),
     subtitle = stringResource(R.string.dar_pcm_upsampling_subtitle),
@@ -3572,6 +3590,7 @@ fun SettingsScreen(
     val settingsSearchEntries = buildSettingsSearchEntries() +
         searchArtistArtworkSearchEntries() +
         dedicatedFontSettingsSearchEntries() +
+        playerVolumeBarVerticalOffsetSearchEntries() +
         playlistDisplaySearchEntries(
         liquidGlassButtons = playlistDetailLiquidGlassButtons,
         playButtonScale = playlistDetailPlayButtonScale,
@@ -8996,6 +9015,8 @@ fun SettingsScreen(
                 steps = 11,
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
             )
+            RowDivider()
+            PlayerVolumeBarVerticalOffsetSettingsRows()
         }
 
         SettingsGroup(header = stringResource(R.string.language)) {
@@ -12061,6 +12082,29 @@ private fun WidgetFontSettingsRows() {
             },
         )
     }
+}
+
+@Composable
+private fun PlayerVolumeBarVerticalOffsetSettingsRows() {
+    val offset by AppSettings.playerVolumeBarVerticalOffsetDp.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+        title = stringResource(R.string.player_volume_bar_vertical_offset),
+        subtitle = stringResource(R.string.player_volume_bar_vertical_offset_subtitle),
+        trailing = {
+            Text(
+                stringResource(R.string.player_volume_bar_vertical_offset_value, offset),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        },
+    )
+    Slider(
+        value = offset.toFloat(),
+        onValueChange = { AppSettings.setPlayerVolumeBarVerticalOffsetDp(it.roundToInt()) },
+        valueRange = -16f..16f,
+        steps = 31,
+        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+    )
 }
 
 @Composable

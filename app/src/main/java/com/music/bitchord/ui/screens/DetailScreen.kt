@@ -133,6 +133,7 @@ fun DetailScreen(
     val isLocalArtistPage = page.browseId.startsWith("local:artist:")
     val loadOnlineArtworkForLocalArtists by AppSettings.loadOnlineArtworkForLocalArtists.collectAsStateWithLifecycle()
     val loadOnlineArtworkForSearchArtists by AppSettings.loadOnlineArtworkForSearchArtists.collectAsStateWithLifecycle()
+    val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val allowOnlineArtistArtwork = when {
         page.openedFromSearch -> loadOnlineArtworkForSearchArtists
@@ -145,8 +146,8 @@ fun DetailScreen(
         else -> signatureApiEnabled
     }
     var appleArt by remember(page.browseId) { mutableStateOf(AppleArtistArtRepository.cached(page.browseId)) }
-    LaunchedEffect(page.browseId, page.title, page.sections, songsState is UiState.Loading, allowOnlineArtistArtwork) {
-        if (allowOnlineArtistArtwork && AppSettings.youtubeMusicNetworkAllowed && songsState !is UiState.Loading) {
+    LaunchedEffect(page.browseId, page.title, page.sections, songsState is UiState.Loading, allowOnlineArtistArtwork, offlineMode) {
+        if (allowOnlineArtistArtwork && !offlineMode && songsState !is UiState.Loading) {
             appleArt = AppleArtistArtRepository.artFor(page.browseId, page.title) {
                 page.appleCatalogue()
             } ?: appleArt
@@ -189,6 +190,7 @@ fun DetailScreen(
         isLocalArtistPage,
         loadOnlineArtworkForLocalArtists,
         loadOnlineArtworkForSearchArtists,
+        offlineMode,
         signatureHidden,
         customSignatureUri,
         appleArt?.logoUrl,
@@ -197,7 +199,7 @@ fun DetailScreen(
     ) {
         fetchedArtistSignature = null
         if (
-            !allowOnlineArtistLogo || signatureHidden || customSignatureUri != null
+            !allowOnlineArtistLogo || offlineMode || signatureHidden || customSignatureUri != null
         ) {
             return@LaunchedEffect
         }

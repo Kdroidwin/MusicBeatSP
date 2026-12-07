@@ -2620,7 +2620,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * first shelves grounded in the user's own library. Online artist metadata
      * only supplies the header and the remaining catalogue shelves.
      */
-    fun openHybridArtist(artistBrowseId: String, artistName: String) {
+    fun openHybridArtist(
+        artistBrowseId: String,
+        artistName: String,
+        openedFromSearch: Boolean = false,
+    ) {
         val cleanName = artistName.trim()
         if (artistBrowseId.isBlank() || cleanName.isBlank()) return
         viewModelScope.launch {
@@ -2660,6 +2664,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 hybridArtist = true,
                 localSectionsCount = localShelves.size,
                 artistIdentityId = artistBrowseId,
+                openedFromSearch = openedFromSearch,
             )
             _detailStack.value += page
 

@@ -1467,6 +1467,7 @@ fun NowPlayingScreen(
     val useLibraryIconForPlaylistControl by AppSettings.useLibraryIconForPlaylistControl.collectAsStateWithLifecycle()
     val keepArtworkFullSizeWhenPaused by AppSettings.keepArtworkFullSizeWhenPaused.collectAsStateWithLifecycle()
     val hideVolumeBar by AppSettings.hideVolumeBar.collectAsStateWithLifecycle()
+    val playerVolumeBarVerticalOffsetDp by AppSettings.playerVolumeBarVerticalOffsetDp.collectAsStateWithLifecycle()
     val hideRadioPlaybackBar by AppSettings.hideRadioPlaybackBar.collectAsStateWithLifecycle()
     val playerSeekBarThicknessDp by AppSettings.playerSeekBarThicknessDp.collectAsStateWithLifecycle()
     val playerVolumeBarThicknessDp by AppSettings.playerVolumeBarThicknessDp.collectAsStateWithLifecycle()
@@ -4286,7 +4287,9 @@ fun NowPlayingScreen(
 
                 // ---- Volume ----
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = playerVolumeBarVerticalOffsetDp.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(

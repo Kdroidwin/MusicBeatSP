@@ -1717,6 +1717,9 @@
     <string name="hide_player_quick_action_circles_subtitle">Remove the faint circular background behind player quick action icons</string>
     <string name="player_seek_bar_thickness">Playback bar thickness</string>
     <string name="player_volume_bar_thickness">Volume bar thickness</string>
+    <string name="player_volume_bar_vertical_offset">Volume bar vertical position</string>
+    <string name="player_volume_bar_vertical_offset_subtitle">Move the player volume slider and speaker icons up or down. Negative moves up; positive moves down.</string>
+    <string name="player_volume_bar_vertical_offset_value">%1$d dp</string>
     <string name="player_bar_thickness_subtitle">Adjust the visible bar thickness from 2 to 14 dp</string>
     <string name="player_bar_thickness_value">%1$d dp</string>
     <string name="player_details_actions">Player details menu</string>

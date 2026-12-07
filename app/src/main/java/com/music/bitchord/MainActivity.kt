@@ -1909,7 +1909,12 @@ private fun BitChordApp(
         }
     }
 
-    fun openLocalArtist(artistName: String, art: String?, artistIdentityId: String? = null) {
+    fun openLocalArtist(
+        artistName: String,
+        art: String?,
+        artistIdentityId: String? = null,
+        openedFromSearch: Boolean = false,
+    ) {
         val clean = artistName.trim()
         if (clean.isNotBlank()) {
             viewModel.openDetail(
@@ -1918,12 +1923,17 @@ private fun BitChordApp(
                 thumbnailUrl = art,
                 type = BrowseType.ARTIST,
                 artistIdentityId = artistIdentityId,
+                openedFromSearch = openedFromSearch,
             )
         }
     }
 
     /** Applies the configured Player Details artist-page source. */
-    fun openPlayerArtistPage(name: String, browseId: String? = null) {
+    fun openPlayerArtistPage(
+        name: String,
+        browseId: String? = null,
+        openedFromSearch: Boolean = false,
+    ) {
         val cleanName = name.trim()
         if (cleanName.isBlank()) return
         val mode = AppSettings.playerArtistPageMode.value
@@ -1931,7 +1941,7 @@ private fun BitChordApp(
         if (mode != PlayerArtistPageMode.OLD && remoteId != null &&
             ArtistPageModeStore.isLocalOnly(cleanName, remoteId, localOnlyArtistKeys)
         ) {
-            openLocalArtist(cleanName, null, remoteId)
+            openLocalArtist(cleanName, null, remoteId, openedFromSearch)
             return
         }
         when (mode) {
@@ -1942,20 +1952,20 @@ private fun BitChordApp(
                 viewModel.clearDetail()
                 selectedTab = TAB_ARTISTS
             }
-            PlayerArtistPageMode.LOCAL -> openLocalArtist(cleanName, null, remoteId)
+            PlayerArtistPageMode.LOCAL -> openLocalArtist(cleanName, null, remoteId, openedFromSearch)
             PlayerArtistPageMode.ONLINE,
             PlayerArtistPageMode.HYBRID -> {
                 if (mode == PlayerArtistPageMode.HYBRID && !AppSettings.youtubeMusicNetworkAllowed) {
-                    openLocalArtist(cleanName, null, remoteId)
+                    openLocalArtist(cleanName, null, remoteId, openedFromSearch)
                     return
                 }
                 fun openResolved(id: String) {
                     if (ArtistPageModeStore.isLocalOnly(cleanName, id, localOnlyArtistKeys)) {
-                        openLocalArtist(cleanName, null, id)
+                        openLocalArtist(cleanName, null, id, openedFromSearch)
                         return
                     }
                     if (mode == PlayerArtistPageMode.HYBRID) {
-                        viewModel.openHybridArtist(id, cleanName)
+                        viewModel.openHybridArtist(id, cleanName, openedFromSearch)
                     } else {
                         viewModel.openDetail(
                             browseId = id,
@@ -1963,6 +1973,7 @@ private fun BitChordApp(
                             subtitle = context.getString(R.string.artist),
                             type = BrowseType.ARTIST,
                             artistIdentityId = id,
+                            openedFromSearch = openedFromSearch,
                         )
                     }
                 }
@@ -1974,7 +1985,7 @@ private fun BitChordApp(
                             onSuccess = ::openResolved,
                             onFailure = {
                                 if (mode == PlayerArtistPageMode.HYBRID) {
-                                    openLocalArtist(cleanName, null)
+                                    openLocalArtist(cleanName, null, openedFromSearch = openedFromSearch)
                                 } else {
                                     Toast.makeText(
                                         context,
@@ -4013,7 +4024,25 @@ private fun BitChordApp(
                                 showPCloudSource = showPCloudSearchSource,
                                 onConfiguredSourceSearch = viewModel::searchConfiguredSource,
                                 onConfiguredSourceTrackClick = { song -> play(listOf(song), 0) },
-                                onArtistCreditClick = { artist -> openPlayerArtistPage(artist) },
+                                onArtistCreditClick = { artist ->
+                                    openPlayerArtistPage(artist, openedFromSearch = true)
+                                },
+                                onAlbumClick = { album, _, artwork ->
+                                    val cleanAlbum = album.trim()
+                                    if (cleanAlbum.isNotBlank()) {
+                                        viewModel.openDetail(
+                                            browseId = "local:album:$cleanAlbum",
+                                            title = cleanAlbum,
+                                            thumbnailUrl = artwork,
+                                            type = BrowseType.ALBUM,
+                                            openedFromSearch = true,
+                                        )
+                                    }
+                                },
+                                onArtistClick = { artist, artistSongs ->
+                                    val artwork = artistSongs.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) }
+                                    openLocalArtist(artist, artwork, openedFromSearch = true)
+                                },
                                 onYoutubeMusicBrowseClick = { item ->
                                     searchOpenedBrowseId = item.browseId
                                     viewModel.openDetail(
@@ -4260,7 +4289,8 @@ private fun BitChordApp(
 
                 val showCollectionSortAction = detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST
                 RootTabHeaderOverlay(
-                    visible = useInlineRootHeader && !rootHeaderHidesHomeBar && !showReplay,
+                    visible = useInlineRootHeader && !rootHeaderHidesHomeBar && !showReplay &&
+                        detail == null && localCollectionBackHandler == null,
                     title = allTabs.getOrElse(selectedTab) { allTabs.first() }.label,
                     settingsUsesMoreIcon = settingsTopBarUsesMoreIcon,
                     onOpenSettings = { showSettings = true },

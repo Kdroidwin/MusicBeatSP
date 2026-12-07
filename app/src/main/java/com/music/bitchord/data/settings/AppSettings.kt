@@ -1010,6 +1010,8 @@ object AppSettings {
     val playerSeekBarThicknessDp = MutableStateFlow(7)
     /** Visible player volume-bar thickness in dp. */
     val playerVolumeBarThicknessDp = MutableStateFlow(6)
+    /** Vertical offset for the volume slider and its speaker icons in the player. */
+    val playerVolumeBarVerticalOffsetDp = MutableStateFlow(0)
 
     /** Swiping a song row plays it next instead of adding it to the end of the queue. */
     val swipeToPlayNext = MutableStateFlow(false)
@@ -2218,6 +2220,7 @@ object AppSettings {
         hideRadioTopLabels.value = prefs.getBoolean(KEY_HIDE_RADIO_TOP_LABELS, false)
         playerSeekBarThicknessDp.value = prefs.getInt(KEY_PLAYER_SEEK_BAR_THICKNESS_DP, 7).coerceIn(2, 14)
         playerVolumeBarThicknessDp.value = prefs.getInt(KEY_PLAYER_VOLUME_BAR_THICKNESS_DP, 6).coerceIn(2, 14)
+        playerVolumeBarVerticalOffsetDp.value = prefs.getInt(KEY_PLAYER_VOLUME_BAR_VERTICAL_OFFSET_DP, 0).coerceIn(-16, 16)
         swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, false)
         dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, false)
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
@@ -3792,6 +3795,12 @@ object AppSettings {
         val normalized = value.coerceIn(2, 14)
         playerVolumeBarThicknessDp.value = normalized
         prefs.edit().putInt(KEY_PLAYER_VOLUME_BAR_THICKNESS_DP, normalized).apply()
+    }
+
+    fun setPlayerVolumeBarVerticalOffsetDp(value: Int) {
+        val normalized = value.coerceIn(-16, 16)
+        playerVolumeBarVerticalOffsetDp.value = normalized
+        prefs.edit().putInt(KEY_PLAYER_VOLUME_BAR_VERTICAL_OFFSET_DP, normalized).apply()
     }
 
     fun setSwipeToPlayNext(value: Boolean) {
@@ -6457,6 +6466,7 @@ object AppSettings {
     private const val KEY_HIDE_RADIO_TOP_LABELS = "hide_radio_top_labels"
     private const val KEY_PLAYER_SEEK_BAR_THICKNESS_DP = "player_seek_bar_thickness_dp"
     private const val KEY_PLAYER_VOLUME_BAR_THICKNESS_DP = "player_volume_bar_thickness_dp"
+    private const val KEY_PLAYER_VOLUME_BAR_VERTICAL_OFFSET_DP = "player_volume_bar_vertical_offset_dp"
     private const val KEY_SWIPE_TO_PLAY_NEXT = "swipe_to_play_next"
     private const val KEY_DONT_REPEAT_SUGGESTIONS = "dont_repeat_suggestions"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
