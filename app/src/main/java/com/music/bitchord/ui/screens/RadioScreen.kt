@@ -1265,6 +1265,7 @@ private fun RadioStationDetail(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 14.dp),
                     )
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onAddKeywordFavorite, enabled = !networkUnavailable) {

@@ -22,6 +22,7 @@ data class LocalSongFullMetadata(
     val format: String? = null,
     val bitrate: String? = null,
     val sampleRate: String? = null,
+    val bitDepth: Int? = null,
     val channels: String? = null,
     val isLossless: Boolean = false,
     val lyrics: String? = null,

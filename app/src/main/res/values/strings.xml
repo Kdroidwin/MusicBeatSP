@@ -78,6 +78,8 @@
     <string name="reset_playlist_logo">Remove the logo and restore the name</string>
     <string name="playlist_detail_use_custom_logo">Use logo on playlist detail pages</string>
     <string name="playlist_detail_use_custom_logo_subtitle">Keep playlist names in the library and replace only the detail page title with the selected logo.</string>
+    <string name="auto_enlarge_playlist_detail_logo">Automatically enlarge playlist logos</string>
+    <string name="auto_enlarge_playlist_detail_logo_subtitle">Scale custom logos to fill the playlist title area. Turn off to keep the previous size.</string>
     <string name="replaygain">ReplayGain</string>
     <string name="loudness_normalization">Loudness normalization</string>
     <string name="loudness_normalization_subtitle">Reduces loudness differences between streamed tracks when loudness data is available. Local files use ReplayGain separately.</string>
@@ -1422,6 +1424,8 @@
     <string name="artist_deezer_artwork_enabled_subtitle">If YouTube Music has no matching artist image, allow a Deezer portrait lookup. User-selected images and YouTube Music images take priority.</string>
     <string name="artist_signatures">Artist signatures</string>
     <string name="artist_signatures_subtitle">Use a saved local artist image first, then a verified Apple Music logo, with the optional API as fallback.</string>
+    <string name="load_online_artwork_for_local_artists">Online art for this device’s artists</string>
+    <string name="load_online_artwork_for_local_artists_subtitle">Load online artist backgrounds and Apple Music logos on local artist pages. On by default.</string>
     <string name="artist_signatures_url">Signature API URL</string>
     <string name="artist_signatures_url_hint">https://signatures.example.com</string>
     <string name="artist_signatures_test">Test connection</string>

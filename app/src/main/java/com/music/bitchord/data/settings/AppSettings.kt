@@ -726,6 +726,8 @@ object AppSettings {
     /** Optional user-hosted handwritten artist signature lookup for local artist pages. */
     val signatureApiEnabled = MutableStateFlow(false)
     val signatureApiUrl = MutableStateFlow("")
+    /** Allows local artist pages to load online Apple Music artwork and logos. */
+    val loadOnlineArtworkForLocalArtists = MutableStateFlow(true)
 
     /** Prefer an attached USB audio output over the system's normal route. */
     val preferUsbDac = MutableStateFlow(false)
@@ -1458,6 +1460,8 @@ object AppSettings {
     val autoFitLibraryPlaylistNames = MutableStateFlow(true)
     /** Replaces playlist titles with their custom logo only on the playlist detail screen. */
     val playlistDetailUseCustomLogo = MutableStateFlow(true)
+    /** Sizes a playlist detail logo to the available title area, like an artist signature. */
+    val autoEnlargePlaylistDetailLogo = MutableStateFlow(true)
     /** Prevents automatic wrapping in playlist detail titles; explicit newlines remain visible. */
     val playlistDetailTitleNoWrap = MutableStateFlow(true)
     /** Includes configured WebDAV/Jellyfin/OpenSubsonic libraries in local collection views. */
@@ -1943,6 +1947,7 @@ object AppSettings {
         convertForLimitedDac.value = prefs.getBoolean(KEY_CONVERT_FOR_LIMITED_DAC, false)
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
+        loadOnlineArtworkForLocalArtists.value = prefs.getBoolean(KEY_LOAD_ONLINE_ARTWORK_FOR_LOCAL_ARTISTS, true)
         preferUsbDac.value = prefs.getBoolean(KEY_PREFER_USB_DAC, false)
         speakerPlaybackAllowed.value = prefs.getBoolean(KEY_SPEAKER_PLAYBACK_ALLOWED, true)
         autoPlayOnHeadphoneConnect.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_HEADPHONE_CONNECT, false)
@@ -2470,6 +2475,7 @@ object AppSettings {
         keepWavWhenFilteringNonMusicAudio.value = prefs.getBoolean(KEY_KEEP_WAV_WHEN_FILTERING_NON_MUSIC, false)
         autoFitLibraryPlaylistNames.value = prefs.getBoolean(KEY_AUTO_FIT_LIBRARY_PLAYLIST_NAMES, true)
         playlistDetailUseCustomLogo.value = prefs.getBoolean(KEY_PLAYLIST_DETAIL_USE_CUSTOM_LOGO, true)
+        autoEnlargePlaylistDetailLogo.value = prefs.getBoolean(KEY_AUTO_ENLARGE_PLAYLIST_DETAIL_LOGO, true)
         playlistDetailTitleNoWrap.value = prefs.getBoolean(KEY_PLAYLIST_DETAIL_TITLE_NO_WRAP, true)
         includeRemoteSourceMediaInLibrary.value = prefs.getBoolean(KEY_INCLUDE_REMOTE_SOURCE_MEDIA_IN_LIBRARY, false)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
@@ -5244,6 +5250,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SIGNATURE_API_ENABLED, value).apply()
     }
 
+    fun setLoadOnlineArtworkForLocalArtists(value: Boolean) {
+        loadOnlineArtworkForLocalArtists.value = value
+        prefs.edit().putBoolean(KEY_LOAD_ONLINE_ARTWORK_FOR_LOCAL_ARTISTS, value).apply()
+    }
+
     fun setSignatureApiUrl(value: String) {
         val normalized = normalizeSignatureApiUrl(value)
         signatureApiUrl.value = normalized
@@ -5414,6 +5425,11 @@ object AppSettings {
     fun setPlaylistDetailUseCustomLogo(value: Boolean) {
         playlistDetailUseCustomLogo.value = value
         prefs.edit().putBoolean(KEY_PLAYLIST_DETAIL_USE_CUSTOM_LOGO, value).apply()
+    }
+
+    fun setAutoEnlargePlaylistDetailLogo(value: Boolean) {
+        autoEnlargePlaylistDetailLogo.value = value
+        prefs.edit().putBoolean(KEY_AUTO_ENLARGE_PLAYLIST_DETAIL_LOGO, value).apply()
     }
 
     fun setPlaylistDetailTitleNoWrap(value: Boolean) {
@@ -6235,6 +6251,7 @@ object AppSettings {
     private const val KEY_CONVERT_FOR_LIMITED_DAC = "convert_for_limited_dac"
     private const val KEY_SIGNATURE_API_ENABLED = "artist_signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "artist_signature_api_url"
+    private const val KEY_LOAD_ONLINE_ARTWORK_FOR_LOCAL_ARTISTS = "load_online_artwork_for_local_artists"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_SPEAKER_PLAYBACK_ALLOWED = "speaker_playback_allowed"
     private const val KEY_AUTO_PLAY_ON_HEADPHONE_CONNECT = "auto_play_on_headphone_connect"
@@ -6561,6 +6578,7 @@ object AppSettings {
     private const val KEY_KEEP_WAV_WHEN_FILTERING_NON_MUSIC = "keep_wav_when_filtering_non_music"
     private const val KEY_AUTO_FIT_LIBRARY_PLAYLIST_NAMES = "auto_fit_library_playlist_names"
     private const val KEY_PLAYLIST_DETAIL_USE_CUSTOM_LOGO = "playlist_detail_use_custom_logo"
+    private const val KEY_AUTO_ENLARGE_PLAYLIST_DETAIL_LOGO = "auto_enlarge_playlist_detail_logo"
     private const val KEY_PLAYLIST_DETAIL_TITLE_NO_WRAP = "playlist_detail_title_no_wrap"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"

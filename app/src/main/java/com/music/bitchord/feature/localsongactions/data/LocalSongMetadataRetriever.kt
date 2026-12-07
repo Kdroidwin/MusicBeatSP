@@ -1,6 +1,7 @@
 package com.music.bitchord.feature.localsongactions.data
 
 import android.content.Context
+import android.media.MediaExtractor
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -63,6 +64,7 @@ object LocalSongMetadataRetriever {
             val rawSampleRate = if (hasDataSource && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)
             } else null
+            val bitDepth = readBitDepth(context, song)
 
             // File properties
             val file = song.localPath?.let { File(it) }?.takeIf { it.exists() }
@@ -117,6 +119,7 @@ object LocalSongMetadataRetriever {
                 format = format,
                 bitrate = bitrateFormatted,
                 sampleRate = sampleRateFormatted,
+                bitDepth = bitDepth,
                 channels = "Stereo",
                 isLossless = isLossless,
                 comment = comment,
@@ -124,6 +127,36 @@ object LocalSongMetadataRetriever {
         } finally {
             runCatching { retriever.release() }
         }
+    }
+
+    /** Reads source-file bit depth when the platform extractor exposes it. */
+    private fun readBitDepth(context: Context, song: Song): Int? {
+        val extractor = MediaExtractor()
+        try {
+            val localUri = song.localUri?.takeIf(String::isNotBlank)?.let { Uri.parse(it) }
+            if (localUri != null) {
+                extractor.setDataSource(context, localUri, null)
+            } else {
+                val path = song.localPath?.takeIf { File(it).isFile } ?: return null
+                extractor.setDataSource(path)
+            }
+
+            for (index in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(index)
+                if (format.getString("mime")?.startsWith("audio/") != true) continue
+                for (key in listOf("bits-per-sample", "bits-per-raw-sample")) {
+                    if (!format.containsKey(key)) continue
+                    val depth = runCatching { format.getInteger(key) }.getOrNull()
+                    if (depth != null && depth in 8..64) return depth
+                }
+                return null
+            }
+        } catch (_: Exception) {
+            return null
+        } finally {
+            runCatching { extractor.release() }
+        }
+        return null
     }
 
     private fun formatNumberAndTotal(numberStr: String?, totalStr: String?): String? {

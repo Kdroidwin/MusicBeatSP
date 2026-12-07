@@ -58,6 +58,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -151,6 +154,8 @@ fun FolderBrowserScreen(
     onArtworkPaletteChanged: ((com.music.bitchord.ui.theme.ArtworkPalette?) -> Unit)? = null,
     onNavigationChanged: ((Boolean, (() -> Unit)?) -> Unit)? = null,
     onLocalFilesChanged: (() -> Unit)? = null,
+    isRefreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
     onSongMetadataUpdated: ((Song) -> Unit)? = null,
     onBatchTagEditor: ((List<Song>, List<Song>) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -348,17 +353,35 @@ fun FolderBrowserScreen(
     SideEffect { onArtworkPaletteChanged?.invoke(null) }
 
     val scrollState = rememberLazyListState()
-    LazyColumn(
-        state = scrollState,
+    val pullToRefreshState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = { onRefresh?.invoke() },
+        state = pullToRefreshState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            bottom = contentPadding.calculateBottomPadding() + 16.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        indicator = {
+            if (onRefresh != null) {
+                PullToRefreshDefaults.Indicator(
+                    state = pullToRefreshState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = contentPadding.calculateTopPadding() + 8.dp),
+                )
+            }
+        },
     ) {
+      LazyColumn(
+          state = scrollState,
+          modifier = Modifier.fillMaxSize(),
+          contentPadding = PaddingValues(
+              start = 16.dp,
+              end = 16.dp,
+              top = contentPadding.calculateTopPadding() + 8.dp,
+              bottom = contentPadding.calculateBottomPadding() + 16.dp,
+          ),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         if (selectingSongs) {
             item(key = "folder-selection-toolbar:${currentNode.path}") {
                 Row(
@@ -485,6 +508,7 @@ fun FolderBrowserScreen(
                 onSwipeToQueue = if (selectingSongs) null else { { onSongSwipe(song) } },
             )
         }
+      }
     }
 
     if (showAppleUrlDialog) {

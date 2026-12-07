@@ -473,6 +473,9 @@ private fun FileInfoCard(
                 metadata.sampleRate?.takeIf { it.isNotBlank() }?.let {
                     BadgeChip(text = it, containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
                 }
+                metadata.bitDepth?.let {
+                    BadgeChip(text = stringResource(R.string.bit_depth, it), containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+                }
             }
 
             metadata.durationText?.let {

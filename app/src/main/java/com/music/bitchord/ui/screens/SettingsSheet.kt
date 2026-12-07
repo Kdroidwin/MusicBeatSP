@@ -255,6 +255,7 @@ import com.music.bitchord.feature.localmusic.data.MusicoletBackupImporter
 import com.music.bitchord.feature.localmusic.data.MusicoletImportException
 import com.music.bitchord.feature.localmusic.data.MusicoletImportFailure
 import com.music.bitchord.feature.localmusic.data.PreparedMusicoletBackup
+import com.music.bitchord.feature.localsearch.ui.components.LocalSearchField
 import com.music.bitchord.ui.screens.WearOsSettingsRow
 import com.music.bitchord.wear.WatchInstaller
 import kotlinx.coroutines.launch
@@ -2040,6 +2041,7 @@ fun SettingsScreen(
         },
     )
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
+    val loadOnlineArtworkForLocalArtists by AppSettings.loadOnlineArtworkForLocalArtists.collectAsStateWithLifecycle()
     val spotifySpdcToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by AppSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val startupTab by AppSettings.startupTab.collectAsStateWithLifecycle()
@@ -2306,6 +2308,7 @@ fun SettingsScreen(
     val keepWavWhenFilteringNonMusicAudio by AppSettings.keepWavWhenFilteringNonMusicAudio.collectAsStateWithLifecycle()
     val autoFitLibraryPlaylistNames by AppSettings.autoFitLibraryPlaylistNames.collectAsStateWithLifecycle()
     val playlistDetailUseCustomLogo by AppSettings.playlistDetailUseCustomLogo.collectAsStateWithLifecycle()
+    val autoEnlargePlaylistDetailLogo by AppSettings.autoEnlargePlaylistDetailLogo.collectAsStateWithLifecycle()
     val playlistDetailTitleNoWrap by AppSettings.playlistDetailTitleNoWrap.collectAsStateWithLifecycle()
     val showPlaylistSongArtwork by AppSettings.showPlaylistSongArtwork.collectAsStateWithLifecycle()
     val hidePlaylistPlayButtonLabel by AppSettings.hidePlaylistPlayButtonLabel.collectAsStateWithLifecycle()
@@ -3003,6 +3006,12 @@ fun SettingsScreen(
             listOf("playlist", "logo", "title", "detail", "プレイリスト", "ロゴ", "タイトル", "詳細画面"),
             playlistDetailUseCustomLogo,
         ) { AppSettings.setPlaylistDetailUseCustomLogo(!playlistDetailUseCustomLogo) },
+        SettingsSearchEntry(
+            stringResource(R.string.auto_enlarge_playlist_detail_logo),
+            stringResource(R.string.auto_enlarge_playlist_detail_logo_subtitle),
+            listOf("playlist", "logo", "resize", "enlarge", "プレイリスト", "ロゴ", "拡大", "自動調整"),
+            autoEnlargePlaylistDetailLogo,
+        ) { AppSettings.setAutoEnlargePlaylistDetailLogo(!autoEnlargePlaylistDetailLogo) },
         SettingsSearchEntry(stringResource(R.string.filter_non_music_audio), stringResource(R.string.filter_non_music_audio_subtitle), listOf("filter", "audio", "music", "音楽", "フィルター"), filterNonMusicAudio) { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
         SettingsSearchEntry(stringResource(R.string.playlist_song_artwork), stringResource(R.string.playlist_song_artwork_subtitle), listOf("playlist", "artwork", "プレイリスト", "アルバムアート"), showPlaylistSongArtwork) { AppSettings.setShowPlaylistSongArtwork(!showPlaylistSongArtwork) },
         SettingsSearchEntry(stringResource(R.string.refresh_playlist_tags_on_pull), stringResource(R.string.refresh_playlist_tags_on_pull_subtitle), listOf("playlist", "refresh", "metadata", "tags", "artist", "title", "プレイリスト", "更新", "タグ", "アーティスト", "曲名"), refreshPlaylistTagsOnPull) { AppSettings.setRefreshPlaylistTagsOnPull(!refreshPlaylistTagsOnPull) },
@@ -3677,6 +3686,13 @@ fun SettingsScreen(
             keywords = listOf("artist signature", "signature", "autograph", "Apple Music", "Apple logo", "artist logo", "アーティスト署名", "アーティストロゴ", "Apple Music公式ロゴ", "署名"),
             checked = signatureApiEnabled,
             activate = { AppSettings.setSignatureApiEnabled(!signatureApiEnabled) },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.load_online_artwork_for_local_artists),
+            subtitle = stringResource(R.string.load_online_artwork_for_local_artists_subtitle),
+            keywords = listOf("local artist", "online artwork", "artist logo", "this device", "ローカルアーティスト", "オンライン画像", "アーティストロゴ", "この端末"),
+            checked = loadOnlineArtworkForLocalArtists,
+            activate = { AppSettings.setLoadOnlineArtworkForLocalArtists(!loadOnlineArtworkForLocalArtists) },
         ),
         SettingsSearchEntry(
             title = stringResource(R.string.artist_signatures_url),
@@ -4402,22 +4418,14 @@ fun SettingsScreen(
         }
 
         if (!showBitChordCategoryPage) {
-            OutlinedTextField(
-                value = settingsSearchQuery,
-                onValueChange = { settingsSearchQuery = it },
+            LocalSearchField(
+                query = settingsSearchQuery,
+                onQueryChange = { settingsSearchQuery = it },
+                onSearch = {},
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp),
-                singleLine = true,
-                label = { Text(stringResource(R.string.search_settings)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = BitChordIcons.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
+                placeholder = stringResource(R.string.search_settings),
             )
         }
 
@@ -10690,6 +10698,7 @@ private fun LocalMusicSettingsGroup(
     val persistentPlaylistArtwork by AppSettings.persistentPlaylistArtwork.collectAsStateWithLifecycle()
     val playlistDetailTitleNoWrap by AppSettings.playlistDetailTitleNoWrap.collectAsStateWithLifecycle()
     val playlistDetailUseCustomLogo by AppSettings.playlistDetailUseCustomLogo.collectAsStateWithLifecycle()
+    val autoEnlargePlaylistDetailLogo by AppSettings.autoEnlargePlaylistDetailLogo.collectAsStateWithLifecycle()
     val playlistDetailActionOrder by AppSettings.playlistDetailActionOrder.collectAsStateWithLifecycle()
     val playlistDetailLiquidGlassButtons by AppSettings.playlistDetailLiquidGlassButtons.collectAsStateWithLifecycle()
     val playlistDetailPlayButtonScale by AppSettings.playlistDetailPlayButtonScale.collectAsStateWithLifecycle()
@@ -11120,6 +11129,8 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
     RowDivider()
     ArtistSignatureApiSettingsRow(onOpenEditor = onOpenArtistSignatureEditor)
     RowDivider()
+    LocalArtistOnlineArtworkSettingsRow()
+    RowDivider()
     SpotifyCanvasSettingsRows(onOpenSetup = onOpenSpotifyCanvasSetup)
     RowDivider()
     LocalMusicFolderRootsSettingsRows(
@@ -11396,6 +11407,23 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
     RowDivider()
     SettingsRow(
         icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.auto_enlarge_playlist_detail_logo),
+        subtitle = stringResource(R.string.auto_enlarge_playlist_detail_logo_subtitle),
+        trailing = {
+            Switch(
+                checked = autoEnlargePlaylistDetailLogo,
+                onCheckedChange = AppSettings::setAutoEnlargePlaylistDetailLogo,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setAutoEnlargePlaylistDetailLogo(!autoEnlargePlaylistDetailLogo) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.AutoAwesome,
         title = stringResource(R.string.playlist_detail_title_no_wrap),
         subtitle = stringResource(R.string.playlist_detail_title_no_wrap_subtitle),
         trailing = {
@@ -11591,6 +11619,23 @@ private fun ArtistSignatureApiSettingsRow(onOpenEditor: () -> Unit) {
             )
         },
         onClick = onOpenEditor,
+    )
+}
+
+@Composable
+private fun LocalArtistOnlineArtworkSettingsRow() {
+    val enabled by AppSettings.loadOnlineArtworkForLocalArtists.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.Cloud,
+        title = stringResource(R.string.load_online_artwork_for_local_artists),
+        subtitle = stringResource(R.string.load_online_artwork_for_local_artists_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setLoadOnlineArtworkForLocalArtists,
+            )
+        },
+        onClick = { AppSettings.setLoadOnlineArtworkForLocalArtists(!enabled) },
     )
 }
 

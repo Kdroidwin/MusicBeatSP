@@ -1324,8 +1324,11 @@ private fun BitChordApp(
     val webdavPassword by AppSettings.webdavPassword.collectAsStateWithLifecycle()
     var remoteLibraryRefresh by remember { mutableIntStateOf(0) }
     var remoteLibrarySongs by remember { mutableStateOf<List<com.music.bitchord.data.model.Song>>(emptyList()) }
+    val pCloudSearchAvailable = !offlineMode &&
+        !context.packageName.endsWith(".nointernet") && WebDavConfig.isPCloudEndpoint(webdavUrl)
     LaunchedEffect(
         includeRemoteSourceMedia,
+        pCloudSearchAvailable,
         offlineMode,
         context.packageName,
         remoteServerConfigs,
@@ -1334,7 +1337,7 @@ private fun BitChordApp(
         webdavPassword,
         remoteLibraryRefresh,
     ) {
-        if (!includeRemoteSourceMedia || offlineMode || context.packageName.endsWith(".nointernet")) {
+        if ((!includeRemoteSourceMedia && !pCloudSearchAvailable) || offlineMode || context.packageName.endsWith(".nointernet")) {
             remoteLibrarySongs = emptyList()
             return@LaunchedEffect
         }
@@ -1345,14 +1348,16 @@ private fun BitChordApp(
         val webDavConfigured = WebDavConfig.isConfigured(webdavUrl)
         repeat(5) { attempt ->
             val loaded = withContext(Dispatchers.IO) {
-                val serverSongs = SourceRegistry.remoteLibraryTracks()
-                val webdavSongs = try {
-                    WebDavRepository.getSongs()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    emptyList()
-                }
+                val serverSongs = if (includeRemoteSourceMedia) SourceRegistry.remoteLibraryTracks() else emptyList()
+                val webdavSongs = if (includeRemoteSourceMedia || pCloudSearchAvailable) {
+                    try {
+                        WebDavRepository.getSongs()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                } else emptyList()
                 (serverSongs + webdavSongs).distinctBy { it.videoId }
             }
             remoteLibrarySongs = loaded
@@ -1380,12 +1385,11 @@ private fun BitChordApp(
             emptyList()
         }
     }
-    val showPCloudSearchSource = includeRemoteSourceMedia && !offlineMode &&
-        !context.packageName.endsWith(".nointernet") && WebDavConfig.isPCloudEndpoint(webdavUrl)
+    val showPCloudSearchSource = pCloudSearchAvailable
     val catalogEmptyMessage = localEmptyMessage.takeIf { catalogSongs.isEmpty() }
     val refreshCatalog: () -> Unit = {
         viewModel.loadLocalMusic(isPullToRefresh = true)
-        if (includeRemoteSourceMedia) remoteLibraryRefresh++
+        if (includeRemoteSourceMedia || pCloudSearchAvailable) remoteLibraryRefresh++
     }
     val preloadArtworkOnStartup by AppSettings.preloadAlbumArtOnStartup.collectAsStateWithLifecycle()
 
@@ -4046,6 +4050,8 @@ private fun BitChordApp(
                                 onArtworkPaletteChanged = onLocalArtworkPaletteChanged,
                                 onNavigationChanged = onCollectionNavigationChanged,
                                 onLocalFilesChanged = { viewModel.loadLocalMusic(isPullToRefresh = true) },
+                                isRefreshing = isRefreshingLocalMusic,
+                                onRefresh = refreshCatalog,
                                 onSongMetadataUpdated = viewModel::updateLocalSongMetadata,
                                 onBatchTagEditor = { directSongs, songsWithSubfolders ->
                                     folderTagEditorSongs = directSongs to songsWithSubfolders

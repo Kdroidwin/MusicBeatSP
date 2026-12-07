@@ -723,11 +723,11 @@ fun LocalMusicScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        discoveredFolders = LocalMediaRepository.getAllDiscoveredFolders(context)
-    }
-    LaunchedEffect(isRefreshing) {
-        if (isRefreshing) {
+    LaunchedEffect(context, songs, isRefreshing) {
+        // Refresh the folder index after the MediaStore scan has completed.
+        // Reading it when the pull starts races the scan and leaves newly
+        // added folders out until the screen is reopened.
+        if (!isRefreshing) {
             discoveredFolders = LocalMediaRepository.getAllDiscoveredFolders(context)
         }
     }

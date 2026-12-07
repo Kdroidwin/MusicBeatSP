@@ -130,9 +130,13 @@ fun DetailScreen(
 ) {
     val songsState = page.songs
     val songs = (songsState as? UiState.Success)?.data.orEmpty()
+    val isLocalArtistPage = page.browseId.startsWith("local:artist:")
+    val loadOnlineArtworkForLocalArtists by AppSettings.loadOnlineArtworkForLocalArtists.collectAsStateWithLifecycle()
     var appleArt by remember(page.browseId) { mutableStateOf(AppleArtistArtRepository.cached(page.browseId)) }
-    LaunchedEffect(page.browseId, page.title, page.sections, songsState is UiState.Loading) {
-        if (!page.browseId.startsWith("local:") && AppSettings.youtubeMusicNetworkAllowed && songsState !is UiState.Loading) {
+    LaunchedEffect(page.browseId, page.title, page.sections, songsState is UiState.Loading, loadOnlineArtworkForLocalArtists) {
+        val allowOnlineArtwork = !page.browseId.startsWith("local:") ||
+            (isLocalArtistPage && loadOnlineArtworkForLocalArtists)
+        if (allowOnlineArtwork && AppSettings.youtubeMusicNetworkAllowed && songsState !is UiState.Loading) {
             appleArt = AppleArtistArtRepository.artFor(page.browseId, page.title) {
                 page.appleCatalogue()
             } ?: appleArt
@@ -172,6 +176,8 @@ fun DetailScreen(
         signatureApiEnabled,
         signatureApiBase,
         isLocalOnlyArtist,
+        isLocalArtistPage,
+        loadOnlineArtworkForLocalArtists,
         signatureHidden,
         customSignatureUri,
         appleArt?.logoUrl,
@@ -179,7 +185,10 @@ fun DetailScreen(
         signatureApiUpdates,
     ) {
         fetchedArtistSignature = null
-        if (!signatureApiEnabled || signatureHidden || customSignatureUri != null || isLocalOnlyArtist) {
+        if (
+            !signatureApiEnabled || signatureHidden || customSignatureUri != null ||
+            (isLocalArtistPage && !loadOnlineArtworkForLocalArtists)
+        ) {
             return@LaunchedEffect
         }
         fetchedArtistSignature = AppleArtistLogoRepository.cached(page.title)?.toArtistSignature()
@@ -204,6 +213,7 @@ fun DetailScreen(
             preserveOriginalColors = true,
         )
         !signatureApiEnabled -> null
+        isLocalArtistPage && !loadOnlineArtworkForLocalArtists -> null
         else -> appleArt?.toArtistSignature() ?: fetchedArtistSignature
     }
     var artistOverviewExpanded by remember(page.browseId, page.description) { mutableStateOf(false) }
@@ -219,7 +229,8 @@ fun DetailScreen(
     val subscriptionLabel = page.subscription?.let {
         stringResource(if (it.subscribed) R.string.unsubscribe else R.string.subscribe)
     }
-    val heroUrl = page.artistArtworkOverride ?: appleArt?.heroUrl ?: page.thumbnailUrl
+    val onlineArtistArt = appleArt.takeUnless { isLocalArtistPage && !loadOnlineArtworkForLocalArtists }
+    val heroUrl = page.artistArtworkOverride ?: onlineArtistArt?.heroUrl ?: page.thumbnailUrl
     val palette = rememberArtworkPalette(imageUrl = heroUrl)
     val wash = palette.wash
 
