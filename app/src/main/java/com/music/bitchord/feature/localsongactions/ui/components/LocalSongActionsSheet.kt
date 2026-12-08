@@ -109,7 +109,11 @@ fun LocalSongActionsSheet(
     onGoToPlaylists: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val playerDetailsMenuSortStyle by AppSettings.playerDetailsMenuSortStyle.collectAsStateWithLifecycle()
+    val sheetShape = RoundedCornerShape(
+        topStart = if (showPlayerActions && playerDetailsMenuSortStyle) 32.dp else 24.dp,
+        topEnd = if (showPlayerActions && playerDetailsMenuSortStyle) 32.dp else 24.dp,
+    )
     // Use the same source resolution, palette, and backdrop as the player's
     // details sheet so playlist-row details keep the color of that selected
     // track instead of falling back to the app's AMOLED surface.

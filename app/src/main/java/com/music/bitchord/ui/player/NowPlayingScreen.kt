@@ -1223,10 +1223,13 @@ fun NowPlayingScreen(
     val preserveArtworkShapeInCompactTransitions by AppSettings.preserveArtworkShapeInCompactTransitions.collectAsStateWithLifecycle()
     val playerArtworkMode by AppSettings.playerArtworkMode.collectAsStateWithLifecycle()
     val playlistPlaybackSettingsRevision by PlaylistPlaybackSettings.revision.collectAsStateWithLifecycle()
-    val effectivePlayerArtworkMode = remember(song.playbackPlaylistId, playlistPlaybackSettingsRevision, playerArtworkMode) {
+    val effectivePlayerArtworkMode = remember(song.playbackPlaylistId, song.playbackAlbumId, playlistPlaybackSettingsRevision, playerArtworkMode) {
         PlaylistPlaybackSettings.profileFor(song.playbackPlaylistId)
             ?.takeIf { it.artworkModeOverride }
             ?.artworkMode
+            ?: PlaylistPlaybackSettings.profileFor(song.playbackAlbumId)
+                ?.takeIf { it.artworkModeOverride }
+                ?.artworkMode
             ?: playerArtworkMode
     }
     val retroPlayerMode by AppSettings.retroPlayerMode.collectAsStateWithLifecycle()

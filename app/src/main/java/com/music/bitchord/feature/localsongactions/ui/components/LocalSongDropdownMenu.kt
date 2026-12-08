@@ -2,6 +2,7 @@ package com.music.bitchord.feature.localsongactions.ui.components
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -63,6 +64,7 @@ fun LocalSongDropdownMenu(
     removeFromPlaylistLabelRes: Int = R.string.remove_from_playlist,
     artworkUrlForPalette: String? = null,
     disableArtworkPalette: Boolean = false,
+    sortStyle: Boolean = false,
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 0.dp),
 ) {
@@ -76,6 +78,7 @@ fun LocalSongDropdownMenu(
         } else null
     } else null
     val menuForeground = palette?.onBackground ?: MaterialTheme.colorScheme.onSurface
+    val menuShape = RoundedCornerShape(if (sortStyle) 28.dp else 16.dp)
 
     CompositionLocalProvider(LocalContentColor provides menuForeground) {
         DropdownMenu(
@@ -85,9 +88,15 @@ fun LocalSongDropdownMenu(
                 onDismissRequest()
             },
             offset = offset,
-            shape = RoundedCornerShape(16.dp),
+            shape = menuShape,
             containerColor = palette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = modifier,
+            modifier = modifier.then(
+                if (sortStyle) Modifier.border(
+                    1.dp,
+                    palette?.accent?.copy(alpha = 0.45f) ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    menuShape,
+                ) else Modifier,
+            ),
         ) {
         if (!showingSubMenu) {
             DropdownMenuItem(

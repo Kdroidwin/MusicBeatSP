@@ -33,7 +33,7 @@ import com.music.bitchord.ui.icons.BitChordIcons
 
 /**
  * View type toggle and sort selector controls specifically designed for the Artists library tab.
- * Provides options: Most Songs, A to Z, and Z to A.
+ * Provides title, history, date, and manual ordering modes.
  */
 @Composable
 fun ArtistViewAndSortControls(
@@ -100,8 +100,7 @@ fun ArtistViewAndSortControls(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    if (option == ArtistSort.MANUAL) stringResource(R.string.sort_manual_order)
-                                    else option.label(),
+                                    option.localizedLabel(),
                                 )
                             },
                             trailingIcon = if (option == sortOrder) {
@@ -128,4 +127,17 @@ fun ArtistViewAndSortControls(
             }
         }
     }
+}
+
+@Composable
+private fun ArtistSort.localizedLabel(): String = when (this) {
+    ArtistSort.DEFAULT -> stringResource(R.string.sort_default)
+    ArtistSort.MOST_SONGS -> stringResource(R.string.sort_artist_most_songs)
+    ArtistSort.MOST_PLAYED -> stringResource(R.string.sort_most_played)
+    ArtistSort.RECENTLY_PLAYED -> stringResource(R.string.sort_recently_played)
+    ArtistSort.DATE_ADDED -> stringResource(R.string.sort_date_added)
+    ArtistSort.DATE_MODIFIED -> stringResource(R.string.sort_date_modified)
+    ArtistSort.NAME_ASC -> stringResource(R.string.sort_title_ascending)
+    ArtistSort.NAME_DESC -> stringResource(R.string.sort_title_descending)
+    ArtistSort.MANUAL -> stringResource(R.string.sort_manual_order)
 }

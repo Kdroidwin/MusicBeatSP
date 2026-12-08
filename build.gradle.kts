@@ -7,5 +7,5 @@ plugins {
 }
 
 // The companion watch app must report the same version as the phone app.
-extra["musicBeatVersionCode"] = 88
-extra["musicBeatVersionName"] = "3.4.3"
+extra["musicBeatVersionCode"] = 89
+extra["musicBeatVersionName"] = "3.4.4"

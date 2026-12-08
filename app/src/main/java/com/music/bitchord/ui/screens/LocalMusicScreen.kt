@@ -194,6 +194,7 @@ import com.music.bitchord.data.settings.LibraryViewType
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.CollectionSort
+import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.data.settings.LocalLibraryTab
 import com.music.bitchord.data.settings.GridKind
 import com.music.bitchord.download.DownloadedCollection
@@ -387,6 +388,7 @@ fun LocalMusicScreen(
     var tagEditorSong by remember { mutableStateOf<Song?>(null) }
     var lyricsEditorSong by remember { mutableStateOf<Song?>(null) }
     var deleteSong by remember { mutableStateOf<Song?>(null) }
+    var showAlbumPlaybackSettings by remember { mutableStateOf(false) }
     var addToPlaylistSongs by remember { mutableStateOf<List<Song>?>(null) }
     var showRemoveFromPlaylistDialog by remember { mutableStateOf(false) }
     var showBulkArtistEdit by remember { mutableStateOf(false) }
@@ -670,14 +672,12 @@ fun LocalMusicScreen(
     val artistDeezerArtworkEnabled by AppSettings.artistDeezerArtworkEnabled.collectAsStateWithLifecycle()
     val playerArtistPageMode by AppSettings.playerArtistPageMode.collectAsStateWithLifecycle()
     val playlistTrackMenuUsesArtworkColor by AppSettings.playlistTrackMenuUsesArtworkColor.collectAsStateWithLifecycle()
+    val playlistTrackMenuSortStyle by AppSettings.playlistTrackMenuSortStyle.collectAsStateWithLifecycle()
     val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val drillDownViewType by if (isDownloads) {
         AppSettings.downloadedDrillDownSongsViewType.collectAsStateWithLifecycle()
     } else {
         AppSettings.localDrillDownSongsViewType.collectAsStateWithLifecycle()
-    }
-    val sortedSongs by produceState(songs, songs, sortOrder) {
-        value = withContext(Dispatchers.Default) { songs.sortedForLibrary(sortOrder) }
     }
     var selectedSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     // Kept separately from the tracks selected for deletion: different albums
@@ -689,12 +689,16 @@ fun LocalMusicScreen(
     val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
     val smartPlaylistsEnabled by AppSettings.smartPlaylistsEnabled.collectAsStateWithLifecycle()
     val favoriteIds by LocalFavoritesStore.favoriteIds.collectAsStateWithLifecycle()
+    val detailSongSorts by AppSettings.detailSongSorts.collectAsStateWithLifecycle()
     val playStatsRevision by LocalPlayStatsStore.revision.collectAsStateWithLifecycle()
     var playStatsSnapshot by remember(context) {
         mutableStateOf<Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>>(emptyMap())
     }
     LaunchedEffect(context, playStatsRevision) {
         playStatsSnapshot = withContext(Dispatchers.IO) { LocalPlayStatsStore.snapshot(context) }
+    }
+    val sortedSongs by produceState(songs, songs, sortOrder, playStatsSnapshot) {
+        value = withContext(Dispatchers.Default) { songs.sortedForLibrary(sortOrder, playStatsSnapshot) }
     }
     var smartPlaylistSongs by remember { mutableStateOf<Map<String, List<Song>>>(emptyMap()) }
     val smartPlaylistTrackCounts = remember(smartPlaylistSongs) {
@@ -938,6 +942,32 @@ fun LocalMusicScreen(
     }
 
     val inDrillDown = drillDownLabel != null
+    val drillDownSortKey = when {
+        drillDownLabel.isNullOrBlank() -> null
+        drillDownPlaylistId != null -> "local:playlist:${drillDownPlaylistId}"
+        drillDownIsArtist -> "local:artist:${drillDownLabel}"
+        drillDownFullScreenArtwork -> "local:album:${drillDownLabel}"
+        else -> null
+    }
+    val selectedDrillDownSort = drillDownSortKey?.let(detailSongSorts::get) ?: SongSort.DEFAULT
+    val sortedDrillDownSongs by produceState(
+        drillDownSongs,
+        drillDownSongs,
+        selectedDrillDownSort,
+        playStatsSnapshot,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            sortLocalDetailSongs(drillDownSongs, selectedDrillDownSort, playStatsSnapshot)
+        }
+    }
+    val isAlbumDetail = inDrillDown && drillDownPlaylistId == null &&
+        !drillDownIsArtist && !drillDownShowsAlbums && drillDownFullScreenArtwork
+    val localAlbumProfileId = drillDownLabel?.trim()?.takeIf { isAlbumDetail && it.isNotBlank() }
+        ?.let { "local:album:$it" }
+    val playbackDrillDownSongs = remember(sortedDrillDownSongs, localAlbumProfileId) {
+        if (localAlbumProfileId == null) sortedDrillDownSongs
+        else sortedDrillDownSongs.map { it.copy(playbackAlbumId = localAlbumProfileId) }
+    }
     LaunchedEffect(selectedTab, inDrillDown) {
         quickSearchActive = false
         quickSearchQuery = ""
@@ -1044,6 +1074,7 @@ fun LocalMusicScreen(
                 drillDownPlaylistId != null && playlistTrackMenuUsesArtworkColor
             },
             disableArtworkPalette = drillDownPlaylistId != null && !playlistTrackMenuUsesArtworkColor,
+            sortStyle = drillDownPlaylistId != null && playlistTrackMenuSortStyle,
             onRemoveFromPlaylist = if (drillDownPlaylistId != null && !drillDownIsSmartPlaylist) {
                 {
                     activeMenuSong = null
@@ -1371,8 +1402,9 @@ fun LocalMusicScreen(
                         DrillDownSongList(
                             label = drillDownLabel ?: "",
                             artworkUrl = drillDownArt,
-                            songs = drillDownSongs,
+                            songs = playbackDrillDownSongs,
                             isArtist = drillDownIsArtist,
+                            isAlbum = isAlbumDetail,
                             isPlaylist = drillDownPlaylistId != null,
                             playlistLogoUrl = localPlaylists.firstOrNull { it.id == drillDownPlaylistId }?.customLogoUrl,
                             prefetchLocalPlaylistAudio = drillDownPlaylistId != null,
@@ -1387,6 +1419,10 @@ fun LocalMusicScreen(
                                 if (isDownloads) AppSettings.setDownloadedDrillDownSongsViewType(next)
                                 else AppSettings.setLocalDrillDownSongsViewType(next)
                             },
+                            selectedSongSort = selectedDrillDownSort,
+                            onSortSongs = if (drillDownSortKey != null && !drillDownShowsAlbums) {
+                                { value -> AppSettings.setDetailSongSort(drillDownSortKey, value) }
+                            } else null,
                             selectedIds = selectedSongIds,
                             currentSong = currentSong,
                             isPlaying = isPlaying,
@@ -1407,6 +1443,9 @@ fun LocalMusicScreen(
                             onMore = onCollectionLongPress?.let { more ->
                                 { more(drillDownLabel ?: "", drillDownSongs) }
                             },
+                            onPlaylistPlaybackSettings = if (isAlbumDetail) {
+                                { showAlbumPlaybackSettings = true }
+                            } else null,
                             onBack = backFromDrillDown,
                             contentPadding = bodyContentPadding,
                             songDropdownMenu = if (isDownloads) null else songDropdownMenu,
@@ -1515,6 +1554,7 @@ fun LocalMusicScreen(
                         unknownArtistStr,
                         artistSort,
                         artistManualOrder,
+                        playStatsSnapshot,
                         artistSlashSeparators,
                         artistSlashSeparatorExceptions,
                     ) {
@@ -1524,7 +1564,7 @@ fun LocalMusicScreen(
                                 unknownArtistStr,
                                 artistSlashSeparators,
                             )
-                            sortArtistEntries(grouped, artistSort, artistManualOrder)
+                            sortArtistEntries(grouped, artistSort, artistManualOrder, playStatsSnapshot)
                         }
                     }
                     val visibleArtists = remember(artists, quickSearchActive, quickSearchQuery, hideLocalQuickSearch) {
@@ -1578,7 +1618,7 @@ fun LocalMusicScreen(
                 }
 
                 key == "tab:$LOCAL_TAB_ALBUM_ARTISTS" -> {
-                    val albumArtists by produceState(emptyList<ArtistEntry>(), sortedSongs, artistSort, albumArtistManualOrder) {
+                    val albumArtists by produceState(emptyList<ArtistEntry>(), sortedSongs, artistSort, albumArtistManualOrder, playStatsSnapshot) {
                         value = withContext(Dispatchers.Default) {
                             val grouped = sortedSongs
                                 .filter { !it.albumArtist.isNullOrBlank() }
@@ -1592,7 +1632,7 @@ fun LocalMusicScreen(
                                         key = "album-artist:${displayName.lowercase(Locale.ROOT)}",
                                     )
                                 }
-                            sortArtistEntries(grouped, artistSort, albumArtistManualOrder)
+                            sortArtistEntries(grouped, artistSort, albumArtistManualOrder, playStatsSnapshot)
                         }
                     }
                     val visibleAlbumArtists = remember(albumArtists, quickSearchActive, quickSearchQuery, hideLocalQuickSearch) {
@@ -1640,9 +1680,9 @@ fun LocalMusicScreen(
                 }
 
                 key == "tab:$LOCAL_TAB_ALBUMS" -> {
-                    val allAlbums by produceState(emptyList<AlbumEntry>(), sortedSongs, collections, albumSort, albumManualOrder) {
+                    val allAlbums by produceState(emptyList<AlbumEntry>(), sortedSongs, collections, albumSort, albumManualOrder, playStatsSnapshot) {
                         value = withContext(Dispatchers.Default) {
-                            sortAlbumEntries(albumEntries(sortedSongs, collections), albumSort, albumManualOrder)
+                            sortAlbumEntries(albumEntries(sortedSongs, collections), albumSort, albumManualOrder, playStatsSnapshot)
                         }
                     }
                     val albums = remember(allAlbums, quickSearchActive, quickSearchQuery, hideLocalQuickSearch) {
@@ -1845,6 +1885,15 @@ fun LocalMusicScreen(
                     Text(stringResource(R.string.cancel))
                 }
             },
+        )
+    }
+
+    if (showAlbumPlaybackSettings && isAlbumDetail && localAlbumProfileId != null) {
+        CollectionPlaybackSettingsDialog(
+            collectionId = localAlbumProfileId,
+            collectionName = drillDownLabel.orEmpty(),
+            artworkUrl = drillDownArt,
+            onDismiss = { showAlbumPlaybackSettings = false },
         )
     }
 
@@ -2968,12 +3017,29 @@ private fun sortArtistEntries(
     entries: List<ArtistEntry>,
     sort: ArtistSort,
     manualOrder: List<String>,
+    playStats: Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>,
 ): List<ArtistEntry> {
     val mostSongs = entries.sortedWith(
         compareByDescending<ArtistEntry> { it.songs.size }.thenBy { it.name.lowercase(Locale.ROOT) },
     )
     return when (sort) {
-        ArtistSort.MOST_SONGS -> mostSongs
+        ArtistSort.DEFAULT, ArtistSort.MOST_SONGS -> mostSongs
+        ArtistSort.MOST_PLAYED -> entries.sortedWith(
+            compareByDescending<ArtistEntry> { entryPlayCount(it.songs, playStats) }
+                .thenBy { it.name.lowercase(Locale.ROOT) },
+        )
+        ArtistSort.RECENTLY_PLAYED -> entries.sortedWith(
+            compareByDescending<ArtistEntry> { entryLastPlayed(it.songs, playStats) }
+                .thenBy { it.name.lowercase(Locale.ROOT) },
+        )
+        ArtistSort.DATE_ADDED -> entries.sortedWith(
+            compareByDescending<ArtistEntry> { it.songs.maxOfOrNull { song -> song.localDateAddedSeconds ?: Long.MIN_VALUE } ?: Long.MIN_VALUE }
+                .thenBy { it.name.lowercase(Locale.ROOT) },
+        )
+        ArtistSort.DATE_MODIFIED -> entries.sortedWith(
+            compareByDescending<ArtistEntry> { it.songs.maxOfOrNull { song -> song.localDateModifiedSeconds ?: Long.MIN_VALUE } ?: Long.MIN_VALUE }
+                .thenBy { it.name.lowercase(Locale.ROOT) },
+        )
         ArtistSort.NAME_ASC -> entries.sortedBy { it.name.lowercase(Locale.ROOT) }
         ArtistSort.NAME_DESC -> entries.sortedByDescending { it.name.lowercase(Locale.ROOT) }
         ArtistSort.MANUAL -> applyManualOrder(mostSongs, manualOrder, ArtistEntry::key)
@@ -2984,18 +3050,45 @@ private fun sortAlbumEntries(
     entries: List<AlbumEntry>,
     sort: CollectionSort,
     manualOrder: List<String>,
+    playStats: Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>,
 ): List<AlbumEntry> {
     val ascending = entries.sortedWith(
         compareByDescending<AlbumEntry> { it.asked }.thenBy { it.title.lowercase(Locale.ROOT) },
     )
     return when (sort) {
-        CollectionSort.TITLE_ASC -> ascending
+        CollectionSort.DEFAULT, CollectionSort.TITLE_ASC -> ascending
         CollectionSort.TITLE_DESC -> entries.sortedWith(
             compareByDescending<AlbumEntry> { it.asked }.thenByDescending { it.title.lowercase(Locale.ROOT) },
+        )
+        CollectionSort.MOST_PLAYED -> entries.sortedWith(
+            compareByDescending<AlbumEntry> { entryPlayCount(it.songs, playStats) }
+                .thenBy { it.title.lowercase(Locale.ROOT) },
+        )
+        CollectionSort.RECENTLY_PLAYED -> entries.sortedWith(
+            compareByDescending<AlbumEntry> { entryLastPlayed(it.songs, playStats) }
+                .thenBy { it.title.lowercase(Locale.ROOT) },
+        )
+        CollectionSort.DATE_ADDED -> entries.sortedWith(
+            compareByDescending<AlbumEntry> { it.songs.maxOfOrNull { song -> song.localDateAddedSeconds ?: Long.MIN_VALUE } ?: Long.MIN_VALUE }
+                .thenBy { it.title.lowercase(Locale.ROOT) },
+        )
+        CollectionSort.DATE_MODIFIED -> entries.sortedWith(
+            compareByDescending<AlbumEntry> { it.songs.maxOfOrNull { song -> song.localDateModifiedSeconds ?: Long.MIN_VALUE } ?: Long.MIN_VALUE }
+                .thenBy { it.title.lowercase(Locale.ROOT) },
         )
         CollectionSort.MANUAL -> applyManualOrder(ascending, manualOrder, AlbumEntry::key)
     }
 }
+
+private fun entryPlayCount(
+    songs: List<Song>,
+    snapshot: Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>,
+): Long = songs.sumOf { LocalPlayStatsStore.getStats(it, snapshot).playedCount.toLong() }
+
+private fun entryLastPlayed(
+    songs: List<Song>,
+    snapshot: Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>,
+): Long = songs.maxOfOrNull { LocalPlayStatsStore.getStats(it, snapshot).lastPlayedTimestamp } ?: 0L
 
 private fun <T> applyManualOrder(items: List<T>, order: List<String>, key: (T) -> String): List<T> {
     if (order.isEmpty()) return items
@@ -3580,7 +3673,10 @@ private fun Song.matchesSearch(query: String): Boolean =
         artist.contains(query, ignoreCase = true) ||
         albumName?.contains(query, ignoreCase = true) == true
 
-private fun List<Song>.sortedForLibrary(order: LocalMusicSort): List<Song> = when (order) {
+private fun List<Song>.sortedForLibrary(
+    order: LocalMusicSort,
+    playStats: Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>,
+): List<Song> = when (order) {
     LocalMusicSort.TITLE_ASC -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
     LocalMusicSort.TITLE_DESC -> sortedWith(compareByDescending<Song> { it.title.lowercase(Locale.ROOT) })
     LocalMusicSort.ARTIST_ASC -> sortedWith(
@@ -3598,6 +3694,42 @@ private fun List<Song>.sortedForLibrary(order: LocalMusicSort): List<Song> = whe
     LocalMusicSort.DURATION_DESC -> sortedWith(
         compareByDescending<Song> { it.durationMillis() }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    LocalMusicSort.RECENTLY_PLAYED -> sortedWith(
+        compareByDescending<Song> { LocalPlayStatsStore.getStats(it, playStats).lastPlayedTimestamp }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    LocalMusicSort.MOST_PLAYED -> sortedWith(
+        compareByDescending<Song> { LocalPlayStatsStore.getStats(it, playStats).playedCount }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+}
+
+private fun sortLocalDetailSongs(
+    songs: List<Song>,
+    order: SongSort,
+    playStats: Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>,
+): List<Song> = when (order) {
+    SongSort.DEFAULT -> songs
+    SongSort.TITLE_ASC -> songs.sortedBy { it.title.lowercase(Locale.ROOT) }
+    SongSort.TITLE_DESC -> songs.sortedByDescending { it.title.lowercase(Locale.ROOT) }
+    SongSort.DATE_ADDED_ASC -> songs.withIndex()
+        .sortedWith(compareBy<IndexedValue<Song>> { it.value.localDateAddedSeconds ?: Long.MIN_VALUE }.thenBy { it.index })
+        .map(IndexedValue<Song>::value)
+    SongSort.DATE_ADDED_DESC -> songs.withIndex()
+        .sortedWith(compareByDescending<IndexedValue<Song>> { it.value.localDateAddedSeconds ?: Long.MIN_VALUE }.thenBy { it.index })
+        .map(IndexedValue<Song>::value)
+    SongSort.DATE_MODIFIED -> songs.sortedWith(
+        compareByDescending<Song> { it.localDateModifiedSeconds ?: Long.MIN_VALUE }
+            .thenBy { it.title.lowercase(Locale.ROOT) },
+    )
+    SongSort.RECENTLY_PLAYED -> songs.sortedWith(
+        compareByDescending<Song> { LocalPlayStatsStore.getStats(it, playStats).lastPlayedTimestamp }
+            .thenBy { it.title.lowercase(Locale.ROOT) },
+    )
+    SongSort.MOST_PLAYED -> songs.sortedWith(
+        compareByDescending<Song> { LocalPlayStatsStore.getStats(it, playStats).playedCount }
+            .thenBy { it.title.lowercase(Locale.ROOT) },
     )
 }
 
@@ -3700,6 +3832,8 @@ private fun LocalMusicSort.localizedLabel(): String = when (this) {
     LocalMusicSort.DATE_MODIFIED -> stringResource(R.string.sort_date_modified)
     LocalMusicSort.ARTIST_ASC -> "Artist"
     LocalMusicSort.DURATION_DESC -> "Duration"
+    LocalMusicSort.RECENTLY_PLAYED -> stringResource(R.string.sort_recently_played)
+    LocalMusicSort.MOST_PLAYED -> stringResource(R.string.sort_most_played)
 }
 
 @Composable
@@ -3727,8 +3861,13 @@ private fun CollectionSortControl(
                         Text(
                             stringResource(
                                 when (option) {
+                                    CollectionSort.DEFAULT -> R.string.sort_default
                                     CollectionSort.TITLE_ASC -> R.string.sort_title_ascending
                                     CollectionSort.TITLE_DESC -> R.string.sort_title_descending
+                                    CollectionSort.RECENTLY_PLAYED -> R.string.sort_recently_played
+                                    CollectionSort.DATE_ADDED -> R.string.sort_date_added
+                                    CollectionSort.DATE_MODIFIED -> R.string.sort_date_modified
+                                    CollectionSort.MOST_PLAYED -> R.string.sort_most_played
                                     CollectionSort.MANUAL -> R.string.sort_manual_order
                                 },
                             ),

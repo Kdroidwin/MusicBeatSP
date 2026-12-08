@@ -144,6 +144,8 @@ object LastPlayed {
         val video: Boolean = false,
         /** Keeps playlist audio overrides attached across process-death resume. */
         val playlistProfileId: String? = null,
+        /** Keeps album audio overrides attached across process-death resume. */
+        val albumProfileId: String? = null,
     ) {
         fun toSong() = Song(
             videoId = id,
@@ -158,6 +160,7 @@ object LastPlayed {
             localUri = local,
             localPath = path,
             playbackPlaylistId = playlistProfileId,
+            playbackAlbumId = albumProfileId,
         )
 
         companion object {
@@ -174,6 +177,7 @@ object LastPlayed {
                 explicit = song.isExplicit,
                 video = song.isVideo,
                 playlistProfileId = song.playbackPlaylistId,
+                albumProfileId = song.playbackAlbumId,
             )
         }
     }

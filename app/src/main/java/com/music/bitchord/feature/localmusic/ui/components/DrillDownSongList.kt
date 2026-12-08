@@ -44,8 +44,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.DragHandle
@@ -53,6 +55,8 @@ import androidx.compose.material.icons.rounded.Reorder
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -120,7 +124,9 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.isSameTrackAs
 import com.music.bitchord.data.settings.LibraryViewType
+import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AlbumDetailActionButton
 import com.music.bitchord.data.settings.DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER
 import com.music.bitchord.data.settings.PlaylistDetailActionButton
 import com.music.bitchord.data.settings.PlaylistArtworkVibrancy
@@ -711,15 +717,30 @@ private fun ArtistCreditLinks(
 }
 
 @Composable
+private fun SongSort.localizedSortLabel(): String = when (this) {
+    SongSort.DEFAULT -> stringResource(R.string.sort_default)
+    SongSort.TITLE_ASC -> stringResource(R.string.sort_title_ascending)
+    SongSort.TITLE_DESC -> stringResource(R.string.sort_title_descending)
+    SongSort.DATE_ADDED_ASC -> stringResource(R.string.sort_date_added_oldest)
+    SongSort.DATE_ADDED_DESC -> stringResource(R.string.sort_date_added)
+    SongSort.DATE_MODIFIED -> stringResource(R.string.sort_date_modified)
+    SongSort.RECENTLY_PLAYED -> stringResource(R.string.sort_recently_played)
+    SongSort.MOST_PLAYED -> stringResource(R.string.sort_most_played)
+}
+
+@Composable
 fun DrillDownActionRow(
     songs: List<Song>,
     isPlaylist: Boolean = false,
+    isAlbum: Boolean = false,
     isCollectionDetail: Boolean = true,
     viewType: LibraryViewType? = null,
     onViewTypeToggle: (() -> Unit)? = null,
     onSongClick: (List<Song>, Int) -> Unit,
     onShuffle: (List<Song>) -> Unit,
     onMore: (() -> Unit)? = null,
+    selectedSongSort: SongSort = SongSort.DEFAULT,
+    onSortSongs: ((SongSort) -> Unit)? = null,
     onPlaylistPlaybackSettings: (() -> Unit)? = null,
     isSavedToLibrary: Boolean = false,
     onToggleLibrary: (() -> Unit)? = null,
@@ -732,10 +753,16 @@ fun DrillDownActionRow(
     val hidePlaylistPlayButtonLabel by AppSettings.hidePlaylistPlayButtonLabel.collectAsStateWithLifecycle()
     val playlistLiquidGlass by AppSettings.playlistDetailLiquidGlassButtons.collectAsStateWithLifecycle()
     val playlistPlayButtonScale by AppSettings.playlistDetailPlayButtonScale.collectAsStateWithLifecycle()
+    val albumDetailPlayButtonScale by AppSettings.albumDetailPlayButtonScale.collectAsStateWithLifecycle()
+    val albumDetailActionOrder by AppSettings.albumDetailActionOrder.collectAsStateWithLifecycle()
     val glassPlaylistActions = isPlaylist && playlistLiquidGlass && isGlassSupported()
-    val playButtonScale = if (isPlaylist) playlistPlayButtonScale.coerceIn(0.9f, 1.7f) else 1f
-    val enlargePlaylistPlay = isPlaylist && playButtonScale > 1f
-    val showPlayLabel = (!isCollectionDetail || !hidePlaylistPlayButtonLabel) && !enlargePlaylistPlay
+    val playButtonScale = when {
+        isPlaylist -> playlistPlayButtonScale.coerceIn(0.9f, 1.7f)
+        isAlbum -> albumDetailPlayButtonScale.coerceIn(0.9f, 1.7f)
+        else -> 1f
+    }
+    val enlargeCollectionPlay = (isPlaylist || isAlbum) && playButtonScale > 1f
+    val showPlayLabel = (!isCollectionDetail || !hidePlaylistPlayButtonLabel) && !enlargeCollectionPlay
     val buttonBackground = when {
         whiteActionButtons -> Color.White
         isPlaylist -> Color.Black
@@ -756,7 +783,11 @@ fun DrillDownActionRow(
     val playButtonBorder = if (isCollectionDetail && whitePlayButton) Color.Transparent else buttonBorder
     val playButtonContentColor = if (isCollectionDetail && whitePlayButton) Color.Black else buttonContentColor
     val configuredActionOrder by AppSettings.playlistDetailActionOrder.collectAsStateWithLifecycle()
-    val actionOrder = if (isPlaylist) configuredActionOrder else DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER
+    val actionOrder: List<PlaylistDetailActionButton> = when {
+        isPlaylist -> configuredActionOrder
+        isAlbum -> albumDetailActionOrder.map { PlaylistDetailActionButton.valueOf(it.name) }
+        else -> DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER
+    }
 
     @Composable
     fun actionSurface(shape: androidx.compose.ui.graphics.Shape, borderColor: Color): Modifier =
@@ -795,7 +826,7 @@ fun DrillDownActionRow(
         val glassPlayBorder = Color.White.copy(alpha = 0.48f)
         Row(
             modifier = Modifier.height(playDiameter)
-                .then(if (enlargePlaylistPlay && !showPlayLabel) Modifier.width(playDiameter) else Modifier.widthIn(min = playDiameter))
+                .then(if (enlargeCollectionPlay && !showPlayLabel) Modifier.width(playDiameter) else Modifier.widthIn(min = playDiameter))
                 .clip(CircleShape)
                 .then(
                     if (glassPlaylistActions) {
@@ -879,6 +910,28 @@ fun DrillDownActionRow(
                 }
                 PlaylistDetailActionButton.MORE -> if (onMore != null) {
                     RoundAction(Icons.Rounded.MoreHoriz, stringResource(R.string.more), onMore)
+                }
+            }
+        }
+        if (onSortSongs != null) {
+            var sortMenuOpen by remember { mutableStateOf(false) }
+            Box {
+                RoundAction(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.sort_songs)) {
+                    sortMenuOpen = true
+                }
+                DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+                    SongSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.localizedSortLabel()) },
+                            trailingIcon = if (selectedSongSort == option) {
+                                { Icon(Icons.Rounded.Check, stringResource(R.string.selected)) }
+                            } else null,
+                            onClick = {
+                                sortMenuOpen = false
+                                onSortSongs(option)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -977,6 +1030,8 @@ fun DrillDownSongList(
     isArtist: Boolean = false,
     viewType: LibraryViewType = LibraryViewType.LIST,
     onViewTypeToggle: (() -> Unit)? = null,
+    selectedSongSort: SongSort = SongSort.DEFAULT,
+    onSortSongs: ((SongSort) -> Unit)? = null,
     selectedIds: Set<String> = emptySet(),
     selectionMode: Boolean = false,
     onSelectionToggle: ((Song) -> Unit)? = null,
@@ -994,6 +1049,7 @@ fun DrillDownSongList(
     isSavedToLibrary: Boolean = false,
     onToggleLibrary: (() -> Unit)? = null,
     isPlaylist: Boolean = false,
+    isAlbum: Boolean = false,
     playlistLogoUrl: String? = null,
     isCollectionDetail: Boolean = true,
     prefetchLocalPlaylistAudio: Boolean = false,
@@ -1251,9 +1307,12 @@ fun DrillDownSongList(
                     DrillDownActionRow(
                         songs = songs,
                         isPlaylist = isPlaylist,
+                        isAlbum = isAlbum,
                         isCollectionDetail = isCollectionDetail,
                         viewType = viewType,
                         onViewTypeToggle = onViewTypeToggle,
+                        selectedSongSort = selectedSongSort,
+                        onSortSongs = onSortSongs,
                         onSongClick = onSongClick,
                         onShuffle = onShuffle,
                         onMore = onMore,
@@ -1444,9 +1503,12 @@ fun DrillDownSongList(
                     DrillDownActionRow(
                         songs = songs,
                         isPlaylist = isPlaylist,
+                        isAlbum = isAlbum,
                         isCollectionDetail = isCollectionDetail,
                         viewType = viewType,
                         onViewTypeToggle = onViewTypeToggle,
+                        selectedSongSort = selectedSongSort,
+                        onSortSongs = onSortSongs,
                         onSongClick = onSongClick,
                         onShuffle = onShuffle,
                         onMore = onMore,

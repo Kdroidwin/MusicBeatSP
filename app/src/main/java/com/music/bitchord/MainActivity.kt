@@ -170,6 +170,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -236,6 +237,7 @@ import com.music.bitchord.data.settings.MainNavigationTabs
 import com.music.bitchord.data.settings.PlayerQuickAction
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.ui.screens.SettingsScreen
+import com.music.bitchord.ui.screens.CollectionPlaybackSettingsDialog
 import com.music.bitchord.ui.screens.WearOsScreen
 import com.music.bitchord.ui.screens.SourcesScreen
 import com.music.bitchord.ui.screens.SourceEditorAlert
@@ -355,6 +357,7 @@ import com.music.bitchord.feature.localmusic.data.LocalPlaylistStore
 import com.music.bitchord.feature.localmusic.data.LocalFavoritesStore
 import com.music.bitchord.feature.artistimage.data.ArtistArtworkStore
 import com.music.bitchord.feature.artistimage.data.ArtistPageModeStore
+import com.music.bitchord.feature.localsongactions.data.LocalPlayStatsStore
 import com.music.bitchord.feature.tageditor.data.TagLibWriter
 import com.music.bitchord.widget.QuickPlayTileState
 import com.music.bitchord.ui.screens.LocalMusicScreen
@@ -733,6 +736,14 @@ private fun BitChordApp(
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
+    val localPlayStatsRevision by LocalPlayStatsStore.revision.collectAsStateWithLifecycle()
+    val detailPlayStats by produceState(
+        initialValue = emptyMap<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>(),
+        context,
+        localPlayStatsRevision,
+    ) {
+        value = withContext(Dispatchers.IO) { LocalPlayStatsStore.snapshot(context) }
+    }
     val inheritedOverscrollFactory = LocalOverscrollFactory.current
     val libraryOverscrollFactory = rememberIosOverscrollFactory(maximumPullDp = 48.dp)
     val externalMediaControlEnabled by AppSettings.externalMediaControlEnabled.collectAsStateWithLifecycle()
@@ -1111,6 +1122,7 @@ private fun BitChordApp(
     var showLocalArtistRenameDialog by remember { mutableStateOf(false) }
     var localArtistRenameValue by remember { mutableStateOf("") }
     var localArtistRenameTargets by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var albumPlaybackSettingsTarget by remember { mutableStateOf<ShelfItem?>(null) }
     var pendingLocalArtistRename by remember { mutableStateOf<PendingLocalArtistRename?>(null) }
     LaunchedEffect(detail?.browseId) {
         if (!isLocalArtistDetail) {
@@ -3078,7 +3090,12 @@ private fun BitChordApp(
                         val artistDetailSwap = noAnimationArtistDetailId?.let {
                             initialState == it || targetState == it
                         } == true
-                        if (tabSwap || searchDetailSwap || artistDetailSwap) {
+                        val transitionlessOverlayRoutes = setOf("sources", "wear_os", "settings", "replay")
+                        val detailToDetailSwap = !initialState.startsWith(TAB_KEY) &&
+                            !targetState.startsWith(TAB_KEY) &&
+                            initialState !in transitionlessOverlayRoutes &&
+                            targetState !in transitionlessOverlayRoutes
+                        if (tabSwap || searchDetailSwap || artistDetailSwap || detailToDetailSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
                             fadeIn(tween(180)) togetherWith fadeOut(tween(180))
@@ -3311,13 +3328,34 @@ private fun BitChordApp(
                     } else if (page != null) {
                         val withAlbum: (Song) -> Song = { song ->
                             if (page.type == BrowseType.ALBUM) {
-                                song.copy(albumName = song.albumName ?: page.title)
+                                song.copy(
+                                    albumName = song.albumName ?: page.title,
+                                    playbackAlbumId = page.browseId,
+                                )
                             } else {
                                 song
                             }
                         }
+                        val withArtistAlbum: (Song) -> Song = { song ->
+                            val albumProfileId = if (page.browseId.startsWith("local:artist:")) {
+                                song.albumName?.trim()?.takeIf(String::isNotBlank)?.let { "local:album:$it" }
+                            } else {
+                                song.albumId?.takeIf(String::isNotBlank)
+                            }
+                            if (albumProfileId == null) song else song.copy(playbackAlbumId = albumProfileId)
+                        }
                         val pageSongs = (page.songs as? com.music.bitchord.data.model.UiState.Success)
                             ?.data.orEmpty()
+                        val sortedPageSongs by produceState(pageSongs, pageSongs, songSort, detailPlayStats) {
+                            value = withContext(Dispatchers.Default) {
+                                sortDetailSongs(pageSongs, songSort, detailPlayStats)
+                            }
+                        }
+                        val sortedDetailPage = remember(page, sortedPageSongs) {
+                            if (page.songs is com.music.bitchord.data.model.UiState.Success) {
+                                page.copy(songs = com.music.bitchord.data.model.UiState.Success(sortedPageSongs))
+                            } else page
+                        }
                         val artistIdentityId = page.artistIdentityId
                         val isLocalOnlyArtist = artistIdentityId != null && ArtistPageModeStore.isLocalOnly(
                             page.title,
@@ -3352,7 +3390,7 @@ private fun BitChordApp(
                         }
                         if (page.type == BrowseType.ARTIST) {
                             DetailScreen(
-                                page = page,
+                                page = sortedDetailPage,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
                                 listState = detailListState,
@@ -3360,7 +3398,7 @@ private fun BitChordApp(
                                     if (isEditableLocalArtist && localArtistSelectionMode) {
                                         songs.getOrNull(index)?.let(toggleLocalArtistSelection)
                                     } else {
-                                        play(songs, index)
+                                        play(songs.map(withArtistAlbum), index)
                                     }
                                 },
                                 onSongLongPress = { song ->
@@ -3368,17 +3406,19 @@ private fun BitChordApp(
                                         localArtistSelectionMode = true
                                         toggleLocalArtistSelection(song)
                                     } else {
-                                        openSongMenu(withAlbum(song))
+                                        openSongMenu(withArtistAlbum(song))
                                     }
                                 },
-                                onSongMore = { openSongMenu(withAlbum(it)) },
-                                onSongSwipe = { onSongSwipe(withAlbum(it)) },
+                                onSongMore = { openSongMenu(withArtistAlbum(it)) },
+                                onSongSwipe = { onSongSwipe(withArtistAlbum(it)) },
                                 onShuffle = { songs ->
                                     if (songs.isNotEmpty()) {
                                         QueueShuffle.enableForNextQueue()
-                                        play(songs, songs.indices.random())
+                                        val tagged = songs.map(withArtistAlbum)
+                                        play(tagged, tagged.indices.random())
                                     }
                                 },
+                                onSortSongs = { songSortMenuOpen = true },
                                 onSectionItemClick = { item ->
                                     handleArtistSectionItemClick(
                                         item = item,
@@ -3387,12 +3427,6 @@ private fun BitChordApp(
                                         playRadio = playRadio,
                                         viewModel = viewModel,
                                         openPlayerArtistPage = ::openPlayerArtistPage,
-                                        openLocalPlaylist = { playlistId ->
-                                            libraryPlaylistOpenRequest = playlistId
-                                            libraryFilterRequest = LibraryFilter.PLAYLISTS
-                                            viewModel.clearDetail()
-                                            selectedTab = TAB_LIBRARY
-                                        },
                                     )
                                 },
                                 onToggleSubscription = if (signedIn) {
@@ -3417,6 +3451,7 @@ private fun BitChordApp(
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 },
+                                onAlbumPlaybackSettings = { item -> albumPlaybackSettingsTarget = item },
                                 contentPadding = listPadding,
                                 onChangeArtistArtwork = { chooseArtistImage(page.title, page.artistIdentityId ?: page.browseId) },
                                 onResetArtistArtwork = { resetArtistImage(page.title, page.artistIdentityId ?: page.browseId) },
@@ -3516,7 +3551,8 @@ private fun BitChordApp(
                             DrillDownSongList(
                             label = page.title,
                             artworkUrl = page.thumbnailUrl,
-                            songs = pageSongs,
+                            songs = sortedPageSongs.map(withAlbum),
+                            isAlbum = page.type == BrowseType.ALBUM,
                             isArtist = page.type == BrowseType.ARTIST,
                             isPlaylist = page.type == BrowseType.PLAYLIST,
                             showArtworkInList = showPlaylistSongArtwork && page.type == BrowseType.PLAYLIST,
@@ -3617,7 +3653,7 @@ private fun BitChordApp(
                                 if (isEditableLocalArtist && localArtistSelectionMode) {
                                     songs.getOrNull(index)?.let(toggleLocalArtistSelection)
                                 } else {
-                                    play(songs, index)
+                                    play(songs.map(withAlbum), index)
                                 }
                             },
                             onSongLongPress = { song ->
@@ -3629,11 +3665,15 @@ private fun BitChordApp(
                                 }
                             },
                             onSongMore = { openSongMenu(withAlbum(it)) },
-                            onSongSwipe = onSongSwipe,
+                            onSongSwipe = { onSongSwipe(withAlbum(it)) },
                             onShuffle = { songs ->
                                 QueueShuffle.enableForNextQueue()
-                                play(songs, songs.indices.random())
+                                val tagged = songs.map(withAlbum)
+                                play(tagged, tagged.indices.random())
                             },
+                            onPlaylistPlaybackSettings = if (page.type == BrowseType.ALBUM) {
+                                { albumPlaybackSettingsTarget = ShelfItem(page.title, page.subtitle, page.thumbnailUrl, null, page.browseId) }
+                            } else null,
                             onMore = {
                                 browseActions = BrowseTarget(
                                     browseId = page.browseId,
@@ -3649,6 +3689,16 @@ private fun BitChordApp(
                             onBack = { viewModel.closeDetail() },
                                 contentPadding = listPadding,
                             )
+                        }
+                        albumPlaybackSettingsTarget?.let { target ->
+                            target.browseId?.takeIf(String::isNotBlank)?.let { collectionId ->
+                                CollectionPlaybackSettingsDialog(
+                                    collectionId = collectionId,
+                                    collectionName = target.title,
+                                    artworkUrl = target.thumbnailUrl,
+                                    onDismiss = { albumPlaybackSettingsTarget = null },
+                                )
+                            }
                         }
                         if (isEditableLocalArtist && showLocalArtistRenameDialog) {
                             AlertDialog(
@@ -6161,6 +6211,37 @@ private fun SongSort.localizedLabel(): String = when (this) {
     SongSort.TITLE_DESC -> stringResource(R.string.sort_title_descending)
     SongSort.DATE_ADDED_ASC -> stringResource(R.string.sort_date_added_oldest)
     SongSort.DATE_ADDED_DESC -> stringResource(R.string.sort_date_added)
+    SongSort.DATE_MODIFIED -> stringResource(R.string.sort_date_modified)
+    SongSort.RECENTLY_PLAYED -> stringResource(R.string.sort_recently_played)
+    SongSort.MOST_PLAYED -> stringResource(R.string.sort_most_played)
+}
+
+private fun sortDetailSongs(
+    songs: List<Song>,
+    sort: SongSort,
+    playStats: Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>,
+): List<Song> = when (sort) {
+    SongSort.DEFAULT -> songs
+    SongSort.TITLE_ASC -> songs.sortedBy { it.title.lowercase(Locale.ROOT) }
+    SongSort.TITLE_DESC -> songs.sortedByDescending { it.title.lowercase(Locale.ROOT) }
+    SongSort.DATE_ADDED_ASC -> songs.withIndex()
+        .sortedWith(compareBy<IndexedValue<Song>> { it.value.localDateAddedSeconds ?: Long.MIN_VALUE }.thenBy { it.index })
+        .map(IndexedValue<Song>::value)
+    SongSort.DATE_ADDED_DESC -> songs.withIndex()
+        .sortedWith(compareByDescending<IndexedValue<Song>> { it.value.localDateAddedSeconds ?: Long.MIN_VALUE }.thenBy { it.index })
+        .map(IndexedValue<Song>::value)
+    SongSort.DATE_MODIFIED -> songs.sortedWith(
+        compareByDescending<Song> { it.localDateModifiedSeconds ?: Long.MIN_VALUE }
+            .thenBy { it.title.lowercase(Locale.ROOT) },
+    )
+    SongSort.RECENTLY_PLAYED -> songs.sortedWith(
+        compareByDescending<Song> { LocalPlayStatsStore.getStats(it, playStats).lastPlayedTimestamp }
+            .thenBy { it.title.lowercase(Locale.ROOT) },
+    )
+    SongSort.MOST_PLAYED -> songs.sortedWith(
+        compareByDescending<Song> { LocalPlayStatsStore.getStats(it, playStats).playedCount }
+            .thenBy { it.title.lowercase(Locale.ROOT) },
+    )
 }
 
 /**
@@ -6765,7 +6846,6 @@ private fun handleArtistSectionItemClick(
     playRadio: (Song) -> Unit,
     viewModel: MainViewModel,
     openPlayerArtistPage: (String, String?) -> Unit,
-    openLocalPlaylist: (String) -> Unit,
 ) {
     val video = shelfSong(item)?.takeIf { item.browseId == null }
     if (video != null) {
@@ -6774,7 +6854,13 @@ private fun handleArtistSectionItemClick(
     }
     val id = item.browseId ?: return
     if (id.startsWith("local:playlist:")) {
-        openLocalPlaylist(id.removePrefix("local:playlist:"))
+        viewModel.openDetail(
+            browseId = id,
+            title = item.title,
+            subtitle = item.subtitle,
+            thumbnailUrl = item.thumbnailUrl,
+            type = BrowseType.PLAYLIST,
+        )
         return
     }
     val type = viewModel.browseTypeOf(id, BrowseType.ALBUM)

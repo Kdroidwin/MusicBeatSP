@@ -377,6 +377,7 @@ fun MediaItem.toSong() = Song(
     isRssAudio = mediaMetadata.extras?.getBoolean(EXTRA_RSS_AUDIO) == true,
     radioAudioMimeType = mediaMetadata.extras?.getString(EXTRA_RSS_AUDIO_MIME_TYPE),
     playbackPlaylistId = mediaMetadata.extras?.getString(EXTRA_PLAYLIST_PROFILE_ID),
+    playbackAlbumId = mediaMetadata.extras?.getString(EXTRA_ALBUM_PROFILE_ID),
     isHeadphoneBurnIn = mediaMetadata.extras?.getBoolean(EXTRA_HEADPHONE_BURN_IN) == true,
 )
 
@@ -418,6 +419,7 @@ private const val EXTRA_ARTWORK_SOURCE_URL = "bitchord.artworkSourceUrl"
 /** @see Song.localUri */
 internal const val EXTRA_LOCAL_URI = "bitchord.localUri"
 internal const val EXTRA_PLAYLIST_PROFILE_ID = "bitchord.playlistPlaybackProfileId"
+internal const val EXTRA_ALBUM_PROFILE_ID = "bitchord.albumPlaybackProfileId"
 internal const val EXTRA_HEADPHONE_BURN_IN = "bitchord.headphoneBurnIn"
 
 /** @see Song.localPath */
@@ -689,7 +691,7 @@ fun Song.toMediaItem(): MediaItem {
                     artistId != null || albumId != null || setVideoId != null || isLiveRadio || isOnsenAudio || isRssAudio ||
                     radioAudioMimeType != null || isExplicit != null || isVideo || isVideoOrigin || radioName != null ||
                     localFolderPath != null ||
-                    thumbnailUrl != null || playbackPlaylistId != null
+                    thumbnailUrl != null || playbackPlaylistId != null || playbackAlbumId != null
                 ) {
                     setExtras(
                         bundleOf(
@@ -717,6 +719,7 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_RSS_AUDIO to isRssAudio,
                             EXTRA_RSS_AUDIO_MIME_TYPE to radioAudioMimeType,
                             EXTRA_PLAYLIST_PROFILE_ID to playbackPlaylistId,
+                            EXTRA_ALBUM_PROFILE_ID to playbackAlbumId,
                             EXTRA_HEADPHONE_BURN_IN to isHeadphoneBurnIn,
                         ),
                     )

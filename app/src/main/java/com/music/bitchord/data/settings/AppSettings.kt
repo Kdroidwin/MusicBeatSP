@@ -250,10 +250,30 @@ enum class PlaylistDetailActionButton {
     SHUFFLE, PLAY, VIEW_TYPE, REORDER, SAVE_TO_LIBRARY, PLAYBACK_SETTINGS, MORE,
 }
 
+/** Actions shown on album detail pages; the persisted order is independent of playlists. */
+enum class AlbumDetailActionButton {
+    SHUFFLE, PLAY, VIEW_TYPE, REORDER, SAVE_TO_LIBRARY, PLAYBACK_SETTINGS, MORE,
+}
+
+/** Actions shown in the artist hero row. */
+enum class ArtistDetailActionButton {
+    SHUFFLE, SORT, PLAY, FAVORITE, ALBUM_PLAYBACK_SETTINGS, SUBSCRIBE,
+}
+
 /** Saturation level for artwork-derived playlist and album detail colors. */
 enum class PlaylistArtworkVibrancy { SUBTLE, MEDIUM, VIVID, MORE_VIVID, WIDGET_4X1 }
 
 val DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER = PlaylistDetailActionButton.entries.toList()
+val DEFAULT_ALBUM_DETAIL_ACTION_ORDER = listOf(
+    AlbumDetailActionButton.SHUFFLE,
+    AlbumDetailActionButton.VIEW_TYPE,
+    AlbumDetailActionButton.SAVE_TO_LIBRARY,
+    AlbumDetailActionButton.PLAY,
+    AlbumDetailActionButton.PLAYBACK_SETTINGS,
+    AlbumDetailActionButton.REORDER,
+    AlbumDetailActionButton.MORE,
+)
+val DEFAULT_ARTIST_DETAIL_ACTION_ORDER = ArtistDetailActionButton.entries.toList()
 
 /**
  * What to keep when a track is saved to the device.
@@ -341,12 +361,19 @@ enum class LocalMusicSort {
     DATE_ADDED,
     DATE_MODIFIED,
     DURATION_DESC,
+    RECENTLY_PLAYED,
+    MOST_PLAYED,
 }
 
 /** Manual drag order or title sorting for album collections. */
 enum class CollectionSort {
+    DEFAULT,
     TITLE_ASC,
     TITLE_DESC,
+    RECENTLY_PLAYED,
+    DATE_ADDED,
+    DATE_MODIFIED,
+    MOST_PLAYED,
     MANUAL,
 }
 
@@ -421,6 +448,9 @@ enum class SongSort {
     TITLE_DESC,
     DATE_ADDED_ASC,
     DATE_ADDED_DESC,
+    DATE_MODIFIED,
+    RECENTLY_PLAYED,
+    MOST_PLAYED,
 }
 
 /** Display mode for music lists: compact rows or grid cards. */
@@ -595,7 +625,9 @@ object MainNavigationTabs {
  */
 object AppSettings {
 
-    private val DEFAULT_ARTIST_SLASH_SEPARATOR_EXCEPTIONS = listOf("22/7", "22／7", "AC/CD", "AC/DC")
+    private val DEFAULT_ARTIST_SLASH_SEPARATOR_EXCEPTIONS = listOf(
+        "22/7", "22／7", "AC/CD", "AC/DC", "VISUAL ARTS / Key",
+    )
     private val WIDGET_FONT_FAMILIES = listOf("sans-serif", "serif", "monospace")
 
     private lateinit var prefs: SharedPreferences
@@ -1164,7 +1196,7 @@ object AppSettings {
     val hideLyricsUnavailableLabel = MutableStateFlow(false)
 
     /** Hides the music-note glyph used to mark instrumental gaps in synced lyrics. */
-    val hideLyricsGapNote = MutableStateFlow(false)
+    val hideLyricsGapNote = MutableStateFlow(true)
 
     /** Optional transport shortcuts shown in the lyrics header when its status pill is hidden. */
     val showLyricsPreviousControl = MutableStateFlow(false)
@@ -1507,10 +1539,17 @@ object AppSettings {
     /** Keeps the full-resolution cover for playlist art pages in app-private persistent storage. */
     val persistentPlaylistArtwork = MutableStateFlow(true)
     val playlistDetailActionOrder = MutableStateFlow(DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER)
+    val albumDetailActionOrder = MutableStateFlow(DEFAULT_ALBUM_DETAIL_ACTION_ORDER)
+    val artistDetailActionOrder = MutableStateFlow(DEFAULT_ARTIST_DETAIL_ACTION_ORDER)
     /** Shows playlist detail controls as translucent Liquid Glass surfaces. */
     val playlistDetailLiquidGlassButtons = MutableStateFlow(false)
     /** Relative size of the playlist detail play control; kept at 1.3× for new installs. */
     val playlistDetailPlayButtonScale = MutableStateFlow(1.3f)
+    /** Relative size of the album detail play control; new installs use 1.2×. */
+    val albumDetailPlayButtonScale = MutableStateFlow(1.2f)
+    val playlistPlaybackSettingsSortStyle = MutableStateFlow(true)
+    val playlistTrackMenuSortStyle = MutableStateFlow(true)
+    val playerDetailsMenuSortStyle = MutableStateFlow(false)
     /** Saturation of playlist artwork colors, changed without increasing their brightness. */
     val playlistArtworkVibrancy = MutableStateFlow(PlaylistArtworkVibrancy.MEDIUM)
     /** Enables creation of rule-based local smart playlists; kept opt-in. */
@@ -2240,6 +2279,13 @@ object AppSettings {
         visibleLocalLibraryTabs.value = readVisibleLocalLibraryTabs()
         localLibraryTabOrder.value = readLocalLibraryTabOrder()
         playlistDetailActionOrder.value = readPlaylistDetailActionOrder()
+        albumDetailActionOrder.value = readAlbumDetailActionOrder()
+        artistDetailActionOrder.value = readArtistDetailActionOrder()
+        albumDetailPlayButtonScale.value = prefs.getFloat(KEY_ALBUM_DETAIL_PLAY_BUTTON_SCALE, 1.2f)
+            .coerceIn(0.9f, 1.7f)
+        playlistPlaybackSettingsSortStyle.value = prefs.getBoolean(KEY_PLAYLIST_PLAYBACK_SETTINGS_SORT_STYLE, true)
+        playlistTrackMenuSortStyle.value = prefs.getBoolean(KEY_PLAYLIST_TRACK_MENU_SORT_STYLE, true)
+        playerDetailsMenuSortStyle.value = prefs.getBoolean(KEY_PLAYER_DETAILS_MENU_SORT_STYLE, false)
         visibleLibraryCategories.value = readVisibleLibraryCategories()
         libraryCategoryOrder.value = readLibraryCategoryOrder()
         visibleMainNavigationTabs.value = readVisibleMainNavigationTabs()
@@ -2324,7 +2370,7 @@ object AppSettings {
         hideLyricsStatusText.value = prefs.getBoolean(KEY_HIDE_LYRICS_STATUS_TEXT, false)
         hideLyricsSavedMessage.value = prefs.getBoolean(KEY_HIDE_LYRICS_SAVED_MESSAGE, false)
         hideLyricsUnavailableLabel.value = prefs.getBoolean(KEY_HIDE_LYRICS_UNAVAILABLE_LABEL, false)
-        hideLyricsGapNote.value = prefs.getBoolean(KEY_HIDE_LYRICS_GAP_NOTE, false)
+        hideLyricsGapNote.value = prefs.getBoolean(KEY_HIDE_LYRICS_GAP_NOTE, true)
         showLyricsPreviousControl.value = prefs.getBoolean(KEY_SHOW_LYRICS_PREVIOUS_CONTROL, false)
         showLyricsPlayPauseControl.value = prefs.getBoolean(KEY_SHOW_LYRICS_PLAY_PAUSE_CONTROL, false)
         showLyricsNextControl.value = prefs.getBoolean(KEY_SHOW_LYRICS_NEXT_CONTROL, false)
@@ -2607,14 +2653,17 @@ object AppSettings {
                 savedArtistSlashExceptions.orEmpty())
                 .distinctBy { it.lowercase(Locale.ROOT) }
                 .take(100)
+            artistSlashExceptionMigration < 2 -> (savedArtistSlashExceptions.orEmpty() + "VISUAL ARTS / Key")
+                .distinctBy { it.lowercase(Locale.ROOT) }
+                .take(100)
             savedArtistSlashExceptions != null -> savedArtistSlashExceptions
             else -> DEFAULT_ARTIST_SLASH_SEPARATOR_EXCEPTIONS
         }
         artistSlashSeparatorExceptions.value = loadedArtistSlashExceptions
-        if (artistSlashExceptionMigration < 1) {
+        if (artistSlashExceptionMigration < 2) {
             prefs.edit()
                 .putString(KEY_ARTIST_SLASH_SEPARATOR_EXCEPTIONS, JSONArray(loadedArtistSlashExceptions).toString())
-                .putInt(KEY_ARTIST_SLASH_EXCEPTION_MIGRATION, 1)
+                .putInt(KEY_ARTIST_SLASH_EXCEPTION_MIGRATION, 2)
                 .apply()
         }
         youtubeDownloadsSort.value = prefs.getString(KEY_YOUTUBE_DOWNLOADS_SORT, null)
@@ -3280,6 +3329,27 @@ object AppSettings {
             .putFloat(KEY_PLAYLIST_DETAIL_PLAY_BUTTON_SCALE, safe)
             .remove(KEY_PLAYLIST_DETAIL_LARGE_PLAY_BUTTON)
             .apply()
+    }
+
+    fun setAlbumDetailPlayButtonScale(value: Float) {
+        val safe = ((value.coerceIn(0.9f, 1.7f) * 10f).roundToInt() / 10f)
+        albumDetailPlayButtonScale.value = safe
+        prefs.edit().putFloat(KEY_ALBUM_DETAIL_PLAY_BUTTON_SCALE, safe).apply()
+    }
+
+    fun setPlaylistPlaybackSettingsSortStyle(value: Boolean) {
+        playlistPlaybackSettingsSortStyle.value = value
+        prefs.edit().putBoolean(KEY_PLAYLIST_PLAYBACK_SETTINGS_SORT_STYLE, value).apply()
+    }
+
+    fun setPlaylistTrackMenuSortStyle(value: Boolean) {
+        playlistTrackMenuSortStyle.value = value
+        prefs.edit().putBoolean(KEY_PLAYLIST_TRACK_MENU_SORT_STYLE, value).apply()
+    }
+
+    fun setPlayerDetailsMenuSortStyle(value: Boolean) {
+        playerDetailsMenuSortStyle.value = value
+        prefs.edit().putBoolean(KEY_PLAYER_DETAILS_MENU_SORT_STYLE, value).apply()
     }
 
     fun setPlaylistArtworkVibrancy(value: PlaylistArtworkVibrancy) {
@@ -4027,6 +4097,22 @@ object AppSettings {
         return (stored + DEFAULT_PLAYLIST_DETAIL_ACTION_ORDER.filterNot { it in stored }).distinct()
     }
 
+    private fun readAlbumDetailActionOrder(): List<AlbumDetailActionButton> {
+        val stored = prefs.getString(KEY_ALBUM_DETAIL_ACTION_ORDER, null)
+            ?.split(',')
+            ?.mapNotNull { name -> AlbumDetailActionButton.entries.firstOrNull { it.name == name } }
+            .orEmpty()
+        return (stored + DEFAULT_ALBUM_DETAIL_ACTION_ORDER.filterNot { it in stored }).distinct()
+    }
+
+    private fun readArtistDetailActionOrder(): List<ArtistDetailActionButton> {
+        val stored = prefs.getString(KEY_ARTIST_DETAIL_ACTION_ORDER, null)
+            ?.split(',')
+            ?.mapNotNull { name -> ArtistDetailActionButton.entries.firstOrNull { it.name == name } }
+            .orEmpty()
+        return (stored + DEFAULT_ARTIST_DETAIL_ACTION_ORDER.filterNot { it in stored }).distinct()
+    }
+
     fun setLibraryCategoryVisible(category: LibraryCategory, visible: Boolean) {
         val current = visibleLibraryCategories.value
         val updated = if (visible) current + category else current - category
@@ -4055,6 +4141,28 @@ object AppSettings {
         val updated = current.toMutableList().apply { add(to, removeAt(from)) }
         playlistDetailActionOrder.value = updated
         prefs.edit().putString(KEY_PLAYLIST_DETAIL_ACTION_ORDER, updated.joinToString(",") { it.name }).apply()
+    }
+
+    fun moveAlbumDetailAction(action: AlbumDetailActionButton, offset: Int) {
+        val current = albumDetailActionOrder.value
+        val from = current.indexOf(action)
+        if (from < 0 || offset !in -1..1) return
+        val to = (from + offset).coerceIn(0, current.lastIndex)
+        if (from == to) return
+        val updated = current.toMutableList().apply { add(to, removeAt(from)) }
+        albumDetailActionOrder.value = updated
+        prefs.edit().putString(KEY_ALBUM_DETAIL_ACTION_ORDER, updated.joinToString(",") { it.name }).apply()
+    }
+
+    fun moveArtistDetailAction(action: ArtistDetailActionButton, offset: Int) {
+        val current = artistDetailActionOrder.value
+        val from = current.indexOf(action)
+        if (from < 0 || offset !in -1..1) return
+        val to = (from + offset).coerceIn(0, current.lastIndex)
+        if (from == to) return
+        val updated = current.toMutableList().apply { add(to, removeAt(from)) }
+        artistDetailActionOrder.value = updated
+        prefs.edit().putString(KEY_ARTIST_DETAIL_ACTION_ORDER, updated.joinToString(",") { it.name }).apply()
     }
 
     fun setShowStatusBar(value: Boolean) {
@@ -6388,6 +6496,10 @@ object AppSettings {
     private const val KEY_WHITE_COLLECTION_PLAY_BUTTON = "white_collection_play_button"
     private const val KEY_PLAYLIST_DETAIL_LIQUID_GLASS_BUTTONS = "playlist_detail_liquid_glass_buttons"
     private const val KEY_PLAYLIST_DETAIL_PLAY_BUTTON_SCALE = "playlist_detail_play_button_scale"
+    private const val KEY_ALBUM_DETAIL_PLAY_BUTTON_SCALE = "album_detail_play_button_scale"
+    private const val KEY_PLAYLIST_PLAYBACK_SETTINGS_SORT_STYLE = "playlist_playback_settings_sort_style"
+    private const val KEY_PLAYLIST_TRACK_MENU_SORT_STYLE = "playlist_track_menu_sort_style"
+    private const val KEY_PLAYER_DETAILS_MENU_SORT_STYLE = "player_details_menu_sort_style"
     /** Legacy boolean retained only to migrate users' previous size selection. */
     private const val KEY_PLAYLIST_DETAIL_LARGE_PLAY_BUTTON = "playlist_detail_large_play_button"
     private const val KEY_PLAYLIST_ARTWORK_BRIGHTNESS = "playlist_artwork_brightness"
@@ -6695,6 +6807,8 @@ object AppSettings {
     private const val KEY_FULL_SCREEN_COLLECTION_ARTWORK = "full_screen_collection_artwork"
     private const val KEY_PERSISTENT_PLAYLIST_ARTWORK = "persistent_playlist_artwork"
     private const val KEY_PLAYLIST_DETAIL_ACTION_ORDER = "playlist_detail_action_order"
+    private const val KEY_ALBUM_DETAIL_ACTION_ORDER = "album_detail_action_order"
+    private const val KEY_ARTIST_DETAIL_ACTION_ORDER = "artist_detail_action_order"
     private const val KEY_SMART_PLAYLISTS_ENABLED = "smart_playlists_enabled"
     private const val KEY_HIDE_COLLECTION_TOP_BAR = "hide_collection_top_bar"
     private const val KEY_HIDE_FLOATING_COLLECTION_CONTROLS = "hide_floating_collection_controls"

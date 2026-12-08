@@ -2420,6 +2420,9 @@ class PlaybackService : MediaLibraryService() {
                 ?: PlaylistPlaybackSettings.profileFor(
                     item.mediaMetadata.extras?.getString(EXTRA_PLAYLIST_PROFILE_ID),
                 )?.takeIf { it.crossfadeOverride }?.crossfadeDurationMs
+                ?: PlaylistPlaybackSettings.profileFor(
+                    item.mediaMetadata.extras?.getString(EXTRA_ALBUM_PROFILE_ID),
+                )?.takeIf { it.crossfadeOverride }?.crossfadeDurationMs
         },
         playbackSpeedFor = ::effectivePlaybackSpeed,
         skipSilenceFor = ::effectiveSkipSilence,
@@ -5328,6 +5331,10 @@ class PlaybackService : MediaLibraryService() {
             ?.takeIf { it.speedOverride }
             ?.playbackSpeed
             ?.coerceIn(0.1f, 10f)
+            ?: PlaylistPlaybackSettings.profileFor(item?.mediaMetadata?.extras?.getString(EXTRA_ALBUM_PROFILE_ID))
+                ?.takeIf { it.speedOverride }
+                ?.playbackSpeed
+                ?.coerceIn(0.1f, 10f)
             ?: AppSettings.playbackSpeed.value
     }
 
@@ -5339,6 +5346,8 @@ class PlaybackService : MediaLibraryService() {
         val playlistId = item?.mediaMetadata?.extras?.getString(EXTRA_PLAYLIST_PROFILE_ID)
         val profile = PlaylistPlaybackSettings.profileFor(playlistId)
             ?.takeIf { it.skipSilenceOverride }
+            ?: PlaylistPlaybackSettings.profileFor(item?.mediaMetadata?.extras?.getString(EXTRA_ALBUM_PROFILE_ID))
+                ?.takeIf { it.skipSilenceOverride }
         return profile?.skipSilenceEnabled ?: AppSettings.skipSilence.value
     }
 
@@ -6144,6 +6153,8 @@ class PlaybackService : MediaLibraryService() {
         val playlistId = item?.mediaMetadata?.extras?.getString(EXTRA_PLAYLIST_PROFILE_ID)
         val profile = PlaylistPlaybackSettings.profileFor(playlistId)
             ?.takeIf { it.eqOverride }
+            ?: PlaylistPlaybackSettings.profileFor(item?.mediaMetadata?.extras?.getString(EXTRA_ALBUM_PROFILE_ID))
+                ?.takeIf { it.eqOverride }
             ?: return base
         val bands = (0 until profile.eqBandCount.coerceIn(1, PlaylistPlaybackSettings.MAX_EQ_BANDS)).map { index ->
             ParametricEqBand(

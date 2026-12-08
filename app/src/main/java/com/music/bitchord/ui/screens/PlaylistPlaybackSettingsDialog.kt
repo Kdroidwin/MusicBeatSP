@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,16 +36,31 @@ import com.music.bitchord.ui.theme.rememberArtworkPalette
 import java.util.Locale
 
 @Composable
-fun PlaylistPlaybackSettingsDialog(playlist: LocalPlaylist, onDismiss: () -> Unit) {
-    var profile by remember(playlist.id) {
-        mutableStateOf(PlaylistPlaybackSettings.profileFor(playlist.id) ?: PlaylistPlaybackProfile())
+fun PlaylistPlaybackSettingsDialog(playlist: LocalPlaylist, onDismiss: () -> Unit) =
+    CollectionPlaybackSettingsDialog(
+        collectionId = playlist.id,
+        collectionName = playlist.name,
+        artworkUrl = playlist.customCoverUrl ?: playlist.coverUrl,
+        onDismiss = onDismiss,
+    )
+
+@Composable
+fun CollectionPlaybackSettingsDialog(
+    collectionId: String,
+    collectionName: String,
+    artworkUrl: String?,
+    onDismiss: () -> Unit,
+) {
+    var profile by remember(collectionId) {
+        mutableStateOf(PlaylistPlaybackSettings.profileFor(collectionId) ?: PlaylistPlaybackProfile())
     }
     val options = AppSettings.crossfadeDurationOptionsMs
     val crossfadeIndex = options.indices.minByOrNull { kotlin.math.abs(options[it] - profile.crossfadeDurationMs) } ?: 0
     val appArtworkMode by AppSettings.playerArtworkMode.collectAsStateWithLifecycle()
     val storageAvailable = PlaylistPlaybackSettings.secureStorageAvailable
     val useArtworkColor by AppSettings.playlistPlaybackSettingsUseArtworkColor.collectAsStateWithLifecycle()
-    val palette = rememberArtworkPalette(imageUrl = playlist.customCoverUrl ?: playlist.coverUrl, dark = true)
+    val sortStyle by AppSettings.playlistPlaybackSettingsSortStyle.collectAsStateWithLifecycle()
+    val palette = rememberArtworkPalette(imageUrl = artworkUrl, dark = true)
     val baseColors = MaterialTheme.colorScheme
     val dialogColors = if (useArtworkColor) baseColors.copy(
         primary = palette.accent,
@@ -66,6 +83,7 @@ fun PlaylistPlaybackSettingsDialog(playlist: LocalPlaylist, onDismiss: () -> Uni
     MaterialTheme(colorScheme = dialogColors) {
         AlertDialog(
             onDismissRequest = onDismiss,
+            shape = if (sortStyle) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
             containerColor = if (useArtworkColor) palette.background else baseColors.surfaceContainerHigh,
             titleContentColor = if (useArtworkColor) palette.onBackground else baseColors.onSurface,
             textContentColor = if (useArtworkColor) palette.onBackground else baseColors.onSurface,
@@ -76,7 +94,7 @@ fun PlaylistPlaybackSettingsDialog(playlist: LocalPlaylist, onDismiss: () -> Uni
                     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(playlist.name, style = MaterialTheme.typography.titleSmall)
+                    Text(collectionName, style = MaterialTheme.typography.titleSmall)
                     PlaylistSettingToggle(
                         title = stringResource(R.string.playlist_artwork_mode_override),
                         subtitle = stringResource(R.string.playlist_artwork_mode_override_subtitle),
@@ -237,7 +255,7 @@ fun PlaylistPlaybackSettingsDialog(playlist: LocalPlaylist, onDismiss: () -> Uni
             confirmButton = {
                 TextButton(
                     enabled = storageAvailable,
-                    onClick = { if (PlaylistPlaybackSettings.save(playlist.id, profile)) onDismiss() },
+                    onClick = { if (PlaylistPlaybackSettings.save(collectionId, profile)) onDismiss() },
                 ) { Text(stringResource(R.string.save)) }
             },
             dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

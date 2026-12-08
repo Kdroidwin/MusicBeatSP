@@ -211,6 +211,8 @@ import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.data.settings.LocalLibraryTab
 import com.music.bitchord.data.settings.LibraryCategory
 import com.music.bitchord.data.settings.PlaylistDetailActionButton
+import com.music.bitchord.data.settings.AlbumDetailActionButton
+import com.music.bitchord.data.settings.ArtistDetailActionButton
 import com.music.bitchord.data.settings.PlaylistArtworkVibrancy
 import com.music.bitchord.data.settings.LauncherIcon
 import com.music.bitchord.data.settings.SeekButtonMode
@@ -881,6 +883,45 @@ private fun resetDeezerArtistArtwork(context: Context) {
         loader.diskCache?.clear()
     }
     Toast.makeText(context, context.getString(R.string.deezer_artist_artwork_reset_done), Toast.LENGTH_SHORT).show()
+}
+
+@Composable
+private fun collectionActionSettingsSearchEntries(): List<SettingsSearchEntry> {
+    val playlistPlaybackSettingsSortStyle by AppSettings.playlistPlaybackSettingsSortStyle.collectAsStateWithLifecycle()
+    val playlistTrackMenuSortStyle by AppSettings.playlistTrackMenuSortStyle.collectAsStateWithLifecycle()
+    val playerDetailsMenuSortStyle by AppSettings.playerDetailsMenuSortStyle.collectAsStateWithLifecycle()
+    val albumDetailPlayButtonScale by AppSettings.albumDetailPlayButtonScale.collectAsStateWithLifecycle()
+    return listOf(
+    SettingsSearchEntry(
+        stringResource(R.string.playlist_playback_settings_sort_style),
+        stringResource(R.string.playlist_playback_settings_sort_style_subtitle),
+        listOf("playlist", "playback settings", "popup", "artist sort", "プレイリスト", "再生設定", "ポップアップ", "並び替えボタン"),
+        playlistPlaybackSettingsSortStyle,
+    ) { AppSettings.setPlaylistPlaybackSettingsSortStyle(!playlistPlaybackSettingsSortStyle) },
+    SettingsSearchEntry(
+        stringResource(R.string.playlist_track_menu_sort_style),
+        stringResource(R.string.playlist_track_menu_sort_style_subtitle),
+        listOf("playlist", "track menu", "popup", "artist sort", "プレイリスト", "曲メニュー", "ポップアップ", "並び替えボタン"),
+        playlistTrackMenuSortStyle,
+    ) { AppSettings.setPlaylistTrackMenuSortStyle(!playlistTrackMenuSortStyle) },
+    SettingsSearchEntry(
+        stringResource(R.string.player_details_menu_sort_style),
+        stringResource(R.string.player_details_menu_sort_style_subtitle),
+        listOf("player", "details menu", "popup", "artist sort", "プレイヤー", "詳細メニュー", "ポップアップ", "並び替えボタン"),
+        playerDetailsMenuSortStyle,
+    ) { AppSettings.setPlayerDetailsMenuSortStyle(!playerDetailsMenuSortStyle) },
+    SettingsSearchEntry(
+        title = stringResource(R.string.album_play_button_scale),
+        subtitle = stringResource(R.string.album_play_button_scale_subtitle),
+        keywords = listOf("album", "play button", "size", "scale", "アルバム", "再生ボタン", "サイズ", "大きさ"),
+        valueLabel = stringResource(R.string.playlist_play_button_scale_value, albumDetailPlayButtonScale),
+        sliderValue = albumDetailPlayButtonScale,
+        sliderValueRange = 0.9f..1.7f,
+        sliderSteps = 7,
+        onSliderValueChange = AppSettings::setAlbumDetailPlayButtonScale,
+        activate = {},
+    ),
+    )
 }
 
 @Composable
@@ -3785,7 +3826,7 @@ fun SettingsScreen(
             ),
             onChooseFolderArtworkFallback = { showFolderArtworkFallbackModeDialog = true },
             context = context,
-        ) + playerInkSearchEntries + SettingsSearchEntry(
+        ) + collectionActionSettingsSearchEntries() + playerInkSearchEntries + SettingsSearchEntry(
         stringResource(R.string.navigation_bar_force_white),
         stringResource(R.string.navigation_bar_force_white_subtitle),
         listOf("navigation bar", "system bar", "gesture handle", "back", "home", "white", "ナビゲーションバー", "戻る", "ホーム", "ジェスチャーバー", "白"),
@@ -10840,8 +10881,14 @@ private fun LocalMusicSettingsGroup(
     val playlistDetailUseCustomLogo by AppSettings.playlistDetailUseCustomLogo.collectAsStateWithLifecycle()
     val autoEnlargePlaylistDetailLogo by AppSettings.autoEnlargePlaylistDetailLogo.collectAsStateWithLifecycle()
     val playlistDetailActionOrder by AppSettings.playlistDetailActionOrder.collectAsStateWithLifecycle()
+    val albumDetailActionOrder by AppSettings.albumDetailActionOrder.collectAsStateWithLifecycle()
+    val artistDetailActionOrder by AppSettings.artistDetailActionOrder.collectAsStateWithLifecycle()
     val playlistDetailLiquidGlassButtons by AppSettings.playlistDetailLiquidGlassButtons.collectAsStateWithLifecycle()
     val playlistDetailPlayButtonScale by AppSettings.playlistDetailPlayButtonScale.collectAsStateWithLifecycle()
+    val albumDetailPlayButtonScale by AppSettings.albumDetailPlayButtonScale.collectAsStateWithLifecycle()
+    val playlistPlaybackSettingsSortStyle by AppSettings.playlistPlaybackSettingsSortStyle.collectAsStateWithLifecycle()
+    val playlistTrackMenuSortStyle by AppSettings.playlistTrackMenuSortStyle.collectAsStateWithLifecycle()
+    val playerDetailsMenuSortStyle by AppSettings.playerDetailsMenuSortStyle.collectAsStateWithLifecycle()
     val playlistArtworkVibrancy by AppSettings.playlistArtworkVibrancy.collectAsStateWithLifecycle()
     val artistDetailMostPlayedLabelAsTracks by AppSettings.artistDetailMostPlayedLabelAsTracks.collectAsStateWithLifecycle()
     val artistDetailActionsLiquidGlass by AppSettings.artistDetailActionsLiquidGlass.collectAsStateWithLifecycle()
@@ -10866,6 +10913,17 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
         value = stringResource(R.string.playlist_play_button_scale_value, playlistDetailPlayButtonScale),
         sliderValue = playlistDetailPlayButtonScale,
         onSliderValue = AppSettings::setPlaylistDetailPlayButtonScale,
+        valueRange = 0.9f..1.7f,
+        steps = 7,
+    )
+    RowDivider()
+    SliderRow(
+        icon = Icons.Rounded.Album,
+        title = stringResource(R.string.album_play_button_scale),
+        subtitle = stringResource(R.string.album_play_button_scale_subtitle),
+        value = stringResource(R.string.playlist_play_button_scale_value, albumDetailPlayButtonScale),
+        sliderValue = albumDetailPlayButtonScale,
+        onSliderValue = AppSettings::setAlbumDetailPlayButtonScale,
         valueRange = 0.9f..1.7f,
         steps = 7,
     )
@@ -11333,6 +11391,93 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
             },
         )
     }
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Album,
+        title = stringResource(R.string.album_detail_action_order),
+        subtitle = stringResource(R.string.album_detail_action_order_subtitle),
+    )
+    albumDetailActionOrder.forEachIndexed { index, action ->
+        val (icon, titleRes) = when (action) {
+            AlbumDetailActionButton.SHUFFLE -> Icons.Rounded.Shuffle to R.string.shuffle
+            AlbumDetailActionButton.PLAY -> Icons.Rounded.PlayArrow to R.string.play
+            AlbumDetailActionButton.VIEW_TYPE -> Icons.Rounded.Album to R.string.playlist_action_view_type
+            AlbumDetailActionButton.REORDER -> Icons.Rounded.Reorder to R.string.toggle_playlist_reorder
+            AlbumDetailActionButton.SAVE_TO_LIBRARY -> Icons.Rounded.BookmarkAdd to R.string.add_to_library
+            AlbumDetailActionButton.PLAYBACK_SETTINGS -> Icons.Rounded.Tune to R.string.playlist_playback_settings
+            AlbumDetailActionButton.MORE -> Icons.Rounded.MoreHoriz to R.string.more
+        }
+        SettingsRow(
+            icon = icon,
+            title = stringResource(titleRes),
+            subtitle = stringResource(R.string.playlist_detail_action_order_row_subtitle),
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(enabled = index > 0, onClick = { AppSettings.moveAlbumDetailAction(action, -1) }) {
+                        Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.move_up))
+                    }
+                    IconButton(enabled = index < albumDetailActionOrder.lastIndex, onClick = { AppSettings.moveAlbumDetailAction(action, 1) }) {
+                        Icon(Icons.Rounded.ArrowDownward, stringResource(R.string.move_down))
+                    }
+                }
+            },
+        )
+    }
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Person,
+        title = stringResource(R.string.artist_detail_action_order),
+        subtitle = stringResource(R.string.artist_detail_action_order_subtitle),
+    )
+    artistDetailActionOrder.forEachIndexed { index, action ->
+        val (icon, titleRes) = when (action) {
+            ArtistDetailActionButton.SHUFFLE -> Icons.Rounded.Shuffle to R.string.shuffle
+            ArtistDetailActionButton.SORT -> Icons.Rounded.Tune to R.string.sort_songs
+            ArtistDetailActionButton.PLAY -> Icons.Rounded.PlayArrow to R.string.play
+            ArtistDetailActionButton.FAVORITE -> Icons.Rounded.BookmarkAdd to R.string.add_artist_to_library
+            ArtistDetailActionButton.ALBUM_PLAYBACK_SETTINGS -> Icons.Rounded.Album to R.string.artist_album_playback_settings
+            ArtistDetailActionButton.SUBSCRIBE -> Icons.Rounded.Radio to R.string.subscribe
+        }
+        SettingsRow(
+            icon = icon,
+            title = stringResource(titleRes),
+            subtitle = stringResource(R.string.playlist_detail_action_order_row_subtitle),
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(enabled = index > 0, onClick = { AppSettings.moveArtistDetailAction(action, -1) }) {
+                        Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.move_up))
+                    }
+                    IconButton(enabled = index < artistDetailActionOrder.lastIndex, onClick = { AppSettings.moveArtistDetailAction(action, 1) }) {
+                        Icon(Icons.Rounded.ArrowDownward, stringResource(R.string.move_down))
+                    }
+                }
+            },
+        )
+    }
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Tune,
+        title = stringResource(R.string.playlist_playback_settings_sort_style),
+        subtitle = stringResource(R.string.playlist_playback_settings_sort_style_subtitle),
+        trailing = { Switch(checked = playlistPlaybackSettingsSortStyle, onCheckedChange = AppSettings::setPlaylistPlaybackSettingsSortStyle) },
+        onClick = { AppSettings.setPlaylistPlaybackSettingsSortStyle(!playlistPlaybackSettingsSortStyle) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Tune,
+        title = stringResource(R.string.playlist_track_menu_sort_style),
+        subtitle = stringResource(R.string.playlist_track_menu_sort_style_subtitle),
+        trailing = { Switch(checked = playlistTrackMenuSortStyle, onCheckedChange = AppSettings::setPlaylistTrackMenuSortStyle) },
+        onClick = { AppSettings.setPlaylistTrackMenuSortStyle(!playlistTrackMenuSortStyle) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Tune,
+        title = stringResource(R.string.player_details_menu_sort_style),
+        subtitle = stringResource(R.string.player_details_menu_sort_style_subtitle),
+        trailing = { Switch(checked = playerDetailsMenuSortStyle, onCheckedChange = AppSettings::setPlayerDetailsMenuSortStyle) },
+        onClick = { AppSettings.setPlayerDetailsMenuSortStyle(!playerDetailsMenuSortStyle) },
+    )
     RowDivider()
     SettingsRow(
         icon = Icons.Rounded.Tune,

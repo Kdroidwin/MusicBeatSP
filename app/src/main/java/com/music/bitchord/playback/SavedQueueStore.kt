@@ -193,6 +193,7 @@ object SavedQueueStore {
         localEndMs?.let { put("localEndMs", it) }
         putNullable("downloadFormat", downloadFormat)
         putNullable("playlistProfileId", playbackPlaylistId)
+        putNullable("albumProfileId", playbackAlbumId)
         if (isExplicit != null) put("isExplicit", isExplicit)
     }
 
@@ -220,6 +221,7 @@ object SavedQueueStore {
             localEndMs = if (has("localEndMs")) optLong("localEndMs").coerceAtLeast(0L) else null,
             downloadFormat = optNullableString("downloadFormat"),
             playbackPlaylistId = optNullableString("playlistProfileId"),
+            playbackAlbumId = optNullableString("albumProfileId"),
             isExplicit = if (has("isExplicit")) optBoolean("isExplicit") else null,
         )
     }

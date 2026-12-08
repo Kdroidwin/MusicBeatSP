@@ -104,6 +104,8 @@ data class Song(
     val composer: String? = null,
     val releaseYear: Int? = null,
     val recordLabel: String? = null,
+    /** Album page context for optional per-album playback settings. */
+    val playbackAlbumId: String? = null,
 )
 
 /**

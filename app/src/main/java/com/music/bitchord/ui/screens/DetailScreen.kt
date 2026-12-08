@@ -3,6 +3,7 @@ package com.music.bitchord.ui.screens
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,9 +36,12 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -87,6 +92,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.ArtistDetailActionButton
 import com.music.bitchord.feature.artistimage.data.ArtistArtworkStore
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
@@ -112,6 +118,7 @@ fun DetailScreen(
     onSongMore: ((Song) -> Unit)? = null,
     onSongSwipe: (Song) -> Unit,
     onShuffle: (List<Song>) -> Unit,
+    onSortSongs: (() -> Unit)? = null,
     onSectionItemClick: (ShelfItem) -> Unit,
     onToggleSubscription: (() -> Unit)?,
     contentPadding: PaddingValues,
@@ -126,6 +133,7 @@ fun DetailScreen(
     selectionToolbar: (@Composable (Color) -> Unit)? = null,
     isSavedToLibrary: Boolean = false,
     onToggleLibrary: (() -> Unit)? = null,
+    onAlbumPlaybackSettings: ((ShelfItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val songsState = page.songs
@@ -233,6 +241,7 @@ fun DetailScreen(
     val centerArtistDetailName by AppSettings.centerArtistDetailName.collectAsStateWithLifecycle()
     val artistDetailMostPlayedLabelAsTracks by AppSettings.artistDetailMostPlayedLabelAsTracks.collectAsStateWithLifecycle()
     val artistDetailActionsLiquidGlass by AppSettings.artistDetailActionsLiquidGlass.collectAsStateWithLifecycle()
+    val artistDetailActionOrder by AppSettings.artistDetailActionOrder.collectAsStateWithLifecycle()
     val hideArtistAudienceStats by AppSettings.hideArtistAudienceStats.collectAsStateWithLifecycle()
     val showLocalArtistSections by AppSettings.showLocalArtistSections.collectAsStateWithLifecycle()
     val showArtistRecommendations by AppSettings.showArtistRecommendations.collectAsStateWithLifecycle()
@@ -248,6 +257,17 @@ fun DetailScreen(
     }
     val palette = rememberArtworkPalette(imageUrl = heroUrl)
     val wash = palette.wash
+    val albumItems = remember(page.sections) {
+        page.sections.asSequence()
+            .filter { shelf ->
+                val heading = shelf.title.lowercase()
+                listOf("album", "single", "ep", "アルバム", "シングル").any(heading::contains)
+            }
+            .flatMap { it.items.asSequence() }
+            .filter { !it.browseId.isNullOrBlank() }
+            .distinctBy { it.browseId }
+            .toList()
+    }
 
     BoxWithConstraints(modifier.fillMaxSize().background(wash)) {
         val artHeight = (maxWidth * 1.1f).coerceIn(340.dp, 590.dp)
@@ -273,9 +293,13 @@ fun DetailScreen(
                     centerTitle = centerArtistDetailName,
                     onPlay = { if (songs.isNotEmpty()) onSongClick(songs, 0) },
                     onShuffle = { if (songs.isNotEmpty()) onShuffle(songs) },
+                    onSortSongs = onSortSongs,
                     glassActions = artistDetailActionsLiquidGlass,
                     isSavedToLibrary = isSavedToLibrary,
                     onToggleLibrary = onToggleLibrary,
+                    albumItems = albumItems,
+                    onAlbumPlaybackSettings = onAlbumPlaybackSettings,
+                    actionOrder = artistDetailActionOrder,
                     subscriptionLabel = subscriptionLabel,
                     subscribed = subscribed,
                     onToggleSubscription = onToggleSubscription,
@@ -522,9 +546,13 @@ private fun ArtistHero(
     centerTitle: Boolean,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    onSortSongs: (() -> Unit)?,
     glassActions: Boolean,
     isSavedToLibrary: Boolean,
     onToggleLibrary: (() -> Unit)?,
+    albumItems: List<ShelfItem>,
+    onAlbumPlaybackSettings: ((ShelfItem) -> Unit)?,
+    actionOrder: List<ArtistDetailActionButton>,
     subscriptionLabel: String?,
     subscribed: Boolean,
     onToggleSubscription: (() -> Unit)?,
@@ -684,9 +712,13 @@ private fun ArtistHero(
         palette = palette,
         onPlay = onPlay,
         onShuffle = onShuffle,
+        onSortSongs = onSortSongs,
         glassActions = glassActions,
         isSavedToLibrary = isSavedToLibrary,
         onToggleLibrary = onToggleLibrary,
+        albumItems = albumItems,
+        onAlbumPlaybackSettings = onAlbumPlaybackSettings,
+        actionOrder = actionOrder,
         subscriptionLabel = subscriptionLabel,
         subscribed = subscribed,
         onToggleSubscription = onToggleSubscription,
@@ -776,47 +808,85 @@ private fun ArtistActions(
     palette: ArtworkPalette,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    onSortSongs: (() -> Unit)?,
     glassActions: Boolean,
     isSavedToLibrary: Boolean,
     onToggleLibrary: (() -> Unit)?,
+    albumItems: List<ShelfItem>,
+    onAlbumPlaybackSettings: ((ShelfItem) -> Unit)?,
+    actionOrder: List<ArtistDetailActionButton>,
     subscriptionLabel: String?,
     subscribed: Boolean,
     onToggleSubscription: (() -> Unit)?,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtistRoundAction(Icons.Rounded.Shuffle, stringResource(R.string.shuffle), palette, onShuffle, glassEnabled = glassActions)
-        Spacer(Modifier.width(22.dp))
-        IconButton(
-            onClick = onPlay,
-            modifier = Modifier.size(68.dp).clip(CircleShape).background(palette.accent),
-        ) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.play), tint = palette.onBackground, modifier = Modifier.size(40.dp))
-        }
-        if (onToggleLibrary != null) {
-            Spacer(Modifier.width(16.dp))
-            ArtistRoundAction(
-                icon = if (isSavedToLibrary) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                label = stringResource(
-                    if (isSavedToLibrary) R.string.remove_artist_from_library
-                    else R.string.add_artist_to_library,
-                ),
-                palette = palette,
-                onClick = onToggleLibrary,
-                glassEnabled = glassActions,
-            )
-        }
-        if (subscriptionLabel != null && onToggleSubscription != null) {
-            Spacer(Modifier.width(22.dp))
-            ArtistRoundAction(
-                icon = if (subscribed) Icons.Rounded.Check else Icons.Rounded.Notifications,
-                label = subscriptionLabel,
-                palette = palette,
-                onClick = onToggleSubscription,
-            )
+        var albumMenuExpanded by remember(albumItems) { mutableStateOf(false) }
+        actionOrder.forEachIndexed { index, action ->
+            val visible = when (action) {
+                ArtistDetailActionButton.SHUFFLE -> true
+                ArtistDetailActionButton.SORT -> onSortSongs != null
+                ArtistDetailActionButton.PLAY -> true
+                ArtistDetailActionButton.FAVORITE -> onToggleLibrary != null
+                ArtistDetailActionButton.ALBUM_PLAYBACK_SETTINGS -> albumItems.isNotEmpty() && onAlbumPlaybackSettings != null
+                ArtistDetailActionButton.SUBSCRIBE -> subscriptionLabel != null && onToggleSubscription != null
+            }
+            if (visible) {
+                if (index > 0) Spacer(Modifier.width(if (action == ArtistDetailActionButton.PLAY) 22.dp else 12.dp))
+                when (action) {
+                    ArtistDetailActionButton.SHUFFLE -> ArtistRoundAction(
+                        Icons.Rounded.Shuffle, stringResource(R.string.shuffle), palette, onShuffle, glassEnabled = glassActions,
+                    )
+                    ArtistDetailActionButton.SORT -> ArtistRoundAction(
+                        Icons.Rounded.Sort, stringResource(R.string.sort_songs), palette, onSortSongs!!, glassEnabled = glassActions,
+                    )
+                    ArtistDetailActionButton.PLAY -> IconButton(
+                        onClick = onPlay,
+                        modifier = Modifier.size(68.dp).clip(CircleShape).background(palette.accent),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.play), tint = palette.onBackground, modifier = Modifier.size(40.dp))
+                    }
+                    ArtistDetailActionButton.FAVORITE -> ArtistRoundAction(
+                        icon = if (isSavedToLibrary) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        label = stringResource(if (isSavedToLibrary) R.string.remove_artist_from_library else R.string.add_artist_to_library),
+                        palette = palette,
+                        onClick = onToggleLibrary!!,
+                        glassEnabled = glassActions,
+                    )
+                    ArtistDetailActionButton.ALBUM_PLAYBACK_SETTINGS -> Box {
+                        ArtistRoundAction(
+                            Icons.Rounded.Tune,
+                            stringResource(R.string.artist_album_playback_settings),
+                            palette,
+                            onClick = { albumMenuExpanded = true },
+                            glassEnabled = glassActions,
+                        )
+                        DropdownMenu(
+                            expanded = albumMenuExpanded,
+                            onDismissRequest = { albumMenuExpanded = false },
+                        ) {
+                            albumItems.forEach { item ->
+                                DropdownMenuItem(
+                                    text = { Text(item.title, maxLines = 1) },
+                                    onClick = {
+                                        albumMenuExpanded = false
+                                        onAlbumPlaybackSettings?.invoke(item)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    ArtistDetailActionButton.SUBSCRIBE -> ArtistRoundAction(
+                        icon = if (subscribed) Icons.Rounded.Check else Icons.Rounded.Notifications,
+                        label = subscriptionLabel!!,
+                        palette = palette,
+                        onClick = onToggleSubscription!!,
+                    )
+                }
+            }
         }
     }
 }

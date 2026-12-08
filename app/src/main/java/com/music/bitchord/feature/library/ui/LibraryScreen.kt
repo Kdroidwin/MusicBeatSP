@@ -351,6 +351,7 @@ fun LibraryScreen(
     val fullScreenCollectionArtwork by AppSettings.fullScreenCollectionArtwork.collectAsStateWithLifecycle()
     val keepCollectionArtworkAspectRatio by AppSettings.keepCollectionArtworkAspectRatio.collectAsStateWithLifecycle()
     val playlistTrackMenuUsesArtworkColor by AppSettings.playlistTrackMenuUsesArtworkColor.collectAsStateWithLifecycle()
+    val playlistTrackMenuSortStyle by AppSettings.playlistTrackMenuSortStyle.collectAsStateWithLifecycle()
     val hideLibraryGridPlaylistPlayButton by AppSettings.hideLibraryGridPlaylistPlayButton.collectAsStateWithLifecycle()
     val hideLibraryNewPlaylistTapLabel by AppSettings.hideLibraryNewPlaylistTapLabel.collectAsStateWithLifecycle()
     val libraryGridPlaylistMenuUsesArtworkColor by AppSettings.libraryGridPlaylistMenuUsesArtworkColor.collectAsStateWithLifecycle()
@@ -1011,6 +1012,7 @@ fun LibraryScreen(
                 ?.takeUnless { it == "favorites" }
                 .takeIf { playlistTrackMenuUsesArtworkColor },
             disableArtworkPalette = (drillDownPlaylistId != null || drillDownIsFavorites) && !playlistTrackMenuUsesArtworkColor,
+            sortStyle = (drillDownPlaylistId != null || drillDownIsFavorites) && playlistTrackMenuSortStyle,
             removeFromPlaylistLabelRes = if (drillDownIsFavorites) R.string.remove_from_favorites else R.string.remove_from_playlist,
             onRemoveFromPlaylist = if (drillDownIsFavorites || (drillDownPlaylistId != null && !drillDownIsSmartPlaylist)) {
                 {
