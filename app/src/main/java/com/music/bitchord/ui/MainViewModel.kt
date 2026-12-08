@@ -280,6 +280,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private data class SearchSession(
         val key: String,
+        val query: String,
         val requestId: Long,
         val filter: SearchFilter,
         val includeVideosInAll: Boolean,
@@ -2158,6 +2159,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (exact != null) {
                     searchSession = SearchSession(
                         key = key,
+                        query = request.query,
                         requestId = request.requestId,
                         filter = request.filter,
                         includeVideosInAll = request.includeVideosInAll,
@@ -2196,6 +2198,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     request.query,
                     request.filter,
                     includeVideosInAll = request.includeVideosInAll,
+                    searchQuery = request.query,
                 )
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
@@ -2206,6 +2209,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             page = page,
                             key = key,
                             requestId = request.requestId,
+                            query = request.query,
                             filter = request.filter,
                             includeVideosInAll = request.includeVideosInAll,
                         )
@@ -2231,6 +2235,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 session.filter,
                 includeVideosInAll = session.includeVideosInAll,
                 videoContinuation = session.videoContinuation,
+                searchQuery = session.query,
             )
             val stillCurrent = searchSession == session && session.requestId == newestRequestId.get()
             if (stillCurrent) {
@@ -2300,6 +2305,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun published(
         page: YtMusicRepository.SearchPage,
         key: String,
+        query: String,
         requestId: Long,
         filter: SearchFilter,
         includeVideosInAll: Boolean,
@@ -2308,12 +2314,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (rows.isEmpty()) return UiState.Error(text(R.string.no_results))
         searchCache.put(key, SearchCacheEntry(rows, page.continuation, page.videoContinuation))
         searchSession = SearchSession(
-            key,
-            requestId,
-            filter,
-            includeVideosInAll,
-            page.continuation,
-            page.videoContinuation,
+            key = key,
+            query = query,
+            requestId = requestId,
+            filter = filter,
+            includeVideosInAll = includeVideosInAll,
+            continuation = page.continuation,
+            videoContinuation = page.videoContinuation,
         )
         _searchHasMore.value = page.continuation != null || page.videoContinuation != null
         prefetchTopResult(rows)

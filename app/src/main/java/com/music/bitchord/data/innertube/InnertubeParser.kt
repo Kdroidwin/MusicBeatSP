@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -52,6 +53,7 @@ object InnertubeParser {
         response: JsonObject,
         includeVideos: Boolean = false,
         includeVideosInAll: Boolean = false,
+        searchQuery: String? = null,
     ): SearchPage {
         // The "All" tab spreads results across several shelf types (card shelf
         // for the top result, then one shelf per category). Its promoted top
@@ -126,8 +128,75 @@ object InnertubeParser {
                     if (seen.add("b:${item.browseId}")) add(SearchResult.Browse(item))
                 }
         }
-        return SearchPage(parsed, continuationToken(response))
+        data class SearchArtistCredit(val name: String, val artistId: String?, val isArtistResult: Boolean)
+        val creditedArtist = searchQuery
+            ?.takeIf(String::isNotBlank)
+            ?.let(::searchArtistKey)
+            ?.let { wanted ->
+                val artistResults = parsed.asSequence()
+                    .filterIsInstance<SearchResult.Browse>()
+                    .map(SearchResult.Browse::item)
+                    .filter { it.type == BrowseType.ARTIST }
+                    .map { SearchArtistCredit(it.title, it.browseId, true) }
+                val creditedTracks = parsed.asSequence().mapNotNull { result ->
+                    when (result) {
+                        is SearchResult.TopTrack -> result.song
+                        is SearchResult.Track -> result.song
+                        is SearchResult.Browse -> null
+                    }
+                }.mapNotNull { song ->
+                    song.artist.takeIf {
+                        it.isNotBlank() &&
+                            !it.equals("unknown artist", ignoreCase = true) &&
+                            it.trim().lowercase(Locale.ROOT) !in TYPE_WORDS
+                    }?.let { SearchArtistCredit(it, song.artistId, false) }
+                }
+                (artistResults + creditedTracks)
+                    .mapNotNull { candidate ->
+                        val artistKey = searchArtistKey(candidate.name)
+                        val matchRank = when {
+                            artistKey == wanted -> 0
+                            wanted.length >= 2 && artistKey.startsWith(wanted) -> 1
+                            artistKey.length >= 2 && wanted.startsWith(artistKey) -> 2
+                            wanted.length >= 6 && artistKey.contains(wanted) -> 3
+                            else -> return@mapNotNull null
+                        }
+                        Triple(candidate, matchRank, kotlin.math.abs(artistKey.length - wanted.length))
+                    }
+                    .minWithOrNull(
+                        compareBy<Triple<SearchArtistCredit, Int, Int>> { if (it.first.isArtistResult) 0 else 1 }
+                            .thenBy { it.second }
+                            .thenBy { it.third },
+                    )
+                    ?.first
+            }
+        val recoveredRows = if (creditedArtist == null) {
+            parsed
+        } else {
+            parsed.map { result ->
+                fun recover(song: Song): Song = if (
+                    song.artist.isBlank() ||
+                    song.artist.equals("unknown artist", ignoreCase = true) ||
+                    song.artist.trim().lowercase(Locale.ROOT) in TYPE_WORDS
+                ) {
+                    song.copy(artist = creditedArtist.name, artistId = song.artistId ?: creditedArtist.artistId)
+                } else song
+
+                when (result) {
+                    is SearchResult.TopTrack -> result.copy(song = recover(result.song))
+                    is SearchResult.Track -> result.copy(song = recover(result.song))
+                    is SearchResult.Browse -> result
+                }
+            }
+        }
+        return SearchPage(recoveredRows, continuationToken(response))
     }
+
+    private fun searchArtistKey(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC)
+        .trim()
+        .lowercase(Locale.ROOT)
+        .removeSuffix(" - topic")
+        .filter(Char::isLetterOrDigit)
 
     /**
      * The typeahead queries out of a `music/get_search_suggestions` response.

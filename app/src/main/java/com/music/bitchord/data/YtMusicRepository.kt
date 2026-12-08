@@ -326,6 +326,7 @@ object YtMusicRepository {
         query: String,
         filter: SearchFilter,
         includeVideosInAll: Boolean = false,
+        searchQuery: String? = query,
     ): Result<SearchPage> = coroutineScope {
         val addVideoSearch = includeVideosInAll && filter in VIDEO_INCLUSIVE_FILTERS
         val mainRequest = async {
@@ -334,6 +335,7 @@ object YtMusicRepository {
                     Innertube.search(query, filter.params),
                     includeVideos = filter == SearchFilter.VIDEOS,
                     includeVideosInAll = includeVideosInAll && filter == SearchFilter.ALL,
+                    searchQuery = searchQuery,
                 )
             }
         }
@@ -342,6 +344,7 @@ object YtMusicRepository {
                 InnertubeParser.parseSearchPage(
                     Innertube.search(query, SearchFilter.VIDEOS.params),
                     includeVideos = true,
+                    searchQuery = searchQuery,
                 )
             }
         } else null
@@ -363,6 +366,7 @@ object YtMusicRepository {
         filter: SearchFilter,
         includeVideosInAll: Boolean = false,
         videoContinuation: String? = null,
+        searchQuery: String? = null,
     ): Result<SearchPage> = coroutineScope {
         val addVideoSearch = includeVideosInAll && filter in VIDEO_INCLUSIVE_FILTERS
         val mainRequest = token?.let { continuation ->
@@ -372,6 +376,7 @@ object YtMusicRepository {
                         Innertube.searchContinuation(continuation),
                         includeVideos = filter == SearchFilter.VIDEOS,
                         includeVideosInAll = includeVideosInAll && filter == SearchFilter.ALL,
+                        searchQuery = searchQuery,
                     )
                 }
             }
@@ -381,6 +386,7 @@ object YtMusicRepository {
                 InnertubeParser.parseSearchPage(
                     Innertube.searchContinuation(videoContinuation),
                     includeVideos = true,
+                        searchQuery = searchQuery,
                 )
             }
         } else null
