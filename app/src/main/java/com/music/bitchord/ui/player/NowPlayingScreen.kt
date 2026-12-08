@@ -6269,6 +6269,7 @@ private fun CurrentLyricLine(
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     val hideLyricsStatusText by AppSettings.hideLyricsStatusText.collectAsStateWithLifecycle()
+    val hideLyricsGapNote by AppSettings.hideLyricsGapNote.collectAsStateWithLifecycle()
     val hideDisclosureChevron by AppSettings.hidePlayerLyricsStripChevron.collectAsStateWithLifecycle()
     val animateLyricTransitions by AppSettings.playerArtworkTransition.collectAsStateWithLifecycle()
     if (!isSynced) {
@@ -6319,6 +6320,7 @@ private fun CurrentLyricLine(
     val index by remember(lines) {
         derivedStateOf { lines.indexOfLast { it.timeMs.toDouble() <= clock.doubleValue } }
     }
+    val showingGap = lines.getOrNull(index)?.isGap == true
     val current = lines.getOrNull(index)?.takeIf(LyricsStripText::isLyricLine)
     val firstSung = remember(lines) { LyricsStripText.firstLyricIndex(lines) }
     // LRC files often begin with an empty timestamp or put the first sung line
@@ -6366,7 +6368,7 @@ private fun CurrentLyricLine(
                 alpha = 0.78f * (remaining / fade).coerceIn(0f, 1f)
             },
     ) {
-        if (instrumental) {
+        if (instrumental && !(showingGap && hideLyricsGapNote)) {
             Icon(
                 imageVector = BitChordIcons.MusicNote,
                 contentDescription = null,
