@@ -227,6 +227,7 @@ import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.icons.BitChordIcons
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import dev.chrisbanes.haze.HazeState
 import java.util.Locale
 
 const val LOCAL_TAB_SONGS = 0
@@ -374,6 +375,7 @@ fun LocalMusicScreen(
     showSongsShuffleFab: Boolean = false,
     /** One-shot shuffle playback for Songs-tab action; collection shuffles keep their existing mode. */
     onShuffleSongsTab: ((List<Song>) -> Unit)? = null,
+    hazeState: HazeState? = null,
 ) {
     val context = LocalContext.current
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
@@ -1075,6 +1077,7 @@ fun LocalMusicScreen(
             },
             disableArtworkPalette = drillDownPlaylistId != null && !playlistTrackMenuUsesArtworkColor,
             sortStyle = drillDownPlaylistId != null && playlistTrackMenuSortStyle,
+            hazeState = hazeState,
             onRemoveFromPlaylist = if (drillDownPlaylistId != null && !drillDownIsSmartPlaylist) {
                 {
                     activeMenuSong = null
@@ -1893,6 +1896,7 @@ fun LocalMusicScreen(
             collectionId = localAlbumProfileId,
             collectionName = drillDownLabel.orEmpty(),
             artworkUrl = drillDownArt,
+            hazeState = hazeState,
             onDismiss = { showAlbumPlaybackSettings = false },
         )
     }

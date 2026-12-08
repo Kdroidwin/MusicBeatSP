@@ -2,7 +2,6 @@ package com.music.bitchord.feature.localsongactions.ui.components
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -41,6 +40,9 @@ import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.feature.artistimage.util.ArtistSplitter
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
+import com.music.bitchord.ui.components.IosMenuShape
+import com.music.bitchord.ui.components.iosMenuPanel
+import dev.chrisbanes.haze.HazeState
 
 /**
  * Material 3 DropdownMenu displaying the 8 local song options matching the reference player.
@@ -65,6 +67,7 @@ fun LocalSongDropdownMenu(
     artworkUrlForPalette: String? = null,
     disableArtworkPalette: Boolean = false,
     sortStyle: Boolean = false,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 0.dp),
 ) {
@@ -78,7 +81,7 @@ fun LocalSongDropdownMenu(
         } else null
     } else null
     val menuForeground = palette?.onBackground ?: MaterialTheme.colorScheme.onSurface
-    val menuShape = RoundedCornerShape(if (sortStyle) 28.dp else 16.dp)
+    val menuShape = if (sortStyle) IosMenuShape else RoundedCornerShape(16.dp)
 
     CompositionLocalProvider(LocalContentColor provides menuForeground) {
         DropdownMenu(
@@ -89,12 +92,14 @@ fun LocalSongDropdownMenu(
             },
             offset = offset,
             shape = menuShape,
-            containerColor = palette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = if (sortStyle) androidx.compose.ui.graphics.Color.Transparent
+            else palette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = modifier.then(
-                if (sortStyle) Modifier.border(
-                    1.dp,
-                    palette?.accent?.copy(alpha = 0.45f) ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                    menuShape,
+                if (sortStyle) Modifier.iosMenuPanel(
+                    translucent = true,
+                    hazeState = hazeState,
+                    fillOverride = palette?.background?.copy(alpha = 0.80f),
+                    rimOverride = androidx.compose.ui.graphics.Color.Transparent,
                 ) else Modifier,
             ),
         ) {

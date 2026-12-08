@@ -3231,6 +3231,7 @@ private fun BitChordApp(
                             }
                         }
                         LocalMusicScreen(
+                            hazeState = hazeState,
                             songs = localSongs,
                             collections = downloadCollections,
                             isDownloads = page.browseId == "local:downloads",
@@ -3696,6 +3697,7 @@ private fun BitChordApp(
                                     collectionId = collectionId,
                                     collectionName = target.title,
                                     artworkUrl = target.thumbnailUrl,
+                                    hazeState = hazeState,
                                     onDismiss = { albumPlaybackSettingsTarget = null },
                                 )
                             }
@@ -3755,6 +3757,7 @@ private fun BitChordApp(
                             }
                         } else {
                             LocalMusicScreen(
+                                hazeState = hazeState,
                                 songs = catalogSongs,
                                 collections = emptyList(),
                                 isDownloads = false,
@@ -3816,6 +3819,7 @@ private fun BitChordApp(
                             }
                         } else {
                             LocalMusicScreen(
+                                hazeState = hazeState,
                                 songs = catalogSongs,
                                 collections = emptyList(),
                                 isDownloads = false,
@@ -3869,6 +3873,7 @@ private fun BitChordApp(
                             }
                         } else {
                             LocalMusicScreen(
+                                hazeState = hazeState,
                                 songs = catalogSongs,
                                 collections = emptyList(),
                                 isDownloads = false,
@@ -3922,6 +3927,7 @@ private fun BitChordApp(
                             }
                         } else {
                             LocalMusicScreen(
+                                hazeState = hazeState,
                                 songs = catalogSongs,
                                 collections = emptyList(),
                                 isDownloads = false,
@@ -3981,6 +3987,7 @@ private fun BitChordApp(
                             ) {
                                 LibraryScreen(
                                     songs = catalogSongs,
+                                    hazeState = hazeState,
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
                                     onSongClick = play,
@@ -4201,6 +4208,7 @@ private fun BitChordApp(
                             }
                         } else {
                             LocalMusicScreen(
+                                hazeState = hazeState,
                                 songs = catalogSongs,
                                 collections = emptyList(),
                                 isDownloads = false,
@@ -4251,6 +4259,7 @@ private fun BitChordApp(
                             }
                         } else {
                             LocalMusicScreen(
+                                hazeState = hazeState,
                                 songs = catalogSongs,
                                 collections = emptyList(),
                                 isDownloads = false,

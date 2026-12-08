@@ -145,6 +145,7 @@ import com.music.bitchord.feature.localmusic.ui.components.rememberPlaylistLogoP
 import com.music.bitchord.ui.components.FastScroller
 import com.music.bitchord.ui.components.SectionIndexer
 import com.music.bitchord.ui.MainViewModel
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -321,6 +322,7 @@ fun LibraryScreen(
     onOpenYoutubeCollection: (SavedYoutubeCollection) -> Unit = {},
     onOpenReplay: (() -> Unit)? = null,
     onOpenArtistPage: ((String) -> Unit)? = null,
+    hazeState: HazeState? = null,
 ) {
     val context = LocalContext.current.applicationContext
     val mainViewModel: MainViewModel = viewModel()
@@ -1013,6 +1015,7 @@ fun LibraryScreen(
                 .takeIf { playlistTrackMenuUsesArtworkColor },
             disableArtworkPalette = (drillDownPlaylistId != null || drillDownIsFavorites) && !playlistTrackMenuUsesArtworkColor,
             sortStyle = (drillDownPlaylistId != null || drillDownIsFavorites) && playlistTrackMenuSortStyle,
+            hazeState = hazeState,
             removeFromPlaylistLabelRes = if (drillDownIsFavorites) R.string.remove_from_favorites else R.string.remove_from_playlist,
             onRemoveFromPlaylist = if (drillDownIsFavorites || (drillDownPlaylistId != null && !drillDownIsSmartPlaylist)) {
                 {
@@ -2044,6 +2047,7 @@ fun LibraryScreen(
         playlists.firstOrNull { it.id == drillDownPlaylistId }?.let { playlist ->
             PlaylistPlaybackSettingsDialog(
                 playlist = playlist,
+                hazeState = hazeState,
                 onDismiss = { showPlaylistPlaybackSettings = false },
             )
         }

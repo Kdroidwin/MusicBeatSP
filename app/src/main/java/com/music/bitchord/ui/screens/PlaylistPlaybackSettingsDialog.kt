@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.components.iosMenuPanel
+import dev.chrisbanes.haze.HazeState
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.PlaylistPlaybackProfile
@@ -36,11 +38,12 @@ import com.music.bitchord.ui.theme.rememberArtworkPalette
 import java.util.Locale
 
 @Composable
-fun PlaylistPlaybackSettingsDialog(playlist: LocalPlaylist, onDismiss: () -> Unit) =
+fun PlaylistPlaybackSettingsDialog(playlist: LocalPlaylist, onDismiss: () -> Unit, hazeState: HazeState? = null) =
     CollectionPlaybackSettingsDialog(
         collectionId = playlist.id,
         collectionName = playlist.name,
         artworkUrl = playlist.customCoverUrl ?: playlist.coverUrl,
+        hazeState = hazeState,
         onDismiss = onDismiss,
     )
 
@@ -49,6 +52,7 @@ fun CollectionPlaybackSettingsDialog(
     collectionId: String,
     collectionName: String,
     artworkUrl: String?,
+    hazeState: HazeState? = null,
     onDismiss: () -> Unit,
 ) {
     var profile by remember(collectionId) {
@@ -60,6 +64,7 @@ fun CollectionPlaybackSettingsDialog(
     val storageAvailable = PlaylistPlaybackSettings.secureStorageAvailable
     val useArtworkColor by AppSettings.playlistPlaybackSettingsUseArtworkColor.collectAsStateWithLifecycle()
     val sortStyle by AppSettings.playlistPlaybackSettingsSortStyle.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val palette = rememberArtworkPalette(imageUrl = artworkUrl, dark = true)
     val baseColors = MaterialTheme.colorScheme
     val dialogColors = if (useArtworkColor) baseColors.copy(
@@ -84,7 +89,16 @@ fun CollectionPlaybackSettingsDialog(
         AlertDialog(
             onDismissRequest = onDismiss,
             shape = if (sortStyle) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
-            containerColor = if (useArtworkColor) palette.background else baseColors.surfaceContainerHigh,
+            containerColor = if (sortStyle) androidx.compose.ui.graphics.Color.Transparent
+            else if (useArtworkColor) palette.background else baseColors.surfaceContainerHigh,
+            modifier = if (sortStyle) Modifier.iosMenuPanel(
+                translucent = true,
+                hazeState = hazeState,
+                fillOverride = if (useArtworkColor) {
+                    palette.background.copy(alpha = if (reduceDynamicBlur) 1f else 0.80f)
+                } else null,
+                rimOverride = androidx.compose.ui.graphics.Color.Transparent,
+            ) else Modifier,
             titleContentColor = if (useArtworkColor) palette.onBackground else baseColors.onSurface,
             textContentColor = if (useArtworkColor) palette.onBackground else baseColors.onSurface,
             iconContentColor = if (useArtworkColor) palette.accent else baseColors.primary,
