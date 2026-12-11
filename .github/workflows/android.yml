@@ -100,11 +100,11 @@ jobs:
 
     - name: Build Standard Release APK
       if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'standard'
-      run: ./gradlew assembleStandardRelease
+      run: ./gradlew assembleStandardRelease --stacktrace
 
     - name: Build NoInternet Release APK
       if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'nointernet'
-      run: ./gradlew assembleNoInternetRelease
+      run: ./gradlew assembleNoInternetRelease --stacktrace
 
     - name: Upload Standard APKs
       if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'standard'
