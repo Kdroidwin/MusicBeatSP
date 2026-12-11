@@ -163,11 +163,9 @@ OxygenOS and ColorOS devices can whitelist specific package IDs for system audio
 
 ## Download
 
-Check the [GitHub Releases page](https://github.com/Kdroidwin/MusicBeatSP/releases) for published builds. For a local release build, see [Build from source](#build-from-source).
+Download APK artifacts from the [Android CI workflow](https://github.com/Kdroidwin/MusicBeatSP/actions/workflows/android.yml), not from GitHub Releases. Choose a successful run on `main`, then download `musicbeat-standard-release` or `musicbeat-nointernet-release` from its Artifacts section. Each artifact contains the ABI-specific APKs for that edition. GitHub requires users to be signed in with read access to download workflow artifacts.
 
-To download a build directly from GitHub Actions, open the [Android CI workflow](https://github.com/Kdroidwin/MusicBeatSP/actions/workflows/android.yml), choose the latest successful run on `main`, and download either `musicbeat-standard-release` or `musicbeat-nointernet-release` from its Artifacts section. Each artifact contains the ABI-specific APKs for that edition. GitHub requires users to be signed in with read access to download workflow artifacts.
-
-To start a build manually, select **Run workflow** on the Android CI page and choose `standard`, `nointernet`, or `both`. The default is `both`; each selected edition is uploaded as its own artifact.
+To start a build manually, select **Run workflow** on the Android CI page and choose `standard`, `nointernet`, or `both`. The default is `both`; each selected edition is uploaded as its own artifact. Main-branch pushes no longer publish GitHub Releases; the Release Pipeline runs only for version tags or when started manually.
 
 | APK | Recommended devices |
 | :--- | :--- |
