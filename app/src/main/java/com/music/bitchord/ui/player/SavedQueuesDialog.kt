@@ -86,9 +86,13 @@ internal fun SavedQueuesDialog(
 ) {
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val menuPalette = playerMenuPalette ?: artworkPalette
-    val menuArtworkUrl = if (playerMenuPalette != null) null else artworkUrl
-    val useMenuColor = useFrostedGlass || playerMenuPalette != null
+    // The saved queue manager has its own glass setting and, when enabled,
+    // always follows the current track artwork. A player-wide popup palette
+    // can still color the non-glass surface when the queue glass is disabled.
+    val usePlayerMenuPalette = playerMenuPalette != null && !useFrostedGlass
+    val menuPalette = if (usePlayerMenuPalette) playerMenuPalette!! else artworkPalette
+    val menuArtworkUrl = if (usePlayerMenuPalette) null else artworkUrl
+    val useMenuColor = useFrostedGlass || usePlayerMenuPalette
     if (redesigned) {
         ModernSavedQueuesDialog(
             hideSaveCurrentQueueHeading = hideSaveCurrentQueueHeading,

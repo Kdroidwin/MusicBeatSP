@@ -86,7 +86,16 @@ object LocalPlayStatsStore {
         val ids = listOfNotNull(song.localUri, song.videoId, song.localPath)
             .filter(String::isNotBlank)
             .distinct()
-        val matches = ids.mapNotNull(snapshot::get)
+        // A stored play can outlive the URI used to queue it. Downloaded
+        // tracks, for example, may move from a catalogue id to a content URI
+        // while the persisted row still carries its original video id. The
+        // aliases above cover current items; this metadata lookup bridges old
+        // aliases back to the same catalogue track so detail-page play sorts
+        // do not silently treat it as never played.
+        val directMatches = ids.mapNotNull(snapshot::get)
+        val matches = directMatches.ifEmpty {
+            snapshot.values.filter { !song.videoId.isNullOrBlank() && it.songVideoId == song.videoId }
+        }
         return LocalPlayStats(
             playedCount = matches.maxOfOrNull { it.playedCount } ?: 0,
             skippedCount = matches.maxOfOrNull { it.skippedCount } ?: 0,

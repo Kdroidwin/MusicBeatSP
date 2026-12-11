@@ -1101,6 +1101,7 @@ fun NowPlayingScreen(
     onOpenArtist: (String) -> Unit,
     onOpenArtistCredit: (String, String?) -> Unit,
     onSelectLyricsProvider: (LyricsSource) -> Unit = {},
+    onOpenLyricsSearch: () -> Unit = {},
     instantStatusBarReveal: Boolean = false,
     lyrics: List<LyricLine>?,
     lyricsSource: LyricsSource?,
@@ -1376,6 +1377,7 @@ fun NowPlayingScreen(
     // the bottom navigation pill.
     val syncedLyricsEnabled by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val showLyricsSourceSwitcher by AppSettings.showLyricsSourceSwitcher.collectAsStateWithLifecycle()
+    val lyricsGlobeOpensSearch by AppSettings.lyricsGlobeOpensSearch.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val orderedLyricsSourceChoices = remember(lyricsSourceOrder, lyricsSources) {
@@ -1714,7 +1716,9 @@ fun NowPlayingScreen(
             // player-details sheet so the two surfaces share one colour set.
             artworkPalette = rememberArtworkPalette(song.thumbnailUrl, dark = true, artPx = ROW_ART_PX),
             artworkUrl = song.thumbnailUrl,
-            useFrostedGlass = frostedQueueManager && playerPopupsUseArtworkColor,
+            // Glass and artwork tint are independent: keep the queue surface
+            // frosted when the user disables the artwork-colour setting.
+            useFrostedGlass = frostedQueueManager,
             currentSongs = queue,
             currentIndex = queueIndex,
             positionMs = positionMs,
@@ -3667,6 +3671,8 @@ fun NowPlayingScreen(
                                         artworkPalette = popupPalette,
                                         artworkUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
                                         useArtworkColor = playerPopupsUseArtworkColor || playerMenuPalette != null,
+                                        openLyricsSearch = lyricsGlobeOpensSearch,
+                                        onOpenLyricsSearch = onOpenLyricsSearch,
                                         onSelect = onSelectLyricsProvider,
                                         iconTint = LocalPlayerLyricInk.current.copy(alpha = 0.78f),
                                         modifier = sourceModifier
@@ -3755,6 +3761,8 @@ fun NowPlayingScreen(
                                     artworkPalette = popupPalette,
                                     artworkUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
                                     useArtworkColor = playerPopupsUseArtworkColor || playerMenuPalette != null,
+                                    openLyricsSearch = lyricsGlobeOpensSearch,
+                                    onOpenLyricsSearch = onOpenLyricsSearch,
                                     onSelect = onSelectLyricsProvider,
                                     iconTint = LocalPlayerLyricInk.current.copy(alpha = 0.78f),
                                     modifier = sourceModifier
@@ -5151,6 +5159,8 @@ private fun LyricsSourceSwitcherButton(
     artworkPalette: ArtworkPalette,
     artworkUrl: String?,
     useArtworkColor: Boolean,
+    openLyricsSearch: Boolean,
+    onOpenLyricsSearch: () -> Unit,
     onSelect: (LyricsSource) -> Unit,
     iconTint: Color = Color.White.copy(alpha = 0.9f),
     modifier: Modifier = Modifier,
@@ -5170,12 +5180,16 @@ private fun LyricsSourceSwitcherButton(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                ) { expanded = true },
+                ) {
+                    if (openLyricsSearch) onOpenLyricsSearch() else expanded = true
+                },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Language,
-                contentDescription = stringResource(R.string.lyrics_switch_source),
+                contentDescription = stringResource(
+                    if (openLyricsSearch) R.string.lyrics_search_providers else R.string.lyrics_switch_source,
+                ),
                 tint = iconTint,
                 modifier = Modifier.size(20.dp),
             )

@@ -1540,6 +1540,8 @@
     <string name="lyrics_provider_not_fetched">タップして検索</string>
     <string name="show_lyrics_source_switcher">歌詞ソース切替ボタン</string>
     <string name="show_lyrics_source_switcher_subtitle">歌詞画面に地球儀アイコンを表示し、利用可能な歌詞ソースを手動で切り替えます。</string>
+    <string name="lyrics_globe_opens_search">地球儀ボタンから歌詞を検索</string>
+    <string name="lyrics_globe_opens_search_subtitle">ONにすると、歌詞画面の地球儀から歌詞の編集・ダウンロード・ソース検索パネルを開きます。初期設定はOFFです。</string>
     <string name="artist_slash_separators">アーティスト名のスラッシュ区切り</string>
     <string name="artist_slash_separators_subtitle">アーティスト名の / と ／ を複数アーティストの区切りとして扱います。</string>
     <string name="artist_slash_exceptions_title">アーティスト名のスラッシュ除外</string>

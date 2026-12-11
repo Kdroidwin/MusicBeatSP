@@ -125,6 +125,7 @@ fun LyricsEditorScreen(
     onSyncSeek: ((Long) -> Unit)? = null,
     onSyncPrevious: (() -> Unit)? = null,
     onSyncNext: (() -> Unit)? = null,
+    openDownloadSheetOnLaunch: Boolean = false,
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     SystemBarIcons(dark = !isDarkTheme)
@@ -145,7 +146,9 @@ fun LyricsEditorScreen(
     val autoSyncProgress by viewModel.autoSyncProgress.collectAsState()
     val history by viewModel.history.collectAsState()
 
-    var showDownloadDialog by remember { mutableStateOf(false) }
+    var showDownloadDialog by remember(song.videoId, openDownloadSheetOnLaunch) {
+        mutableStateOf(openDownloadSheetOnLaunch)
+    }
     var showSearchResultsDialog by remember { mutableStateOf(false) }
     var searchStrictness by remember(song.videoId) {
         mutableStateOf(LyricsStrictness.fromPreference(AppSettings.lyricsAutoStrictness.value))

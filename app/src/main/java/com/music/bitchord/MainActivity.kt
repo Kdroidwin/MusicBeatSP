@@ -1012,12 +1012,16 @@ private fun BitChordApp(
         dismissNowPlaying()
     }
     var pendingPlayerQuickAction by remember { mutableStateOf<PlayerQuickAction?>(null) }
+    var pendingLyricsSearchOnEditorLaunch by remember { mutableStateOf(false) }
     val openEqualizerFromTrackMenu: () -> Unit = {
         songActions = null
         showEqualizerSheet = true
     }
     LaunchedEffect(songActions) {
-        if (songActions == null) pendingPlayerQuickAction = null
+        if (songActions == null) {
+            pendingPlayerQuickAction = null
+            pendingLyricsSearchOnEditorLaunch = false
+        }
     }
     /** Holding a row anywhere but the player — the menu without the player's rows. */
     val openSongMenu: (Song) -> Unit = { song ->
@@ -2921,6 +2925,12 @@ private fun BitChordApp(
                 }
             },
             onQuickPlaybackTuning = { showPlaybackTuning = true },
+            onOpenLyricsSearch = {
+                pendingPlayerQuickAction = PlayerQuickAction.EDIT_LYRICS
+                pendingLyricsSearchOnEditorLaunch = true
+                menuFromPlayer = true
+                songActions = song
+            },
             onQuickMenuAction = { action ->
                 when (action) {
                     PlayerQuickAction.EQUALIZER -> showEqualizerSheet = true
@@ -4966,6 +4976,7 @@ private fun BitChordApp(
                         onLyricsSaved = { savedLyrics ->
                             viewModel.applySavedLyrics(song, savedLyrics)
                         },
+                        openDownloadSheetOnLaunch = pendingLyricsSearchOnEditorLaunch,
                     )
                 }
             } else if (showDetailsSheet) {
