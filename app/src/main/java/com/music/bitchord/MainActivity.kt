@@ -4977,6 +4977,7 @@ private fun BitChordApp(
                             viewModel.applySavedLyrics(song, savedLyrics)
                         },
                         openDownloadSheetOnLaunch = pendingLyricsSearchOnEditorLaunch,
+                        autoSearchOnDownloadSheetLaunch = pendingLyricsSearchOnEditorLaunch && AppSettings.lyricsGlobeAutoSearch.value,
                     )
                 }
             } else if (showDetailsSheet) {

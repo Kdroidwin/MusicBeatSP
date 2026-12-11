@@ -4,10 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.text.Normalizer
+import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Manages local song playback and skip statistics.
@@ -93,15 +97,50 @@ object LocalPlayStatsStore {
         // aliases back to the same catalogue track so detail-page play sorts
         // do not silently treat it as never played.
         val directMatches = ids.mapNotNull(snapshot::get)
-        val matches = directMatches.ifEmpty {
-            snapshot.values.filter { !song.videoId.isNullOrBlank() && it.songVideoId == song.videoId }
+        val videoMatches = if (song.videoId.isNullOrBlank()) emptyList() else {
+            snapshot.values.filter { it.songVideoId == song.videoId }
         }
+        // Inspect every known alias. Older versions could leave a zero-play
+        // URI row next to the populated catalogue-id row, so the existence of
+        // any direct hit must not hide the useful history entry.
+        val matches = (directMatches + videoMatches + findMetadataAliases(song, snapshot.values)).distinct()
         return LocalPlayStats(
             playedCount = matches.maxOfOrNull { it.playedCount } ?: 0,
             skippedCount = matches.maxOfOrNull { it.skippedCount } ?: 0,
             lastPlayedTimestamp = matches.maxOfOrNull { it.lastPlayedTimestamp } ?: 0L,
         )
     }
+
+    /** Bridges history written under a playback URI to artist-page rows with another source id. */
+    private fun findMetadataAliases(song: Song, stats: Collection<LocalPlayStats>): List<LocalPlayStats> {
+        val title = normalizeTrackIdentity(song.title)
+        if (title.isBlank()) return emptyList()
+        val artistId = song.artistId?.takeIf(String::isNotBlank)
+        val artist = normalizeTrackIdentity(song.artist)
+        val durationMs = song.durationMillis()
+
+        return stats.filter { candidate ->
+            if (normalizeTrackIdentity(candidate.songTitle) != title) return@filter false
+
+            val candidateArtistId = candidate.songArtistId?.takeIf(String::isNotBlank)
+            val candidateArtist = normalizeTrackIdentity(candidate.songArtist)
+            val artistMatches = (artistId != null && candidateArtistId != null && artistId == candidateArtistId) ||
+                (artist.isNotBlank() && candidateArtist.isNotBlank() &&
+                    (candidateArtist == artist ||
+                        (minOf(candidateArtist.length, artist.length) >= 3 &&
+                            (candidateArtist.contains(artist) || artist.contains(candidateArtist)))))
+            if (!artistMatches) return@filter false
+
+            val candidateDurationMs = candidate.songDurationText.durationMillis()
+            durationMs <= 0L || candidateDurationMs <= 0L || abs(durationMs - candidateDurationMs) <= 15_000L
+        }
+    }
+
+    private fun normalizeTrackIdentity(value: String?): String = value
+        ?.let { Normalizer.normalize(it, Normalizer.Form.NFKC) }
+        ?.lowercase(Locale.ROOT)
+        ?.filter { it.isLetterOrDigit() }
+        .orEmpty()
 
     fun recordPlay(context: Context, songId: String): LocalPlayStats {
         return recordPlay(context, listOf(songId), null)

@@ -2,6 +2,7 @@ package com.music.bitchord.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -63,6 +64,10 @@ import com.music.bitchord.ui.components.PlayerPopupSystemBars
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.settings.AppSettings
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.components.optimizedHazeEffect
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,6 +80,7 @@ internal fun SavedQueuesDialog(
     artworkPalette: ArtworkPalette,
     artworkUrl: String?,
     useFrostedGlass: Boolean,
+    hazeState: HazeState? = null,
     currentSongs: List<Song>,
     currentIndex: Int,
     positionMs: Long,
@@ -93,6 +99,7 @@ internal fun SavedQueuesDialog(
     val menuPalette = if (usePlayerMenuPalette) playerMenuPalette!! else artworkPalette
     val menuArtworkUrl = if (usePlayerMenuPalette) null else artworkUrl
     val useMenuColor = useFrostedGlass || usePlayerMenuPalette
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     if (redesigned) {
         ModernSavedQueuesDialog(
             hideSaveCurrentQueueHeading = hideSaveCurrentQueueHeading,
@@ -102,6 +109,8 @@ internal fun SavedQueuesDialog(
             artworkPalette = menuPalette,
             artworkUrl = menuArtworkUrl,
             useFrostedGlass = useMenuColor,
+            hazeState = hazeState,
+            reduceDynamicBlur = reduceDynamicBlur,
             hidePlayerPopupHandles = hidePlayerPopupHandles,
             currentSongs = currentSongs,
             currentIndex = currentIndex,
@@ -119,6 +128,8 @@ internal fun SavedQueuesDialog(
             artworkPalette = menuPalette,
             artworkUrl = menuArtworkUrl,
             useFrostedGlass = useMenuColor,
+            hazeState = hazeState,
+            reduceDynamicBlur = reduceDynamicBlur,
             hidePlayerPopupHandles = hidePlayerPopupHandles,
             currentSongs = currentSongs,
             currentIndex = currentIndex,
@@ -140,6 +151,8 @@ private fun LegacySavedQueuesDialog(
     artworkPalette: ArtworkPalette,
     artworkUrl: String?,
     useFrostedGlass: Boolean,
+    hazeState: HazeState?,
+    reduceDynamicBlur: Boolean,
     hidePlayerPopupHandles: Boolean,
     currentSongs: List<Song>,
     currentIndex: Int,
@@ -181,13 +194,7 @@ private fun LegacySavedQueuesDialog(
         PlayerPopupSystemBars(true)
         Box(Modifier.fillMaxWidth().clip(sheetShape)) {
             if (useFrostedGlass) {
-                ArtworkBackdrop(
-                    palette = artworkPalette,
-                    imageUrl = artworkUrl,
-                    modifier = Modifier.matchParentSize(),
-                    washFraction = 0.75f,
-                    artPx = ROW_ART_PX,
-                )
+                QueueManagerBackdrop(artworkPalette, artworkUrl, sheetShape, hazeState, reduceDynamicBlur, 0.75f)
             } else {
                 Box(Modifier.matchParentSize().background(container))
             }
@@ -327,6 +334,8 @@ private fun LegacySavedQueuesDialog(
             artworkPalette = artworkPalette,
             artworkUrl = artworkUrl,
             useFrostedGlass = useFrostedGlass,
+            hazeState = hazeState,
+            reduceDynamicBlur = reduceDynamicBlur,
             container = container,
             foreground = foreground,
             secondary = secondary,
@@ -347,6 +356,8 @@ private fun ModernSavedQueuesDialog(
     artworkPalette: ArtworkPalette,
     artworkUrl: String?,
     useFrostedGlass: Boolean,
+    hazeState: HazeState?,
+    reduceDynamicBlur: Boolean,
     hidePlayerPopupHandles: Boolean,
     currentSongs: List<Song>,
     currentIndex: Int,
@@ -368,7 +379,7 @@ private fun ModernSavedQueuesDialog(
     }
     val foreground = if (useFrostedGlass) artworkPalette.onBackground else MaterialTheme.colorScheme.onSurface
     val secondary = if (useFrostedGlass) artworkPalette.onBackgroundVariant else MaterialTheme.colorScheme.onSurfaceVariant
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = if (useFrostedGlass) artworkPalette.accent else MaterialTheme.colorScheme.primary
     val container = MaterialTheme.colorScheme.surfaceContainerHigh
     val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
@@ -384,13 +395,7 @@ private fun ModernSavedQueuesDialog(
         PlayerPopupSystemBars(true)
         Box(Modifier.fillMaxWidth().clip(sheetShape)) {
             if (useFrostedGlass) {
-                ArtworkBackdrop(
-                    palette = artworkPalette,
-                    imageUrl = artworkUrl,
-                    modifier = Modifier.matchParentSize(),
-                    washFraction = 0.82f,
-                    artPx = ROW_ART_PX,
-                )
+                QueueManagerBackdrop(artworkPalette, artworkUrl, sheetShape, hazeState, reduceDynamicBlur, 0.82f)
             } else {
                 Box(Modifier.matchParentSize().background(container))
             }
@@ -583,6 +588,8 @@ private fun ModernSavedQueuesDialog(
             artworkPalette = artworkPalette,
             artworkUrl = artworkUrl,
             useFrostedGlass = useFrostedGlass,
+            hazeState = hazeState,
+            reduceDynamicBlur = reduceDynamicBlur,
             container = container,
             foreground = foreground,
             secondary = secondary,
@@ -593,12 +600,46 @@ private fun ModernSavedQueuesDialog(
     }
 }
 
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+private fun BoxScope.QueueManagerBackdrop(
+    palette: ArtworkPalette,
+    artworkUrl: String?,
+    shape: RoundedCornerShape,
+    hazeState: HazeState?,
+    reduceDynamicBlur: Boolean,
+    washFraction: Float,
+) {
+    if (hazeState != null && !reduceDynamicBlur) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(shape)
+                .optimizedHazeEffect(
+                    state = hazeState,
+                    style = HazeMaterials.regular(palette.background.copy(alpha = 0.80f)),
+                )
+                .background(palette.background.copy(alpha = 0.06f)),
+        )
+    } else {
+        ArtworkBackdrop(
+            palette = palette,
+            imageUrl = artworkUrl,
+            modifier = Modifier.matchParentSize(),
+            washFraction = washFraction,
+            artPx = ROW_ART_PX,
+        )
+    }
+}
+
 @Composable
 private fun SavedQueueDeleteDialog(
     queue: SavedQueue,
     artworkPalette: ArtworkPalette,
     artworkUrl: String?,
     useFrostedGlass: Boolean,
+    hazeState: HazeState?,
+    reduceDynamicBlur: Boolean,
     container: Color,
     foreground: Color,
     secondary: Color,
@@ -615,13 +656,7 @@ private fun SavedQueueDeleteDialog(
         ) {
             Box(Modifier.fillMaxWidth().clip(shape)) {
                 if (useFrostedGlass) {
-                    ArtworkBackdrop(
-                        palette = artworkPalette,
-                        imageUrl = artworkUrl,
-                        modifier = Modifier.matchParentSize(),
-                        washFraction = 0.82f,
-                        artPx = ROW_ART_PX,
-                    )
+                    QueueManagerBackdrop(artworkPalette, artworkUrl, shape, hazeState, reduceDynamicBlur, 0.82f)
                 } else {
                     Box(Modifier.matchParentSize().background(container))
                 }

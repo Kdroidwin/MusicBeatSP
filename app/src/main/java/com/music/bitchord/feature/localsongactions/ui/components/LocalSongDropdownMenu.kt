@@ -75,8 +75,11 @@ fun LocalSongDropdownMenu(
     // Keep the usual track-specific palette. Playlist drill-downs may pass the
     // collection cover so their menu matches the full-screen collection menu.
     val paletteArtworkUrl = artworkUrlForPalette?.takeIf(String::isNotBlank) ?: song.thumbnailUrl
+    val collectionArtworkPalette = if (expanded && !disableArtworkPalette && !artworkUrlForPalette.isNullOrBlank()) {
+        rememberArtworkPalette(artworkUrlForPalette, artPx = CARD_ART_PX)
+    } else null
     val palette = if (expanded) {
-        LocalPlayerMenuPalette.current ?: if (!disableArtworkPalette) {
+        collectionArtworkPalette ?: LocalPlayerMenuPalette.current ?: if (!disableArtworkPalette) {
             rememberArtworkPalette(paletteArtworkUrl, artPx = CARD_ART_PX)
         } else null
     } else null

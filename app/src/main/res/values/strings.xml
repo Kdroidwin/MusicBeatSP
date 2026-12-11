@@ -1662,6 +1662,8 @@
     <string name="show_lyrics_source_switcher_subtitle">Show the globe button on the lyrics screen to fetch from an available source you choose.</string>
     <string name="lyrics_globe_opens_search">Open lyric search from globe button</string>
     <string name="lyrics_globe_opens_search_subtitle">When enabled, the lyrics globe opens the edit and source search panel instead of the source picker. Off by default.</string>
+    <string name="lyrics_globe_auto_search">Search lyric sources automatically</string>
+    <string name="lyrics_globe_auto_search_subtitle">Start searching lyric sources when the globe opens the search panel. Only applies while that panel option is on.</string>
     <string name="artist_slash_separators">Split artist names on slashes</string>
     <string name="artist_slash_separators_subtitle">Treat / and ／ in artist names as separators between multiple artists.</string>
     <string name="artist_slash_exceptions_title">Preserve slash in artist names</string>

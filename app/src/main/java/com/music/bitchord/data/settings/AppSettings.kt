@@ -1430,6 +1430,8 @@ object AppSettings {
     /** Show the provider picker in the full-screen lyrics panel. */
     val showLyricsSourceSwitcher = MutableStateFlow(true)
     val lyricsGlobeOpensSearch = MutableStateFlow(false)
+    /** Automatically search lyric sources when the globe opens the search panel. */
+    val lyricsGlobeAutoSearch = MutableStateFlow(true)
 
     /** The databases [syncedLyrics] may ask. Empty is the same as off. Populated dynamically from extensions. */
     val lyricsSources = MutableStateFlow<Set<LyricsSource>>(emptySet())
@@ -2504,6 +2506,7 @@ object AppSettings {
         syncedLyrics.value = prefs.getBoolean(KEY_SYNCED_LYRICS, true)
         showLyricsSourceSwitcher.value = prefs.getBoolean(KEY_SHOW_LYRICS_SOURCE_SWITCHER, true)
         lyricsGlobeOpensSearch.value = prefs.getBoolean(KEY_LYRICS_GLOBE_OPENS_SEARCH, false)
+        lyricsGlobeAutoSearch.value = prefs.getBoolean(KEY_LYRICS_GLOBE_AUTO_SEARCH, true)
         showLyricsFurigana.value = prefs.getBoolean(KEY_SHOW_LYRICS_FURIGANA, false)
         smoothCharacterLyrics.value = prefs.getBoolean(KEY_SMOOTH_CHARACTER_LYRICS, true)
         autoFitOneLineLyrics.value = prefs.getBoolean(KEY_AUTO_FIT_ONE_LINE_LYRICS, false)
@@ -4933,6 +4936,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_GLOBE_OPENS_SEARCH, value).apply()
     }
 
+    fun setLyricsGlobeAutoSearch(value: Boolean) {
+        lyricsGlobeAutoSearch.value = value
+        prefs.edit().putBoolean(KEY_LYRICS_GLOBE_AUTO_SEARCH, value).apply()
+    }
+
     fun setShowLyricsFurigana(value: Boolean) {
         showLyricsFurigana.value = value
         prefs.edit().putBoolean(KEY_SHOW_LYRICS_FURIGANA, value).apply()
@@ -6745,6 +6753,7 @@ object AppSettings {
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
     private const val KEY_SHOW_LYRICS_SOURCE_SWITCHER = "show_lyrics_source_switcher"
     private const val KEY_LYRICS_GLOBE_OPENS_SEARCH = "lyrics_globe_opens_search"
+    private const val KEY_LYRICS_GLOBE_AUTO_SEARCH = "lyrics_globe_auto_search"
     private const val KEY_SHOW_LYRICS_FURIGANA = "show_lyrics_furigana"
     private const val KEY_SMOOTH_CHARACTER_LYRICS = "smooth_character_lyrics"
     private const val KEY_AUTO_FIT_ONE_LINE_LYRICS = "auto_fit_one_line_lyrics"

@@ -186,9 +186,10 @@ fun Modifier.iosMenuPanel(
     }
     val shadowed = if (castsShadow) iosMenuShadow() else this
     val surface = if (playerBackdropModifier != null) {
-        shadowed.clip(IosMenuShape).then(playerBackdropModifier)
+        val playerSurface = shadowed.clip(IosMenuShape).then(playerBackdropModifier)
+        if (fillOverride != null) playerSurface.background(fill) else playerSurface
     } else if (hazeFrost) {
-        val style = menuFrost(colors.fill, alpha = fill.alpha)
+        val style = menuFrost(fill, alpha = fill.alpha)
         shadowed.clip(IosMenuShape).optimizedHazeEffect(state = hazeState, style = style)
     } else if (backdropFrost) {
         shadowed.menuBackdropFrost(backdrop, IosMenuShape, fill)

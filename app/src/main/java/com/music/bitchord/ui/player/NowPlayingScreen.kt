@@ -1719,6 +1719,7 @@ fun NowPlayingScreen(
             // Glass and artwork tint are independent: keep the queue surface
             // frosted when the user disables the artwork-colour setting.
             useFrostedGlass = frostedQueueManager,
+            hazeState = playerHaze,
             currentSongs = queue,
             currentIndex = queueIndex,
             positionMs = positionMs,

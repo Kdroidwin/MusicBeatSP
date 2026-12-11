@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.lyrics.LyricsTimestampRemoval
 import com.music.bitchord.data.lyrics.LyricsStrictness
 import com.music.bitchord.data.settings.AppSettings
@@ -104,6 +105,7 @@ import com.music.bitchord.feature.lyricseditor.ui.components.LyricsSelectorDialo
 import com.music.bitchord.feature.lyricseditor.ui.components.LyricsSourcePillSelector
 import com.music.bitchord.feature.lyricseditor.ui.viewmodel.AutoSyncStage
 import com.music.bitchord.feature.lyricseditor.ui.viewmodel.LyricsEditorViewModel
+import com.music.bitchord.feature.lyrics.manager.LyricsExtensionManager
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.theme.SystemBarIcons
 import kotlinx.coroutines.CancellationException
@@ -126,6 +128,7 @@ fun LyricsEditorScreen(
     onSyncPrevious: (() -> Unit)? = null,
     onSyncNext: (() -> Unit)? = null,
     openDownloadSheetOnLaunch: Boolean = false,
+    autoSearchOnDownloadSheetLaunch: Boolean = false,
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     SystemBarIcons(dark = !isDarkTheme)
@@ -146,10 +149,15 @@ fun LyricsEditorScreen(
     val autoSyncProgress by viewModel.autoSyncProgress.collectAsState()
     val history by viewModel.history.collectAsState()
 
-    var showDownloadDialog by remember(song.videoId, openDownloadSheetOnLaunch) {
-        mutableStateOf(openDownloadSheetOnLaunch)
+    val autoSearchForThisLaunch = remember(song.videoId, openDownloadSheetOnLaunch) {
+        openDownloadSheetOnLaunch && autoSearchOnDownloadSheetLaunch
     }
-    var showSearchResultsDialog by remember { mutableStateOf(false) }
+    var showDownloadDialog by remember(song.videoId, openDownloadSheetOnLaunch) {
+        mutableStateOf(openDownloadSheetOnLaunch && !autoSearchForThisLaunch)
+    }
+    var showSearchResultsDialog by remember(song.videoId, openDownloadSheetOnLaunch) {
+        mutableStateOf(autoSearchForThisLaunch)
+    }
     var searchStrictness by remember(song.videoId) {
         mutableStateOf(LyricsStrictness.fromPreference(AppSettings.lyricsAutoStrictness.value))
     }
@@ -250,6 +258,22 @@ fun LyricsEditorScreen(
 
     LaunchedEffect(song.videoId) {
         viewModel.loadSong(song)
+        if (autoSearchForThisLaunch) {
+            val availableProviders = AppSettings.lyricsSourceOrder.value
+                .ifEmpty { LyricsExtensionManager.dynamicSources.value }
+            val enabledProviders = AppSettings.lyricsSources.value
+            val selectedProviders: Set<LyricsSource> = availableProviders
+                .filter { it in enabledProviders }
+                .ifEmpty { availableProviders }
+                .toSet()
+            viewModel.searchAllProviders(
+                title = song.title,
+                artist = song.artist,
+                album = song.albumName,
+                providers = selectedProviders,
+                strictness = searchStrictness,
+            )
+        }
     }
 
     LaunchedEffect(Unit) {
