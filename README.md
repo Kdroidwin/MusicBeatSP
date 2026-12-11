@@ -167,6 +167,8 @@ Check the [GitHub Releases page](https://github.com/Kdroidwin/MusicBeatSP/releas
 
 To download a build directly from GitHub Actions, open the [Android CI workflow](https://github.com/Kdroidwin/MusicBeatSP/actions/workflows/android.yml), choose the latest successful run on `main`, and download either `musicbeat-standard-release` or `musicbeat-nointernet-release` from its Artifacts section. Each artifact contains the ABI-specific APKs for that edition. GitHub requires users to be signed in with read access to download workflow artifacts.
 
+To start a build manually, select **Run workflow** on the Android CI page and choose `standard`, `nointernet`, or `both`. The default is `both`; each selected edition is uploaded as its own artifact.
+
 | APK | Recommended devices |
 | :--- | :--- |
 | `arm64-v8a` | Most modern Android phones |

@@ -1,6 +1,19 @@
 name: Android CI
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      editions:
+        description: APK editions to build
+        required: true
+        type: choice
+        options:
+          - both
+          - standard
+          - nointernet
+        default: both
 
 permissions:
   contents: read
@@ -85,10 +98,16 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Build Signed Standard and Offline Release APKs
-      run: ./gradlew assembleStandardRelease assembleNoInternetRelease
+    - name: Build Standard Release APK
+      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'standard'
+      run: ./gradlew assembleStandardRelease
+
+    - name: Build NoInternet Release APK
+      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'nointernet'
+      run: ./gradlew assembleNoInternetRelease
 
     - name: Upload Standard APKs
+      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'standard'
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: musicbeat-standard-release
@@ -96,6 +115,7 @@ jobs:
         if-no-files-found: error
 
     - name: Upload NoInternet APKs
+      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'nointernet'
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: musicbeat-nointernet-release
