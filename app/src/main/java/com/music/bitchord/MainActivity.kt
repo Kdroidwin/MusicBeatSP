@@ -2628,7 +2628,12 @@ private fun BitChordApp(
     val listPadding = PaddingValues(
         // Shrink the reserved header space with the same short motion as the
         // system-bar transition, instead of moving the list in one frame.
-        top = if (fullBleedArtistDetail) 0.dp else rootTopPadding,
+        top = when {
+            fullBleedArtistDetail -> 0.dp
+            showSettings && showStatusBar -> WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+            showSettings -> 0.dp
+            else -> rootTopPadding
+        },
         bottom = if (player.song != null && !playerDocked) 210.dp else 140.dp,
     )
 
@@ -4334,7 +4339,7 @@ private fun BitChordApp(
                     hideFloatingCollectionControls && hideCollectionHeaderNow && isAlbumOrPlaylistArtworkDetail
                 if (
                     !LocalPlayerBackdropThemeEnabled.current &&
-                    !showReplay && !hideCollectionHeaderNow && !isRadioScreenVisible && !rootTabFloatingSettingsOnly &&
+                    !showSettings && !showReplay && !hideCollectionHeaderNow && !isRadioScreenVisible && !rootTabFloatingSettingsOnly &&
                     !rootHeaderShowsLargeTitle
                 ) {
                     TopFadeBlur(
@@ -4359,7 +4364,7 @@ private fun BitChordApp(
 
                 val showCollectionSortAction = detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST
                 RootTabHeaderOverlay(
-                    visible = useInlineRootHeader && !rootHeaderHidesHomeBar && !showReplay &&
+                    visible = useInlineRootHeader && !rootHeaderHidesHomeBar && !showSettings && !showReplay &&
                         detail == null && localCollectionBackHandler == null,
                     title = allTabs.getOrElse(selectedTab) { allTabs.first() }.label,
                     settingsUsesMoreIcon = settingsTopBarUsesMoreIcon,
@@ -4369,7 +4374,7 @@ private fun BitChordApp(
                     modifier = Modifier.align(Alignment.TopStart),
                 )
                 if (
-                    !rootHeaderShowsLargeTitle && !showReplay && !isArtistDetail && !rootHeaderHidesHomeBar &&
+                    !rootHeaderShowsLargeTitle && !showSettings && !showReplay && !isArtistDetail && !rootHeaderHidesHomeBar &&
                     (!hideFloatingCollectionControlsNow || showCollectionSortAction)
                 ) {
                     FrostedTopBar(

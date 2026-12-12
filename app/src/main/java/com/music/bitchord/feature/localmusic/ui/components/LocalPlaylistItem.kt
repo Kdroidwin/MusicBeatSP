@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,8 +50,12 @@ import com.music.bitchord.feature.library.ui.components.AutoFitPlaylistName
 import com.music.bitchord.feature.library.ui.components.PlaylistNameOrLogo
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.IosMenuShape
+import com.music.bitchord.ui.components.iosMenuPanel
+import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.HazeState
 
 /**
  * Item row rendering a user-created local offline playlist.
@@ -74,6 +79,8 @@ fun LocalPlaylistItem(
     onMoveDown: () -> Unit = {},
     librarySongs: List<Song> = emptyList(),
     resolvedTrackCount: Int = playlist.songIds.size,
+    frostedOverflowMenu: Boolean = false,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -156,13 +163,18 @@ fun LocalPlaylistItem(
                 }
 
                 CompositionLocalProvider(
+                    LocalPlayerMenuPalette provides menuPalette,
                     LocalContentColor provides (menuPalette?.onBackground ?: MaterialTheme.colorScheme.onSurface),
                 ) {
                     DropdownMenu(
                         expanded = menuOpen,
                         onDismissRequest = { menuOpen = false },
-                        shape = RoundedCornerShape(16.dp),
-                        containerColor = menuPalette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = if (frostedOverflowMenu) {
+                            Modifier.iosMenuPanel(translucent = true, hazeState = hazeState)
+                        } else Modifier,
+                        shape = if (frostedOverflowMenu) IosMenuShape else RoundedCornerShape(16.dp),
+                        containerColor = if (frostedOverflowMenu) Color.Transparent
+                        else menuPalette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.change_playlist_cover)) },

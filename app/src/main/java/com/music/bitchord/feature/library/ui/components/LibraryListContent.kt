@@ -31,6 +31,7 @@ import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LibraryCategory
 import com.music.bitchord.feature.localmusic.ui.components.LocalPlaylistItem
+import dev.chrisbanes.haze.HazeState
 
 /**
  * List layout presentation of the Library featuring Favorites and Playlists.
@@ -63,6 +64,8 @@ fun LibraryListContent(
     librarySongs: List<Song> = emptyList(),
     smartPlaylistTrackCounts: Map<String, Int> = emptyMap(),
     favoriteUsesStar: Boolean = false,
+    frostedOverflowMenu: Boolean = false,
+    hazeState: HazeState? = null,
     localizeCollectionCount: Boolean = true,
     visibleCategories: Set<LibraryCategory> = LibraryCategory.entries.toSet(),
     contentPadding: PaddingValues,
@@ -137,6 +140,8 @@ fun LibraryListContent(
                     onChangeLogo = onFavoriteChangeLogo,
                     onResetLogo = onFavoriteResetLogo,
                     onExportM3u = onFavoriteExportM3u,
+                    frostedOverflowMenu = frostedOverflowMenu,
+                    hazeState = hazeState,
                 )
             }
         }
@@ -160,6 +165,8 @@ fun LibraryListContent(
                     onMoveDown = { onMovePlaylist(playlist, 1) },
                     librarySongs = librarySongs,
                     resolvedTrackCount = smartPlaylistTrackCounts[playlist.id] ?: playlist.songIds.size,
+                    frostedOverflowMenu = frostedOverflowMenu,
+                    hazeState = hazeState,
                 )
             }
         }

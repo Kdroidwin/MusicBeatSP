@@ -1323,6 +1323,62 @@ private fun FrostedLibraryNewPlaylistMenuSettingsRow() {
 }
 
 @Composable
+private fun frostedLibraryOverflowMenuSearchEntry(): SettingsSearchEntry {
+    val enabled by AppSettings.frostedLibraryOverflowMenu.collectAsStateWithLifecycle()
+    return SettingsSearchEntry(
+        title = stringResource(R.string.frosted_library_overflow_menu),
+        subtitle = stringResource(R.string.frosted_library_overflow_menu_subtitle),
+        keywords = listOf("library", "favorites", "playlist", "overflow", "menu", "frosted", "glass", "ライブラリ", "お気に入り", "プレイリスト", "メニュー", "すりガラス", "︙"),
+        checked = enabled,
+    ) { AppSettings.setFrostedLibraryOverflowMenu(!enabled) }
+}
+
+@Composable
+private fun FrostedLibraryOverflowMenuSettingsRow() {
+    val enabled by AppSettings.frostedLibraryOverflowMenu.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.VisibilityOff,
+        title = stringResource(R.string.frosted_library_overflow_menu),
+        subtitle = stringResource(R.string.frosted_library_overflow_menu_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setFrostedLibraryOverflowMenu,
+            )
+        },
+        onClick = { AppSettings.setFrostedLibraryOverflowMenu(!enabled) },
+    )
+}
+
+@Composable
+private fun addToPlaylistMenuArtworkColorSearchEntry(): SettingsSearchEntry {
+    val enabled by AppSettings.addToPlaylistMenuUsesArtworkColor.collectAsStateWithLifecycle()
+    return SettingsSearchEntry(
+        title = stringResource(R.string.add_to_playlist_menu_artwork_color),
+        subtitle = stringResource(R.string.add_to_playlist_menu_artwork_color_subtitle),
+        keywords = listOf("playlist", "add", "artwork", "color", "album", "artist", "プレイリスト", "追加", "アートカラー", "アルバム", "アーティスト"),
+        checked = enabled,
+    ) { AppSettings.setAddToPlaylistMenuUsesArtworkColor(!enabled) }
+}
+
+@Composable
+private fun AddToPlaylistMenuArtworkColorSettingsRow() {
+    val enabled by AppSettings.addToPlaylistMenuUsesArtworkColor.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.add_to_playlist_menu_artwork_color),
+        subtitle = stringResource(R.string.add_to_playlist_menu_artwork_color_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setAddToPlaylistMenuUsesArtworkColor,
+            )
+        },
+        onClick = { AppSettings.setAddToPlaylistMenuUsesArtworkColor(!enabled) },
+    )
+}
+
+@Composable
 private fun showSongRecognitionIconSearchEntry(): SettingsSearchEntry {
     val enabled by AppSettings.showSongRecognitionIcon.collectAsStateWithLifecycle()
     return SettingsSearchEntry(
@@ -3293,6 +3349,8 @@ fun SettingsScreen(
         hideCollectionPlayLabelSearchEntry(hidePlaylistPlayButtonLabel),
         hideLibraryNewPlaylistTapLabelSearchEntry(hideLibraryNewPlaylistTapLabel),
         frostedLibraryNewPlaylistMenuSearchEntry(),
+        frostedLibraryOverflowMenuSearchEntry(),
+        addToPlaylistMenuArtworkColorSearchEntry(),
         showSongRecognitionIconSearchEntry(),
         SettingsSearchEntry(
             stringResource(R.string.collection_song_artwork),
@@ -11676,6 +11734,10 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
     )
     RowDivider()
     FrostedLibraryNewPlaylistMenuSettingsRow()
+    RowDivider()
+    FrostedLibraryOverflowMenuSettingsRow()
+    RowDivider()
+    AddToPlaylistMenuArtworkColorSettingsRow()
     RowDivider()
     SettingsRow(
         icon = Icons.Rounded.VisibilityOff,

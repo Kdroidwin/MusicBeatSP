@@ -18,6 +18,7 @@ import com.music.bitchord.data.settings.GridKind
 import com.music.bitchord.ui.components.ScaledGridCells
 import com.music.bitchord.ui.components.pinchToResizeGrid
 import com.music.bitchord.ui.components.rememberGridColumns
+import dev.chrisbanes.haze.HazeState
 
 /**
  * Grid layout presentation of the Library featuring Favorites and Playlists.
@@ -51,6 +52,8 @@ fun LibraryGridContent(
     smartPlaylistTrackCounts: Map<String, Int> = emptyMap(),
     favoriteUsesStar: Boolean = false,
     hidePlaylistPlayButton: Boolean = false,
+    frostedOverflowMenu: Boolean = false,
+    hazeState: HazeState? = null,
     showCreatePlaylistTapLabel: Boolean = false,
     playlistMenuUsesArtworkColor: Boolean = true,
     visibleCategories: Set<LibraryCategory> = LibraryCategory.entries.toSet(),
@@ -92,6 +95,8 @@ fun LibraryGridContent(
                     onChangeLogo = onFavoriteChangeLogo,
                     onResetLogo = onFavoriteResetLogo,
                     onExportM3u = onFavoriteExportM3u,
+                    frostedOverflowMenu = frostedOverflowMenu,
+                    hazeState = hazeState,
                 )
             }
         }
@@ -118,6 +123,8 @@ fun LibraryGridContent(
                     resolvedTrackCount = smartPlaylistTrackCounts[playlist.id] ?: playlist.songIds.size,
                     showPlayButton = !hidePlaylistPlayButton,
                     menuUsesArtworkColor = playlistMenuUsesArtworkColor,
+                    frostedOverflowMenu = frostedOverflowMenu,
+                    hazeState = hazeState,
                 )
             }
 

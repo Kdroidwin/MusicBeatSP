@@ -49,7 +49,11 @@ import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.feature.localmusic.ui.components.rememberM3uExportAction
+import com.music.bitchord.ui.components.IosMenuShape
+import com.music.bitchord.ui.components.iosMenuPanel
+import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import dev.chrisbanes.haze.HazeState
 
 /**
  * Grid presentation card for a user-created playlist.
@@ -74,6 +78,8 @@ fun LibraryPlaylistCard(
     resolvedTrackCount: Int = playlist.songIds.size,
     showPlayButton: Boolean = true,
     menuUsesArtworkColor: Boolean = true,
+    frostedOverflowMenu: Boolean = false,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -183,13 +189,18 @@ fun LibraryPlaylistCard(
                     }
 
                     CompositionLocalProvider(
+                        LocalPlayerMenuPalette provides menuPalette,
                         LocalContentColor provides (menuPalette?.onBackground ?: MaterialTheme.colorScheme.onSurface),
                     ) {
                         DropdownMenu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
-                            shape = RoundedCornerShape(16.dp),
-                            containerColor = menuPalette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = if (frostedOverflowMenu) {
+                                Modifier.iosMenuPanel(translucent = true, hazeState = hazeState)
+                            } else Modifier,
+                            shape = if (frostedOverflowMenu) IosMenuShape else RoundedCornerShape(16.dp),
+                            containerColor = if (frostedOverflowMenu) Color.Transparent
+                            else menuPalette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.change_playlist_cover)) },

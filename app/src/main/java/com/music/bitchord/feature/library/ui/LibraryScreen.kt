@@ -364,6 +364,7 @@ fun LibraryScreen(
     val hideLibraryGridPlaylistPlayButton by AppSettings.hideLibraryGridPlaylistPlayButton.collectAsStateWithLifecycle()
     val hideLibraryNewPlaylistTapLabel by AppSettings.hideLibraryNewPlaylistTapLabel.collectAsStateWithLifecycle()
     val frostedLibraryNewPlaylistMenu by AppSettings.frostedLibraryNewPlaylistMenu.collectAsStateWithLifecycle()
+    val frostedLibraryOverflowMenu by AppSettings.frostedLibraryOverflowMenu.collectAsStateWithLifecycle()
     val favoritePlaylistCoverUri by AppSettings.favoritePlaylistCoverUri.collectAsStateWithLifecycle()
     val favoritePlaylistLogoUri by AppSettings.favoritePlaylistLogoUri.collectAsStateWithLifecycle()
     val libraryGridPlaylistMenuUsesArtworkColor by AppSettings.libraryGridPlaylistMenuUsesArtworkColor.collectAsStateWithLifecycle()
@@ -2020,6 +2021,8 @@ fun LibraryScreen(
                             smartPlaylistTrackCounts = smartPlaylistTrackCounts,
                             favoriteUsesStar = favoriteUsesStar,
                             hidePlaylistPlayButton = hideLibraryGridPlaylistPlayButton,
+                            frostedOverflowMenu = frostedLibraryOverflowMenu,
+                            hazeState = hazeState,
                             showCreatePlaylistTapLabel = !hideLibraryNewPlaylistTapLabel,
                             playlistMenuUsesArtworkColor = libraryGridPlaylistMenuUsesArtworkColor,
                             visibleCategories = visibleLibraryCategories,
@@ -2057,6 +2060,8 @@ fun LibraryScreen(
                             librarySongs = songs,
                             smartPlaylistTrackCounts = smartPlaylistTrackCounts,
                             favoriteUsesStar = favoriteUsesStar,
+                            frostedOverflowMenu = frostedLibraryOverflowMenu,
+                            hazeState = hazeState,
                             localizeCollectionCount = localizeCollectionCount,
                             visibleCategories = visibleLibraryCategories,
                             contentPadding = PaddingValues(

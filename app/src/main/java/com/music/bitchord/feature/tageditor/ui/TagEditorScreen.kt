@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,8 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.R
@@ -102,6 +105,22 @@ fun TagEditorScreen(
     }
 }
 
+/** Keep the full-screen tag-editor dialog from exposing its default black system-bar surface. */
+@Composable
+private fun TagEditorDialogWindowBars() {
+    val view = LocalView.current
+    val window = (view.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+    }
+}
+
 @Composable
 private fun TagEditorScreenContent(
     song: Song,
@@ -114,6 +133,7 @@ private fun TagEditorScreenContent(
     onBatchTagsSaved: ((List<Song>, com.music.bitchord.feature.tageditor.domain.model.SongTagData, Set<TagField>) -> Unit)?,
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    TagEditorDialogWindowBars()
     SystemBarIcons(dark = !isDarkTheme)
 
     val context = LocalContext.current

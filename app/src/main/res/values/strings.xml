@@ -2624,6 +2624,10 @@
     <string name="hide_library_new_playlist_tap_label_subtitle">Hides only “Tap to create”; the new-playlist card and its action remain available. On by default.</string>
     <string name="frosted_library_new_playlist_menu">Frost the new-playlist screen</string>
     <string name="frosted_library_new_playlist_menu_subtitle">Use a frosted-glass surface for the playlist name form with create and M3U/M3U8 import actions. On by default.</string>
+    <string name="frosted_library_overflow_menu">Frost Library overflow menus</string>
+    <string name="frosted_library_overflow_menu_subtitle">Use frosted glass for Favorites and playlist action menus. Works with artwork colors. On by default.</string>
+    <string name="add_to_playlist_menu_artwork_color">Match add-to-playlist menus to artwork</string>
+    <string name="add_to_playlist_menu_artwork_color_subtitle">Use the selected track’s artwork colors in add-to-playlist sheets opened from songs, albums, and other collections. On by default.</string>
     <string name="import_m3u_m3u8_short">Import M3U/M3U8</string>
     <string name="playlist_playback_speed_override">Playlist playback speed</string>
     <string name="playlist_playback_speed_override_subtitle">Override the app playback speed for this playlist. When off, the app speed is used.</string>

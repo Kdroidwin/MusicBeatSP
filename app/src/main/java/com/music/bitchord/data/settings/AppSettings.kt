@@ -877,6 +877,8 @@ object AppSettings {
     val hideLibraryNewPlaylistTapLabel = MutableStateFlow(true)
     /** Uses a frosted surface for the Library's create/import playlist chooser. */
     val frostedLibraryNewPlaylistMenu = MutableStateFlow(true)
+    /** Uses a frosted surface for overflow menus on Library collections. */
+    val frostedLibraryOverflowMenu = MutableStateFlow(true)
     /** Shows the SongRec action beside the Library search field. */
     val showSongRecognitionIcon = MutableStateFlow(true)
     /** User-selected artwork and wordmark for the virtual Favorites collection. */
@@ -884,6 +886,8 @@ object AppSettings {
     val favoritePlaylistLogoUri = MutableStateFlow<String?>(null)
     /** Tints playlist action menus in the Library grid from their cover art. */
     val libraryGridPlaylistMenuUsesArtworkColor = MutableStateFlow(true)
+    /** Uses the selected song or collection artwork palette in add-to-playlist sheets. */
+    val addToPlaylistMenuUsesArtworkColor = MutableStateFlow(true)
     /** Uses the playlist page artwork palette for track menus opened inside it. */
     val playlistTrackMenuUsesArtworkColor = MutableStateFlow(true)
     /** Uses the playlist artwork palette for its per-playlist playback settings dialog. */
@@ -2117,10 +2121,12 @@ object AppSettings {
         hideLibraryGridPlaylistPlayButton.value = prefs.getBoolean(KEY_HIDE_LIBRARY_GRID_PLAY_BUTTON, false)
         hideLibraryNewPlaylistTapLabel.value = prefs.getBoolean(KEY_HIDE_LIBRARY_NEW_PLAYLIST_TAP_LABEL, true)
         frostedLibraryNewPlaylistMenu.value = prefs.getBoolean(KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU, true)
+        frostedLibraryOverflowMenu.value = prefs.getBoolean(KEY_FROSTED_LIBRARY_OVERFLOW_MENU, true)
         showSongRecognitionIcon.value = prefs.getBoolean(KEY_SHOW_SONG_RECOGNITION_ICON, true)
         favoritePlaylistCoverUri.value = prefs.getString(KEY_FAVORITE_PLAYLIST_COVER_URI, null)
         favoritePlaylistLogoUri.value = prefs.getString(KEY_FAVORITE_PLAYLIST_LOGO_URI, null)
         libraryGridPlaylistMenuUsesArtworkColor.value = prefs.getBoolean(KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR, true)
+        addToPlaylistMenuUsesArtworkColor.value = prefs.getBoolean(KEY_ADD_TO_PLAYLIST_MENU_ARTWORK_COLOR, true)
         customFontPath.value = prefs.getString(KEY_CUSTOM_FONT_PATH, "").orEmpty()
         customFontName.value = prefs.getString(KEY_CUSTOM_FONT_NAME, "").orEmpty()
         playerLyricsCustomFontEnabled.value = prefs.getBoolean(KEY_PLAYER_LYRICS_CUSTOM_FONT_ENABLED, false)
@@ -2873,6 +2879,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU, value).apply()
     }
 
+    fun setFrostedLibraryOverflowMenu(value: Boolean) {
+        frostedLibraryOverflowMenu.value = value
+        prefs.edit().putBoolean(KEY_FROSTED_LIBRARY_OVERFLOW_MENU, value).apply()
+    }
+
     fun setShowSongRecognitionIcon(value: Boolean) {
         showSongRecognitionIcon.value = value
         prefs.edit().putBoolean(KEY_SHOW_SONG_RECOGNITION_ICON, value).apply()
@@ -2899,6 +2910,11 @@ object AppSettings {
     fun setLibraryGridPlaylistMenuUsesArtworkColor(value: Boolean) {
         libraryGridPlaylistMenuUsesArtworkColor.value = value
         prefs.edit().putBoolean(KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR, value).apply()
+    }
+
+    fun setAddToPlaylistMenuUsesArtworkColor(value: Boolean) {
+        addToPlaylistMenuUsesArtworkColor.value = value
+        prefs.edit().putBoolean(KEY_ADD_TO_PLAYLIST_MENU_ARTWORK_COLOR, value).apply()
     }
 
     fun setLockBottomBarExpanded(value: Boolean) {
@@ -6546,10 +6562,12 @@ object AppSettings {
     private const val KEY_HIDE_LIBRARY_GRID_PLAY_BUTTON = "hide_library_grid_playlist_play_button"
     private const val KEY_HIDE_LIBRARY_NEW_PLAYLIST_TAP_LABEL = "hide_library_new_playlist_tap_label"
     private const val KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU = "frosted_library_new_playlist_menu"
+    private const val KEY_FROSTED_LIBRARY_OVERFLOW_MENU = "frosted_library_overflow_menu"
     private const val KEY_SHOW_SONG_RECOGNITION_ICON = "show_song_recognition_icon"
     private const val KEY_FAVORITE_PLAYLIST_COVER_URI = "favorite_playlist_cover_uri"
     private const val KEY_FAVORITE_PLAYLIST_LOGO_URI = "favorite_playlist_logo_uri"
     private const val KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR = "library_grid_playlist_menu_artwork_color"
+    private const val KEY_ADD_TO_PLAYLIST_MENU_ARTWORK_COLOR = "add_to_playlist_menu_artwork_color"
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
     private const val KEY_CUSTOM_FONT_NAME = "custom_font_name"
     private const val KEY_PLAYER_LYRICS_CUSTOM_FONT_ENABLED = "player_lyrics_custom_font_enabled"

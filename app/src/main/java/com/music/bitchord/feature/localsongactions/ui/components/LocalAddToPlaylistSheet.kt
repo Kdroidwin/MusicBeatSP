@@ -1,6 +1,7 @@
 package com.music.bitchord.feature.localsongactions.ui.components
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,10 +50,12 @@ import android.net.Uri
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ArtworkBackdrop
 import com.music.bitchord.ui.components.PlayerPopupSystemBars
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
+import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.feature.localmusic.data.LocalPlaylistStore
 import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylistSongMetadata
 import com.music.bitchord.feature.localmusic.ui.components.CreatePlaylistDialog
@@ -71,6 +75,7 @@ fun LocalAddToPlaylistSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val playlists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val addToPlaylistArtworkColor by AppSettings.addToPlaylistMenuUsesArtworkColor.collectAsStateWithLifecycle()
     val manualPlaylists = remember(playlists) { playlists.filter { it.smartDefinition == null } }
     var showCreateDialog by remember { mutableStateOf(false) }
 
@@ -98,7 +103,14 @@ fun LocalAddToPlaylistSheet(
     }
     val coverUrl = distinctSongs.firstNotNullOfOrNull { it.thumbnailUrl }
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val palette = playerMenuPalette ?: artworkPalette.takeIf { useArtworkColor }
+    val deriveArtworkPalette = useArtworkColor || addToPlaylistArtworkColor
+    val songArtworkPalette = if (deriveArtworkPalette) {
+        rememberArtworkPalette(artworkUrl ?: coverUrl, dark = true, artPx = ROW_ART_PX)
+    } else {
+        null
+    }
+    val palette = playerMenuPalette ?: artworkPalette.takeIf { useArtworkColor || addToPlaylistArtworkColor }
+        ?: songArtworkPalette
     val baseColors = MaterialTheme.colorScheme
     val sheetColors = if (palette != null) {
         baseColors.copy(
@@ -147,7 +159,8 @@ fun LocalAddToPlaylistSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = palette?.background ?: MaterialTheme.colorScheme.surface,
+        containerColor = Color.Transparent,
+        dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         modifier = modifier,
     ) {
@@ -155,7 +168,8 @@ fun LocalAddToPlaylistSheet(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(palette?.background ?: baseColors.surface),
         ) {
             if (palette != null) {
                 ArtworkBackdrop(
@@ -173,6 +187,20 @@ fun LocalAddToPlaylistSheet(
                         .navigationBarsPadding()
                         .padding(bottom = 16.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(32.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50.dp))
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

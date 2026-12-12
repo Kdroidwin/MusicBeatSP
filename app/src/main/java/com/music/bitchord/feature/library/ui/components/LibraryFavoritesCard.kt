@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
+import dev.chrisbanes.haze.HazeState
 
 /**
  * Grid presentation card for the user's Favorites collection.
@@ -57,6 +58,8 @@ fun LibraryFavoritesCard(
     onChangeLogo: () -> Unit = {},
     onResetLogo: () -> Unit = {},
     onExportM3u: () -> Unit = {},
+    frostedOverflowMenu: Boolean = false,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -160,6 +163,9 @@ fun LibraryFavoritesCard(
                     onChangeLogo = onChangeLogo,
                     onResetLogo = onResetLogo,
                     onExportM3u = onExportM3u,
+                    frosted = frostedOverflowMenu,
+                    hazeState = hazeState,
+                    artworkUrl = customCoverUrl,
                 )
             }
 

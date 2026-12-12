@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
+import dev.chrisbanes.haze.HazeState
 
 /**
  * List row presentation for the user's Favorites collection.
@@ -51,6 +52,8 @@ fun LibraryFavoritesItem(
     onChangeLogo: () -> Unit = {},
     onResetLogo: () -> Unit = {},
     onExportM3u: () -> Unit = {},
+    frostedOverflowMenu: Boolean = false,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -144,6 +147,9 @@ fun LibraryFavoritesItem(
                 onChangeLogo = onChangeLogo,
                 onResetLogo = onResetLogo,
                 onExportM3u = onExportM3u,
+                frosted = frostedOverflowMenu,
+                hazeState = hazeState,
+                artworkUrl = customCoverUrl,
             )
         }
     }

@@ -2597,6 +2597,10 @@
     <string name="hide_library_new_playlist_tap_label_subtitle">「タップして作成」の文字だけを隠します。作成カードとタップ操作はそのままです。初期設定はONです。</string>
     <string name="frosted_library_new_playlist_menu">新規プレイリスト画面をすりガラス表示</string>
     <string name="frosted_library_new_playlist_menu_subtitle">名前入力と作成、M3U/M3U8取込をまとめた画面をすりガラス表示します。初期設定はONです。</string>
+    <string name="frosted_library_overflow_menu">ライブラリの︙メニューをすりガラス表示</string>
+    <string name="frosted_library_overflow_menu_subtitle">お気に入りやプレイリストの操作メニューをすりガラスにします。アートカラー設定と併用できます。初期設定はONです。</string>
+    <string name="add_to_playlist_menu_artwork_color">プレイリスト追加メニューをアートカラーに合わせる</string>
+    <string name="add_to_playlist_menu_artwork_color_subtitle">曲やアルバムなどから開く追加先メニューに、選択中の曲のアートカラーを使います。初期設定はONです。</string>
     <string name="import_m3u_m3u8_short">M3U/M3U8取込</string>
     <string name="playlist_playback_speed_override">プレイリストごとの再生速度</string>
     <string name="playlist_playback_speed_override_subtitle">このプレイリストだけ再生速度を上書きします。OFFではアプリ全体の速度を使います。</string>
