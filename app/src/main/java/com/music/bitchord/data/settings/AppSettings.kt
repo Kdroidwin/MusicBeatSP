@@ -874,6 +874,8 @@ object AppSettings {
     val hideLibraryNewPlaylistTapLabel = MutableStateFlow(true)
     /** Uses a frosted surface for the Library's create/import playlist chooser. */
     val frostedLibraryNewPlaylistMenu = MutableStateFlow(true)
+    /** Shows the SongRec action beside the Library search field. */
+    val showSongRecognitionIcon = MutableStateFlow(true)
     /** User-selected artwork and wordmark for the virtual Favorites collection. */
     val favoritePlaylistCoverUri = MutableStateFlow<String?>(null)
     val favoritePlaylistLogoUri = MutableStateFlow<String?>(null)
@@ -2112,6 +2114,7 @@ object AppSettings {
         hideLibraryGridPlaylistPlayButton.value = prefs.getBoolean(KEY_HIDE_LIBRARY_GRID_PLAY_BUTTON, false)
         hideLibraryNewPlaylistTapLabel.value = prefs.getBoolean(KEY_HIDE_LIBRARY_NEW_PLAYLIST_TAP_LABEL, true)
         frostedLibraryNewPlaylistMenu.value = prefs.getBoolean(KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU, true)
+        showSongRecognitionIcon.value = prefs.getBoolean(KEY_SHOW_SONG_RECOGNITION_ICON, true)
         favoritePlaylistCoverUri.value = prefs.getString(KEY_FAVORITE_PLAYLIST_COVER_URI, null)
         favoritePlaylistLogoUri.value = prefs.getString(KEY_FAVORITE_PLAYLIST_LOGO_URI, null)
         libraryGridPlaylistMenuUsesArtworkColor.value = prefs.getBoolean(KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR, true)
@@ -2863,6 +2866,11 @@ object AppSettings {
     fun setFrostedLibraryNewPlaylistMenu(value: Boolean) {
         frostedLibraryNewPlaylistMenu.value = value
         prefs.edit().putBoolean(KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU, value).apply()
+    }
+
+    fun setShowSongRecognitionIcon(value: Boolean) {
+        showSongRecognitionIcon.value = value
+        prefs.edit().putBoolean(KEY_SHOW_SONG_RECOGNITION_ICON, value).apply()
     }
 
     fun setFavoritePlaylistCoverUri(uri: String?) {
@@ -6522,6 +6530,7 @@ object AppSettings {
     private const val KEY_HIDE_LIBRARY_GRID_PLAY_BUTTON = "hide_library_grid_playlist_play_button"
     private const val KEY_HIDE_LIBRARY_NEW_PLAYLIST_TAP_LABEL = "hide_library_new_playlist_tap_label"
     private const val KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU = "frosted_library_new_playlist_menu"
+    private const val KEY_SHOW_SONG_RECOGNITION_ICON = "show_song_recognition_icon"
     private const val KEY_FAVORITE_PLAYLIST_COVER_URI = "favorite_playlist_cover_uri"
     private const val KEY_FAVORITE_PLAYLIST_LOGO_URI = "favorite_playlist_logo_uri"
     private const val KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR = "library_grid_playlist_menu_artwork_color"

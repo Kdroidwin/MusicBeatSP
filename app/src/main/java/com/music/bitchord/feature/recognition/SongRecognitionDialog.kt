@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,17 +63,28 @@ fun SongRecognitionDialog(
         if (granted) session.startIfAuthorized()
     }
 
+    LaunchedEffect(Unit) {
+        if (hasMicrophonePermission) session.startIfAuthorized()
+        else permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
     DisposableEffect(session) {
         onDispose { session.stop() }
     }
 
-    val status = when (val current = state) {
-        RecognitionSessionState.Ready -> stringResource(R.string.recognition_ready)
+    LaunchedEffect(state) {
+        val track = (state as? RecognitionSessionState.Found)?.track ?: return@LaunchedEffect
+        onRecognized(track)
+        onDismiss()
+    }
+
+    val status = when (state) {
+        RecognitionSessionState.Ready,
         RecognitionSessionState.Listening -> stringResource(R.string.recognition_listening)
         RecognitionSessionState.Searching -> stringResource(R.string.recognition_searching)
         RecognitionSessionState.NoMatch -> stringResource(R.string.recognition_no_match)
         RecognitionSessionState.Failed -> stringResource(R.string.recognition_failed)
-        is RecognitionSessionState.Found -> "${current.track.title}\n${current.track.artist}"
+        is RecognitionSessionState.Found -> stringResource(R.string.recognition_searching)
     }
 
     AlertDialog(
@@ -101,23 +113,16 @@ fun SongRecognitionDialog(
             }
         },
         confirmButton = {
-            when (val current = state) {
-                is RecognitionSessionState.Found -> TextButton(
-                    onClick = {
-                        onRecognized(current.track)
-                        onDismiss()
-                    },
-                ) { Text(stringResource(R.string.recognition_search)) }
-                RecognitionSessionState.Ready,
-                RecognitionSessionState.NoMatch,
-                RecognitionSessionState.Failed -> TextButton(
-                    onClick = {
-                        if (hasMicrophonePermission) session.startIfAuthorized()
-                        else permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                ) { Text(stringResource(R.string.recognition_listen)) }
-                RecognitionSessionState.Listening,
-                RecognitionSessionState.Searching -> Unit
+            when {
+                !hasMicrophonePermission ||
+                    state == RecognitionSessionState.NoMatch ||
+                    state == RecognitionSessionState.Failed -> TextButton(
+                        onClick = {
+                            if (hasMicrophonePermission) session.startIfAuthorized()
+                            else permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                    ) { Text(stringResource(R.string.recognition_listen)) }
+                else -> Unit
             }
         },
         dismissButton = {

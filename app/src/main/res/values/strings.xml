@@ -1195,6 +1195,8 @@
     <string name="recognition_listen">Listen</string>
     <string name="recognition_search">Search this song</string>
     <string name="recognition_microphone_permission">Allow microphone access to identify nearby music. Audio is fingerprinted on this device; only the fingerprint is sent for matching.</string>
+    <string name="show_song_recognition_icon">Show song recognition in Search</string>
+    <string name="show_song_recognition_icon_subtitle">Show or hide the BeatFlow-style audio recognition button beside the search field. On by default.</string>
     <string name="import_m3u_subtitle">Choose an M3U or M3U8 file from your device</string>
     <string name="cd_ripping_settings">Rip audio CDs</string>
     <string name="cd_ripping_settings_subtitle">Read an audio CD from a USB optical drive and save lossless WAV or AIFF tracks</string>

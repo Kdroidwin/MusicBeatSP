@@ -1322,6 +1322,34 @@ private fun FrostedLibraryNewPlaylistMenuSettingsRow() {
 }
 
 @Composable
+private fun showSongRecognitionIconSearchEntry(): SettingsSearchEntry {
+    val enabled by AppSettings.showSongRecognitionIcon.collectAsStateWithLifecycle()
+    return SettingsSearchEntry(
+        title = stringResource(R.string.show_song_recognition_icon),
+        subtitle = stringResource(R.string.show_song_recognition_icon_subtitle),
+        keywords = listOf("search", "song recognition", "microphone", "voice", "audio", "検索", "音声検索", "音声認識", "マイク"),
+        checked = enabled,
+    ) { AppSettings.setShowSongRecognitionIcon(!enabled) }
+}
+
+@Composable
+private fun SongRecognitionIconSettingsRow() {
+    val enabled by AppSettings.showSongRecognitionIcon.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.GraphicEq,
+        title = stringResource(R.string.show_song_recognition_icon),
+        subtitle = stringResource(R.string.show_song_recognition_icon_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setShowSongRecognitionIcon,
+            )
+        },
+        onClick = { AppSettings.setShowSongRecognitionIcon(!enabled) },
+    )
+}
+
+@Composable
 private fun whiteCollectionPlayButtonSearchEntry(enabled: Boolean) = SettingsSearchEntry(
     title = stringResource(R.string.white_collection_play_button),
     subtitle = stringResource(R.string.white_collection_play_button_subtitle),
@@ -3264,6 +3292,7 @@ fun SettingsScreen(
         hideCollectionPlayLabelSearchEntry(hidePlaylistPlayButtonLabel),
         hideLibraryNewPlaylistTapLabelSearchEntry(hideLibraryNewPlaylistTapLabel),
         frostedLibraryNewPlaylistMenuSearchEntry(),
+        showSongRecognitionIconSearchEntry(),
         SettingsSearchEntry(
             stringResource(R.string.collection_song_artwork),
             stringResource(R.string.collection_song_artwork_subtitle),
@@ -11917,6 +11946,8 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
         },
         onClick = { AppSettings.setHideLocalQuickSearch(!hideLocalQuickSearch) },
     )
+    RowDivider()
+    SongRecognitionIconSettingsRow()
     RowDivider()
     SettingsRow(
         icon = Icons.Rounded.Search,

@@ -1073,6 +1073,8 @@
     <string name="recognition_listen">聴き取る</string>
     <string name="recognition_search">この曲を検索</string>
     <string name="recognition_microphone_permission">周囲の音楽を特定するためにマイクへのアクセスを許可してください。音声の特徴抽出は端末内で行い、照合には特徴データのみ送信します。</string>
+    <string name="show_song_recognition_icon">検索に音声認識ボタンを表示</string>
+    <string name="show_song_recognition_icon_subtitle">検索欄の横にBeatFlow風の音声認識ボタンを表示します。初期設定はONです。</string>
     <string name="import_m3u_subtitle">端末からM3UまたはM3U8ファイルを選択します</string>
     <string name="cd_ripping_settings">音楽CDを取り込む</string>
     <string name="cd_ripping_settings_subtitle">USB光学ドライブから音楽CDを読み込み、WAVまたはAIFFで無劣化保存します</string>
