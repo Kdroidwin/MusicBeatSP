@@ -1,18 +1,16 @@
 package com.music.bitchord.feature.localmusic.ui.components
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,11 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.music.bitchord.R
-import com.music.bitchord.ui.components.isGlassSupported
-import com.music.bitchord.ui.components.liquidGlass
+import com.music.bitchord.ui.components.iosMenuPanel
+import dev.chrisbanes.haze.HazeState
 
 /**
  * Dialog to create a new local playlist or rename an existing one.
@@ -43,6 +39,7 @@ fun CreatePlaylistDialog(
     onDismiss: () -> Unit,
     frosted: Boolean = false,
     onImportM3u: (() -> Unit)? = null,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     var name by remember { mutableStateOf(initialName) }
@@ -50,48 +47,45 @@ fun CreatePlaylistDialog(
     val confirmLabel = confirmText ?: stringResource(R.string.create_playlist)
 
     if (onImportM3u != null) {
-        val shape = RoundedCornerShape(24.dp)
-        val useGlass = frosted && isGlassSupported()
-        Dialog(
+        val useGlass = frosted
+        AlertDialog(
             onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Surface(
-                modifier = modifier
-                    .fillMaxWidth(0.92f)
-                    .widthIn(max = 460.dp)
-                    .then(if (useGlass) Modifier.liquidGlass(shape, drawEdge = false) else Modifier),
-                shape = shape,
-                color = if (useGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = if (useGlass) 0.dp else 6.dp,
-            ) {
-                Column(Modifier.padding(22.dp)) {
-                    Text(text = dialogTitle, style = MaterialTheme.typography.titleLarge)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    PlaylistNameFields(name = name, onNameChange = { name = it })
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(
-                            onClick = onImportM3u,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp),
-                        ) { Text(stringResource(R.string.import_m3u_m3u8_short)) }
-                        TextButton(
-                            onClick = onDismiss,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp),
-                        ) { Text(stringResource(R.string.cancel)) }
-                        TextButton(
-                            onClick = { if (name.isNotBlank()) onConfirm(name.trim()) },
-                            enabled = name.isNotBlank(),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp),
-                        ) { Text(confirmLabel) }
-                    }
+            modifier = modifier.then(
+                if (useGlass) Modifier.iosMenuPanel(
+                    translucent = true,
+                    hazeState = hazeState,
+                    rimOverride = Color.Transparent,
+                ) else Modifier,
+            ),
+            containerColor = if (useGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = if (useGlass) RoundedCornerShape(30.dp) else RoundedCornerShape(24.dp),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = { Text(text = dialogTitle, style = MaterialTheme.typography.titleLarge) },
+            text = { PlaylistNameFields(name = name, onNameChange = { name = it }) },
+            confirmButton = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = onImportM3u,
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                    ) { Text(stringResource(R.string.import_m3u_m3u8_short)) }
+                    TextButton(
+                        onClick = onDismiss,
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                    ) { Text(stringResource(R.string.cancel)) }
+                    TextButton(
+                        onClick = { if (name.isNotBlank()) onConfirm(name.trim()) },
+                        enabled = name.isNotBlank(),
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                    ) { Text(confirmLabel) }
                 }
-            }
-        }
+            },
+            dismissButton = {},
+        )
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,

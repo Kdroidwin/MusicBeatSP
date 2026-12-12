@@ -2120,6 +2120,7 @@ fun LibraryScreen(
     if (showCreateDialog) {
         CreatePlaylistDialog(
             frosted = frostedLibraryNewPlaylistMenu,
+            hazeState = hazeState,
             onImportM3u = {
                 showCreateDialog = false
                 m3uImportPicker.launch(

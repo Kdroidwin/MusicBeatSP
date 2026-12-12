@@ -4055,6 +4055,7 @@ private fun BitChordApp(
                                 }
                             } else {
                                 LocalSearchScreen(
+                                hazeState = hazeState,
                                 // The "This device" source includes WebDAV and
                                 // other opted-in remote libraries as well as
                                 // files read from Android's MediaStore.

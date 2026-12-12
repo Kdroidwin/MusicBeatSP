@@ -24,18 +24,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
+import com.music.bitchord.ui.components.iosMenuPanel
+import dev.chrisbanes.haze.HazeState
 
 /** Small Search-tab entry point to the on-device SongRec fingerprinting flow. */
 @Composable
 fun SongRecognitionDialog(
     onDismiss: () -> Unit,
     onRecognized: (ShazamTrack) -> Unit,
+    hazeState: HazeState? = null,
 ) {
     val context = LocalContext.current
     val localeTag = remember(context) {
@@ -89,6 +94,12 @@ fun SongRecognitionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.iosMenuPanel(
+            translucent = true,
+            hazeState = hazeState,
+        ),
+        containerColor = Color.Transparent,
+        shape = RoundedCornerShape(30.dp),
         title = { Text(stringResource(R.string.recognition_title)) },
         text = {
             Column {

@@ -34,11 +34,12 @@ fun LibraryFavoritesActionsMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(32.dp)) {
             Icon(
                 imageVector = Icons.Rounded.MoreVert,
                 contentDescription = stringResource(R.string.more),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
         }
         DropdownMenu(

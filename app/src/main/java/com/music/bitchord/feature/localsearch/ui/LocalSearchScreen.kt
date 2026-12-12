@@ -96,6 +96,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.distinctUntilChanged
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun LocalSearchScreen(
@@ -135,6 +136,7 @@ fun LocalSearchScreen(
     pCloudSongs: List<Song> = emptyList(),
     showPCloudSource: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    hazeState: HazeState? = null,
     onRootListScrollChanged: ((Boolean) -> Unit)? = null,
     onRootListScrollOffsetChanged: ((Float) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -1088,6 +1090,7 @@ fun LocalSearchScreen(
                 query = track.searchQuery
                 submitSearchTerm(track.searchQuery)
             },
+            hazeState = hazeState,
         )
     }
 }
