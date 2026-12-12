@@ -2053,6 +2053,7 @@ fun LocalMusicScreen(
     addToPlaylistSongs?.let { selectedSongs ->
         LocalAddToPlaylistSheet(
             songs = selectedSongs,
+            artworkUrl = drillDownArt ?: selectedSongs.firstNotNullOfOrNull { it.thumbnailUrl },
             onDismissRequest = { addToPlaylistSongs = null },
         )
     }

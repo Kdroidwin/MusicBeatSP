@@ -103,14 +103,21 @@ fun LocalAddToPlaylistSheet(
     }
     val coverUrl = distinctSongs.firstNotNullOfOrNull { it.thumbnailUrl }
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val deriveArtworkPalette = useArtworkColor || addToPlaylistArtworkColor
+    val deriveArtworkPalette = if (showPlayerActions) useArtworkColor else addToPlaylistArtworkColor
     val songArtworkPalette = if (deriveArtworkPalette) {
         rememberArtworkPalette(artworkUrl ?: coverUrl, dark = true, artPx = ROW_ART_PX)
     } else {
         null
     }
-    val palette = playerMenuPalette ?: artworkPalette.takeIf { useArtworkColor || addToPlaylistArtworkColor }
-        ?: songArtworkPalette
+    // A picker opened from an album, artist, or playlist belongs to that
+    // collection. The ambient player palette can be stale (and may resolve to
+    // the default black palette), so only use it for an explicitly player-
+    // initiated action when no collection artwork was supplied.
+    val palette = when {
+        showPlayerActions -> if (useArtworkColor) artworkPalette ?: songArtworkPalette ?: playerMenuPalette else playerMenuPalette
+        addToPlaylistArtworkColor -> artworkPalette ?: songArtworkPalette
+        else -> null
+    }
     val baseColors = MaterialTheme.colorScheme
     val sheetColors = if (palette != null) {
         baseColors.copy(

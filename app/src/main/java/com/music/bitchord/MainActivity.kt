@@ -1054,12 +1054,14 @@ private fun BitChordApp(
     var playlistTargetFromPlayer by remember { mutableStateOf(false) }
     // A collection action needs every page's tracks before the picker opens;
     // keep its label with the list so the picker can identify what will be added.
-    var playlistCollectionTarget by remember { mutableStateOf<Pair<String, List<Song>>?>(null) }
+    data class PlaylistCollectionTarget(val title: String, val songs: List<Song>, val artworkUrl: String?)
+    var playlistCollectionTarget by remember { mutableStateOf<PlaylistCollectionTarget?>(null) }
     // App-local playlists accept remote catalogue IDs without requiring a
     // Google account or writing anything to the user's YouTube account.
     var localPlaylistSongTarget by remember { mutableStateOf<Song?>(null) }
     var localPlaylistSongFromPlayer by remember { mutableStateOf(false) }
     var localPlaylistCollectionTarget by remember { mutableStateOf<List<Song>?>(null) }
+    var localPlaylistCollectionArtworkUrl by remember { mutableStateOf<String?>(null) }
     // The picker opened from the Library tab, where there is no track and
     // creating the playlist is the whole errand.
     var creatingPlaylist by remember { mutableStateOf(false) }
@@ -1244,6 +1246,7 @@ private fun BitChordApp(
     val shuffleEnabled by QueueShuffle.enabled.collectAsStateWithLifecycle()
     val songsShuffleFloatingButton by AppSettings.songsShuffleFloatingButton.collectAsStateWithLifecycle()
     val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
+    val addToPlaylistMenuUsesArtworkColor by AppSettings.addToPlaylistMenuUsesArtworkColor.collectAsStateWithLifecycle()
     // A conversion is deliberately scoped to the current listening session.
     // Keeping the complete original row here lets Revert restore the exact
     // video upload, including its title and playlist identity, rather than
@@ -5482,7 +5485,11 @@ private fun BitChordApp(
         localPlaylistCollectionTarget?.let { songs ->
             LocalAddToPlaylistSheet(
                 songs = songs,
-                onDismissRequest = { localPlaylistCollectionTarget = null },
+                artworkUrl = localPlaylistCollectionArtworkUrl ?: songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                onDismissRequest = {
+                    localPlaylistCollectionTarget = null
+                    localPlaylistCollectionArtworkUrl = null
+                },
             )
         }
         if (playlistTarget != null || playlistCollectionTarget != null || creatingPlaylist) {
@@ -5492,12 +5499,19 @@ private fun BitChordApp(
                 playlistTarget = null
                 playlistTargetFromPlayer = false
                 playlistCollectionTarget = null
+                localPlaylistCollectionArtworkUrl = null
                 creatingPlaylist = false
             }
             val usePlayerArtwork = target != null && playlistTargetFromPlayer && playerPopupsUseArtworkColor
-            val playlistArtworkPalette = if (usePlayerArtwork) {
-                rememberArtworkPalette(target?.thumbnailUrl, dark = true, artPx = ROW_ART_PX)
-            } else null
+            val useCollectionArtwork = collection != null && addToPlaylistMenuUsesArtworkColor
+            val collectionArtworkUrl = collection?.artworkUrl
+                ?: collection?.songs?.firstNotNullOfOrNull { it.thumbnailUrl }
+            val playlistArtworkUrl = if (target != null) target.thumbnailUrl else collectionArtworkUrl
+            val playlistArtworkPalette = when {
+                usePlayerArtwork -> rememberArtworkPalette(target?.thumbnailUrl, dark = true, artPx = ROW_ART_PX)
+                useCollectionArtwork -> rememberArtworkPalette(collectionArtworkUrl, dark = true, artPx = ROW_ART_PX)
+                else -> null
+            }
             ModalBottomSheet(
                 onDismissRequest = dismiss,
                 containerColor = playlistArtworkPalette?.background ?: MaterialTheme.colorScheme.background,
@@ -5507,12 +5521,12 @@ private fun BitChordApp(
                     playlists = playlists,
                     loading = playlistsLoading,
                     song = target,
-                    songs = collection?.second.orEmpty(),
-                    collectionTitle = collection?.first,
+                    songs = collection?.songs.orEmpty(),
+                    collectionTitle = collection?.title,
                     startCreating = target == null && collection == null,
                     artworkPalette = playlistArtworkPalette,
-                    artworkUrl = target?.thumbnailUrl,
-                    useArtworkColor = usePlayerArtwork,
+                    artworkUrl = playlistArtworkUrl,
+                    useArtworkColor = usePlayerArtwork || useCollectionArtwork,
                     onPick = { playlist ->
                         target?.let { targetSong ->
                             viewModel.addToPlaylist(playlist, targetSong) { result ->
@@ -5524,8 +5538,8 @@ private fun BitChordApp(
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                             }
                         }
-                        collection?.let { (_, songs) ->
-                            viewModel.addSongsToPlaylist(playlist, songs) { result ->
+                        collection?.let { collectionTarget ->
+                            viewModel.addSongsToPlaylist(playlist, collectionTarget.songs) { result ->
                                 val message = result.fold(
                                     onSuccess = { count ->
                                         context.getString(R.string.youtube_playlist_collection_added, count, playlist.title)
@@ -5544,7 +5558,7 @@ private fun BitChordApp(
                             title = title,
                             privacy = privacy,
                             song = target,
-                            songs = collection?.second.orEmpty(),
+                            songs = collection?.songs.orEmpty(),
                         )
                         dismiss()
                     },
@@ -5605,10 +5619,15 @@ private fun BitChordApp(
                     if (songs.isEmpty()) {
                         Toast.makeText(context, R.string.no_tracks_here, Toast.LENGTH_SHORT).show()
                     } else if (signedIn) {
-                        playlistCollectionTarget = target.title to songs
+                        playlistCollectionTarget = PlaylistCollectionTarget(
+                            title = target.title,
+                            songs = songs,
+                            artworkUrl = target.thumbnailUrl,
+                        )
                         viewModel.loadPlaylists()
                     } else {
                         localPlaylistCollectionTarget = songs
+                        localPlaylistCollectionArtworkUrl = target.thumbnailUrl
                     }
                 }
             }

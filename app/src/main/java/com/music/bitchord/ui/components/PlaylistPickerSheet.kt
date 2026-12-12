@@ -69,6 +69,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
+import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.icons.BitChordIcons
 import java.util.Locale
 
@@ -101,9 +102,29 @@ fun PlaylistPickerSheet(
     useArtworkColor: Boolean = false,
 ) {
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
+    val addToPlaylistArtworkColor by AppSettings.addToPlaylistMenuUsesArtworkColor.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(startCreating) }
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val palette = playerMenuPalette ?: artworkPalette.takeIf { useArtworkColor }
+    val contextArtworkUrl = artworkUrl
+        ?: song?.thumbnailUrl
+        ?: songs.firstNotNullOfOrNull { it.thumbnailUrl }
+    val hasContextArtwork = !contextArtworkUrl.isNullOrBlank() || artworkPalette != null
+    val contextArtworkPalette = when {
+        !hasContextArtwork -> null
+        artworkPalette != null -> artworkPalette
+        useArtworkColor || addToPlaylistArtworkColor -> rememberArtworkPalette(
+            contextArtworkUrl,
+            dark = true,
+            artPx = ROW_ART_PX,
+        )
+        else -> null
+    }
+    val palette = when {
+        !collectionTitle.isNullOrBlank() -> contextArtworkPalette.takeIf { addToPlaylistArtworkColor }
+        playerMenuPalette != null -> playerMenuPalette
+        useArtworkColor -> contextArtworkPalette
+        else -> null
+    }
     val baseColors = MaterialTheme.colorScheme
     val sheetColors = if (palette != null) {
         baseColors.copy(
