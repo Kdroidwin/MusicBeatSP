@@ -98,13 +98,17 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    - name: Configure release packaging memory
+      run: |
+        sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true/' gradle.properties
+
     - name: Build Standard Release APK
       if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'standard'
-      run: ./gradlew assembleStandardRelease --stacktrace
+      run: ./gradlew --max-workers=1 assembleStandardRelease --stacktrace
 
     - name: Build NoInternet Release APK
       if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'nointernet'
-      run: ./gradlew assembleNoInternetRelease --stacktrace
+      run: ./gradlew --max-workers=1 assembleNoInternetRelease --stacktrace
 
     - name: Upload Standard APKs
       if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'standard'
