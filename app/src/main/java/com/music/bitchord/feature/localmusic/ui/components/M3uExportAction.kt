@@ -37,7 +37,7 @@ fun rememberM3uExportAction(playlist: LocalPlaylist, songs: List<Song>): () -> U
             }
         }
     }
-    return remember(launcher, playlist.name) {
+    return remember(launcher, playlist, songs) {
         {
             val safeName = playlist.name.trim().ifBlank { "Playlist" }
                 .replace(Regex("[\\\\/:*?\"<>|]"), "_")

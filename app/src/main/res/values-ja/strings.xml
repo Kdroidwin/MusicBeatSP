@@ -1064,6 +1064,15 @@
     <string name="show_navigation_tab_subtitle">この画面を下部ナビゲーションに表示します</string>
     <string name="playlist_tools">プレイリスト</string>
     <string name="import_m3u_playlist">M3Uプレイリストを取り込む</string>
+    <string name="recognition_title">曲を音声検索</string>
+    <string name="recognition_ready">近くで流れている曲を聴き取って検索します。</string>
+    <string name="recognition_listening">聴き取り中…</string>
+    <string name="recognition_searching">音声の特徴を照合しています…</string>
+    <string name="recognition_no_match">曲を特定できませんでした。</string>
+    <string name="recognition_failed">音声検索を完了できませんでした。</string>
+    <string name="recognition_listen">聴き取る</string>
+    <string name="recognition_search">この曲を検索</string>
+    <string name="recognition_microphone_permission">周囲の音楽を特定するためにマイクへのアクセスを許可してください。音声の特徴抽出は端末内で行い、照合には特徴データのみ送信します。</string>
     <string name="import_m3u_subtitle">端末からM3UまたはM3U8ファイルを選択します</string>
     <string name="cd_ripping_settings">音楽CDを取り込む</string>
     <string name="cd_ripping_settings_subtitle">USB光学ドライブから音楽CDを読み込み、WAVまたはAIFFで無劣化保存します</string>
@@ -2578,6 +2587,8 @@
     <string name="scheduled_playlist_requires_permission">指定時刻に再生するには、正確なアラームの使用を許可してください。</string>
     <string name="hide_library_new_playlist_tap_label">新規プレイリストの案内を隠す</string>
     <string name="hide_library_new_playlist_tap_label_subtitle">「タップして作成」の文字だけを隠します。作成カードとタップ操作はそのままです。初期設定はONです。</string>
+    <string name="frosted_library_new_playlist_menu">新規プレイリストメニューをすりガラス表示</string>
+    <string name="frosted_library_new_playlist_menu_subtitle">ライブラリでプレイリストを作成またはM3U/M3U8を取り込むメニューをすりガラス表示します。初期設定はONです。</string>
     <string name="playlist_playback_speed_override">プレイリストごとの再生速度</string>
     <string name="playlist_playback_speed_override_subtitle">このプレイリストだけ再生速度を上書きします。OFFではアプリ全体の速度を使います。</string>
     <string name="playlist_skip_silence_override">プレイリストごとの無音スキップ</string>

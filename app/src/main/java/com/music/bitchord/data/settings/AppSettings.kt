@@ -872,6 +872,11 @@ object AppSettings {
     val hideLibraryGridPlaylistPlayButton = MutableStateFlow(false)
     /** Hides the explanatory tap-to-create caption on the new-playlist tile. */
     val hideLibraryNewPlaylistTapLabel = MutableStateFlow(true)
+    /** Uses a frosted surface for the Library's create/import playlist chooser. */
+    val frostedLibraryNewPlaylistMenu = MutableStateFlow(true)
+    /** User-selected artwork and wordmark for the virtual Favorites collection. */
+    val favoritePlaylistCoverUri = MutableStateFlow<String?>(null)
+    val favoritePlaylistLogoUri = MutableStateFlow<String?>(null)
     /** Tints playlist action menus in the Library grid from their cover art. */
     val libraryGridPlaylistMenuUsesArtworkColor = MutableStateFlow(true)
     /** Uses the playlist page artwork palette for track menus opened inside it. */
@@ -2106,6 +2111,9 @@ object AppSettings {
         gridTitleOverlay.value = prefs.getBoolean(KEY_GRID_TITLE_OVERLAY, false)
         hideLibraryGridPlaylistPlayButton.value = prefs.getBoolean(KEY_HIDE_LIBRARY_GRID_PLAY_BUTTON, false)
         hideLibraryNewPlaylistTapLabel.value = prefs.getBoolean(KEY_HIDE_LIBRARY_NEW_PLAYLIST_TAP_LABEL, true)
+        frostedLibraryNewPlaylistMenu.value = prefs.getBoolean(KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU, true)
+        favoritePlaylistCoverUri.value = prefs.getString(KEY_FAVORITE_PLAYLIST_COVER_URI, null)
+        favoritePlaylistLogoUri.value = prefs.getString(KEY_FAVORITE_PLAYLIST_LOGO_URI, null)
         libraryGridPlaylistMenuUsesArtworkColor.value = prefs.getBoolean(KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR, true)
         customFontPath.value = prefs.getString(KEY_CUSTOM_FONT_PATH, "").orEmpty()
         customFontName.value = prefs.getString(KEY_CUSTOM_FONT_NAME, "").orEmpty()
@@ -2850,6 +2858,29 @@ object AppSettings {
     fun setHideLibraryNewPlaylistTapLabel(value: Boolean) {
         hideLibraryNewPlaylistTapLabel.value = value
         prefs.edit().putBoolean(KEY_HIDE_LIBRARY_NEW_PLAYLIST_TAP_LABEL, value).apply()
+    }
+
+    fun setFrostedLibraryNewPlaylistMenu(value: Boolean) {
+        frostedLibraryNewPlaylistMenu.value = value
+        prefs.edit().putBoolean(KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU, value).apply()
+    }
+
+    fun setFavoritePlaylistCoverUri(uri: String?) {
+        val normalized = uri?.trim()?.takeIf(String::isNotEmpty)
+        favoritePlaylistCoverUri.value = normalized
+        prefs.edit().apply {
+            if (normalized == null) remove(KEY_FAVORITE_PLAYLIST_COVER_URI)
+            else putString(KEY_FAVORITE_PLAYLIST_COVER_URI, normalized)
+        }.apply()
+    }
+
+    fun setFavoritePlaylistLogoUri(uri: String?) {
+        val normalized = uri?.trim()?.takeIf(String::isNotEmpty)
+        favoritePlaylistLogoUri.value = normalized
+        prefs.edit().apply {
+            if (normalized == null) remove(KEY_FAVORITE_PLAYLIST_LOGO_URI)
+            else putString(KEY_FAVORITE_PLAYLIST_LOGO_URI, normalized)
+        }.apply()
     }
 
     fun setLibraryGridPlaylistMenuUsesArtworkColor(value: Boolean) {
@@ -6382,6 +6413,8 @@ object AppSettings {
         KEY_CD_RIPPING_OUTPUT_TREE_URI,
         KEY_HEADPHONE_BURN_IN_MUSIC_URI,
         KEY_DOWNLOAD_DESTINATION_TREE_URI,
+        KEY_FAVORITE_PLAYLIST_COVER_URI,
+        KEY_FAVORITE_PLAYLIST_LOGO_URI,
     )
 
     private val OBSOLETE_ONLINE_KEYS = setOf(
@@ -6488,6 +6521,9 @@ object AppSettings {
     private const val KEY_GRID_TITLE_OVERLAY = "grid_title_overlay"
     private const val KEY_HIDE_LIBRARY_GRID_PLAY_BUTTON = "hide_library_grid_playlist_play_button"
     private const val KEY_HIDE_LIBRARY_NEW_PLAYLIST_TAP_LABEL = "hide_library_new_playlist_tap_label"
+    private const val KEY_FROSTED_LIBRARY_NEW_PLAYLIST_MENU = "frosted_library_new_playlist_menu"
+    private const val KEY_FAVORITE_PLAYLIST_COVER_URI = "favorite_playlist_cover_uri"
+    private const val KEY_FAVORITE_PLAYLIST_LOGO_URI = "favorite_playlist_logo_uri"
     private const val KEY_LIBRARY_GRID_PLAYLIST_MENU_ARTWORK_COLOR = "library_grid_playlist_menu_artwork_color"
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
     private const val KEY_CUSTOM_FONT_NAME = "custom_font_name"

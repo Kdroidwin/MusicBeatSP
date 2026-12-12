@@ -1186,6 +1186,15 @@
     <string name="show_navigation_tab_subtitle">Show this destination in the bottom navigation</string>
     <string name="playlist_tools">Playlists</string>
     <string name="import_m3u_playlist">Import M3U playlist</string>
+    <string name="recognition_title">Song recognition</string>
+    <string name="recognition_ready">Listen to a song nearby to identify it.</string>
+    <string name="recognition_listening">Listening…</string>
+    <string name="recognition_searching">Checking the audio fingerprint…</string>
+    <string name="recognition_no_match">No matching song was found.</string>
+    <string name="recognition_failed">Song recognition could not complete.</string>
+    <string name="recognition_listen">Listen</string>
+    <string name="recognition_search">Search this song</string>
+    <string name="recognition_microphone_permission">Allow microphone access to identify nearby music. Audio is fingerprinted on this device; only the fingerprint is sent for matching.</string>
     <string name="import_m3u_subtitle">Choose an M3U or M3U8 file from your device</string>
     <string name="cd_ripping_settings">Rip audio CDs</string>
     <string name="cd_ripping_settings_subtitle">Read an audio CD from a USB optical drive and save lossless WAV or AIFF tracks</string>
@@ -2605,6 +2614,8 @@
     <string name="scheduled_playlist_requires_permission">Allow exact alarms to start this playlist at the selected time.</string>
     <string name="hide_library_new_playlist_tap_label">Hide the new-playlist hint</string>
     <string name="hide_library_new_playlist_tap_label_subtitle">Hides only “Tap to create”; the new-playlist card and its action remain available. On by default.</string>
+    <string name="frosted_library_new_playlist_menu">Frost the new-playlist menu</string>
+    <string name="frosted_library_new_playlist_menu_subtitle">Uses a frosted-glass surface for the Library menu that creates a playlist or imports an M3U/M3U8 file. On by default.</string>
     <string name="playlist_playback_speed_override">Playlist playback speed</string>
     <string name="playlist_playback_speed_override_subtitle">Override the app playback speed for this playlist. When off, the app speed is used.</string>
     <string name="playlist_skip_silence_override">Playlist silence-skip override</string>

@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -25,11 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 import com.music.bitchord.ui.icons.BitChordIcons
+import coil3.compose.AsyncImage
 
 /**
  * List row presentation for the user's Favorites collection.
@@ -40,6 +44,13 @@ fun LibraryFavoritesItem(
     onClick: () -> Unit,
     onPlay: () -> Unit,
     useStarIcon: Boolean = false,
+    customCoverUrl: String? = null,
+    customLogoUrl: String? = null,
+    onChangeCover: () -> Unit = {},
+    onResetCover: () -> Unit = {},
+    onChangeLogo: () -> Unit = {},
+    onResetLogo: () -> Unit = {},
+    onExportM3u: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -70,12 +81,21 @@ fun LibraryFavoritesItem(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = if (useStarIcon) BitChordIcons.StarFilled else BitChordIcons.HeartFilled,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp),
-                )
+                if (!customCoverUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = customCoverUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(54.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (useStarIcon) BitChordIcons.StarFilled else BitChordIcons.HeartFilled,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -84,12 +104,21 @@ fun LibraryFavoritesItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
-                    text = stringResource(R.string.favorites),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                if (!customLogoUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = customLogoUrl,
+                        contentDescription = stringResource(R.string.favorites),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.widthIn(max = 180.dp).height(26.dp),
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.favorites),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 Text(
                     text = "$songCount ${if (songCount == 1) "song" else "songs"}",
                     style = MaterialTheme.typography.bodySmall,
@@ -107,6 +136,15 @@ fun LibraryFavoritesItem(
                     )
                 }
             }
+            LibraryFavoritesActionsMenu(
+                hasCover = !customCoverUrl.isNullOrBlank(),
+                hasLogo = !customLogoUrl.isNullOrBlank(),
+                onChangeCover = onChangeCover,
+                onResetCover = onResetCover,
+                onChangeLogo = onChangeLogo,
+                onResetLogo = onResetLogo,
+                onExportM3u = onExportM3u,
+            )
         }
     }
 }

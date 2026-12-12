@@ -122,7 +122,12 @@ import com.music.bitchord.feature.library.ui.components.LibraryFilter
 import com.music.bitchord.feature.library.ui.components.LibraryGridContent
 import com.music.bitchord.feature.library.ui.components.LibraryHeaderBar
 import com.music.bitchord.feature.library.ui.components.LibraryListContent
+import com.music.bitchord.feature.library.ui.components.LibraryNewPlaylistMenu
 import com.music.bitchord.feature.localmusic.data.LocalFavoritesStore
+import com.music.bitchord.feature.localmusic.data.M3uImportException
+import com.music.bitchord.feature.localmusic.data.M3uImportFailure
+import com.music.bitchord.feature.localmusic.data.M3uPlaylistImporter
+import com.music.bitchord.feature.localmusic.data.PreparedM3uImport
 import com.music.bitchord.feature.localmusic.data.LocalPlaylistStore
 import com.music.bitchord.feature.localmusic.data.resolvePlaylistSongs
 import com.music.bitchord.feature.localmusic.data.resolveSmartPlaylistSongs
@@ -142,6 +147,7 @@ import com.music.bitchord.feature.localmusic.ui.components.DrillDownSongList
 import com.music.bitchord.ui.screens.PlaylistPlaybackSettingsDialog
 import com.music.bitchord.feature.localmusic.ui.components.rememberPlaylistCoverPicker
 import com.music.bitchord.feature.localmusic.ui.components.rememberPlaylistLogoPicker
+import com.music.bitchord.feature.localmusic.ui.components.rememberM3uExportAction
 import com.music.bitchord.ui.components.FastScroller
 import com.music.bitchord.ui.components.SectionIndexer
 import com.music.bitchord.ui.MainViewModel
@@ -156,6 +162,8 @@ private data class PendingBulkArtworkWrite(
     val songs: List<Song>,
     val artwork: TagLibWriter.PreparedArtwork,
 )
+
+private const val FAVORITES_VIRTUAL_PLAYLIST_ID = "__musicbeatsp_favorites__"
 
 private fun String.isYoutubeVideoId(): Boolean = length == 11 &&
     all { it.isLetterOrDigit() || it == '_' || it == '-' }
@@ -356,6 +364,9 @@ fun LibraryScreen(
     val playlistTrackMenuSortStyle by AppSettings.playlistTrackMenuSortStyle.collectAsStateWithLifecycle()
     val hideLibraryGridPlaylistPlayButton by AppSettings.hideLibraryGridPlaylistPlayButton.collectAsStateWithLifecycle()
     val hideLibraryNewPlaylistTapLabel by AppSettings.hideLibraryNewPlaylistTapLabel.collectAsStateWithLifecycle()
+    val frostedLibraryNewPlaylistMenu by AppSettings.frostedLibraryNewPlaylistMenu.collectAsStateWithLifecycle()
+    val favoritePlaylistCoverUri by AppSettings.favoritePlaylistCoverUri.collectAsStateWithLifecycle()
+    val favoritePlaylistLogoUri by AppSettings.favoritePlaylistLogoUri.collectAsStateWithLifecycle()
     val libraryGridPlaylistMenuUsesArtworkColor by AppSettings.libraryGridPlaylistMenuUsesArtworkColor.collectAsStateWithLifecycle()
     val favoritesLabel = stringResource(R.string.favorites)
     val playStatsRevision by LocalPlayStatsStore.revision.collectAsStateWithLifecycle()
@@ -374,10 +385,18 @@ fun LibraryScreen(
         playStatsSnapshot = withContext(Dispatchers.IO) { LocalPlayStatsStore.snapshot(context) }
     }
     val choosePlaylistCover = rememberPlaylistCoverPicker { playlistId, uri ->
-        LocalPlaylistStore.setPlaylistCover(playlistId, uri)
+        if (playlistId == FAVORITES_VIRTUAL_PLAYLIST_ID) {
+            AppSettings.setFavoritePlaylistCoverUri(uri)
+        } else {
+            LocalPlaylistStore.setPlaylistCover(playlistId, uri)
+        }
     }
     val choosePlaylistLogo = rememberPlaylistLogoPicker { playlistId, uri ->
-        LocalPlaylistStore.setPlaylistLogo(playlistId, uri)
+        if (playlistId == FAVORITES_VIRTUAL_PLAYLIST_ID) {
+            AppSettings.setFavoritePlaylistLogoUri(uri)
+        } else {
+            LocalPlaylistStore.setPlaylistLogo(playlistId, uri)
+        }
     }
 
     LaunchedEffect(savedDownloadRecords) {
@@ -521,6 +540,9 @@ fun LibraryScreen(
     val collectionGridState = rememberLazyGridState()
     val youtubeCollectionsListState = rememberLazyListState()
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showNewPlaylistMenu by remember { mutableStateOf(false) }
+    var preparedM3uImport by remember { mutableStateOf<PreparedM3uImport?>(null) }
+    var m3uPlaylistName by remember { mutableStateOf("") }
     var showCreateSmartPlaylistDialog by remember { mutableStateOf(false) }
     var playlistToRename by remember { mutableStateOf<LocalPlaylist?>(null) }
     var smartPlaylistToEdit by remember { mutableStateOf<LocalPlaylist?>(null) }
@@ -557,6 +579,51 @@ fun LibraryScreen(
     var bulkArtworkTargetsForPicker by remember { mutableStateOf<List<Song>>(emptyList()) }
     var pendingBulkArtworkWrite by remember { mutableStateOf<PendingBulkArtworkWrite?>(null) }
     val scope = rememberCoroutineScope()
+
+    val m3uImportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { source ->
+        if (source == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                source,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        scope.launch {
+            runCatching { M3uPlaylistImporter.prepare(context, source, songs) }
+                .onSuccess { prepared ->
+                    if (prepared.tracks.isEmpty()) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.m3u_no_tracks_found, prepared.skippedCount),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    } else {
+                        preparedM3uImport = prepared
+                        m3uPlaylistName = prepared.suggestedName
+                    }
+                }
+                .onFailure { error ->
+                    val message = if (error is M3uImportException) {
+                        context.getString(
+                            when (error.reason) {
+                                M3uImportFailure.CANNOT_OPEN -> R.string.m3u_cannot_open
+                                M3uImportFailure.EMPTY_FILE -> R.string.m3u_empty_file
+                                M3uImportFailure.INVALID_FILE -> R.string.m3u_invalid_file
+                                M3uImportFailure.NO_ENTRIES -> R.string.m3u_no_entries
+                            },
+                        )
+                    } else {
+                        context.getString(
+                            R.string.import_failed,
+                            error.message ?: context.getString(R.string.unknown_error),
+                        )
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+        }
+    }
 
     fun removeFavoriteEntry(song: Song) {
         val aliases = favoriteAliasesForSong(
@@ -1224,6 +1291,21 @@ fun LibraryScreen(
             )
         }
     }
+    val favoritesM3uPlaylist = remember(
+        favoritesLabel,
+        favoriteSongs,
+        favoritePlaylistCoverUri,
+        favoritePlaylistLogoUri,
+    ) {
+        LocalPlaylist(
+            id = FAVORITES_VIRTUAL_PLAYLIST_ID,
+            name = favoritesLabel,
+            songIds = favoriteSongs.map { it.favoriteStoreKey() },
+            customCoverUrl = favoritePlaylistCoverUri,
+            customLogoUrl = favoritePlaylistLogoUri,
+        )
+    }
+    val exportFavoritesM3u = rememberM3uExportAction(favoritesM3uPlaylist, favoriteSongs)
 
     // Normalize favorites left under a transient local URI by older versions.
     // The downloaded file index is the durable link between that old key and
@@ -1550,7 +1632,7 @@ fun LibraryScreen(
                                 val next = if (libraryViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
                                 AppSettings.setLibraryPlaylistsViewType(next)
                             },
-                            onCreatePlaylist = { showCreateDialog = true },
+                            onCreatePlaylist = { showNewPlaylistMenu = true },
                             smartPlaylistsEnabled = smartPlaylistsEnabled,
                             onCreateSmartPlaylist = { showCreateSmartPlaylistDialog = true },
                             localizeAllLabel = localizeAllLabel,
@@ -1710,7 +1792,7 @@ fun LibraryScreen(
                                 val next = if (downloadedSongsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
                                 AppSettings.setDownloadedSongsViewType(next)
                             },
-                            onCreatePlaylist = { showCreateDialog = true },
+                            onCreatePlaylist = { showNewPlaylistMenu = true },
                             smartPlaylistsEnabled = smartPlaylistsEnabled,
                             onCreateSmartPlaylist = { showCreateSmartPlaylistDialog = true },
                             localizeAllLabel = localizeAllLabel,
@@ -1784,7 +1866,7 @@ fun LibraryScreen(
                                 val next = if (libraryViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
                                 AppSettings.setLibraryPlaylistsViewType(next)
                             },
-                            onCreatePlaylist = { showCreateDialog = true },
+                            onCreatePlaylist = { showNewPlaylistMenu = true },
                             smartPlaylistsEnabled = smartPlaylistsEnabled,
                             onCreateSmartPlaylist = { showCreateSmartPlaylistDialog = true },
                             localizeAllLabel = localizeAllLabel,
@@ -1854,7 +1936,7 @@ fun LibraryScreen(
                                 val next = if (libraryViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
                                 AppSettings.setLibraryPlaylistsViewType(next)
                             },
-                            onCreatePlaylist = { showCreateDialog = true },
+                            onCreatePlaylist = { showNewPlaylistMenu = true },
                             smartPlaylistsEnabled = smartPlaylistsEnabled,
                             onCreateSmartPlaylist = { showCreateSmartPlaylistDialog = true },
                             localizeAllLabel = localizeAllLabel,
@@ -1918,6 +2000,13 @@ fun LibraryScreen(
                             playlists = playlists,
                             onFavoritesClick = onFavoritesClick,
                             onFavoritesPlay = onFavoritesPlay,
+                            favoriteCoverUrl = favoritePlaylistCoverUri,
+                            favoriteLogoUrl = favoritePlaylistLogoUri,
+                            onFavoriteChangeCover = { choosePlaylistCover(FAVORITES_VIRTUAL_PLAYLIST_ID) },
+                            onFavoriteResetCover = { AppSettings.setFavoritePlaylistCoverUri(null) },
+                            onFavoriteChangeLogo = { choosePlaylistLogo(FAVORITES_VIRTUAL_PLAYLIST_ID) },
+                            onFavoriteResetLogo = { AppSettings.setFavoritePlaylistLogoUri(null) },
+                            onFavoriteExportM3u = exportFavoritesM3u,
                             onPlaylistClick = onPlaylistClick,
                             onPlaylistPlay = onPlaylistPlay,
                             onRenamePlaylist = { playlistToRename = it },
@@ -1928,7 +2017,7 @@ fun LibraryScreen(
                             onChangePlaylistLogo = { choosePlaylistLogo(it.id) },
                             onResetPlaylistLogo = { LocalPlaylistStore.setPlaylistLogo(it.id, null) },
                             onMovePlaylist = { playlist, offset -> LocalPlaylistStore.movePlaylist(playlist.id, offset) },
-                            onCreatePlaylist = { showCreateDialog = true },
+                            onCreatePlaylist = { showNewPlaylistMenu = true },
                             librarySongs = songs,
                             smartPlaylistTrackCounts = smartPlaylistTrackCounts,
                             favoriteUsesStar = favoriteUsesStar,
@@ -1949,6 +2038,13 @@ fun LibraryScreen(
                             playlists = playlists,
                             onFavoritesClick = onFavoritesClick,
                             onFavoritesPlay = onFavoritesPlay,
+                            favoriteCoverUrl = favoritePlaylistCoverUri,
+                            favoriteLogoUrl = favoritePlaylistLogoUri,
+                            onFavoriteChangeCover = { choosePlaylistCover(FAVORITES_VIRTUAL_PLAYLIST_ID) },
+                            onFavoriteResetCover = { AppSettings.setFavoritePlaylistCoverUri(null) },
+                            onFavoriteChangeLogo = { choosePlaylistLogo(FAVORITES_VIRTUAL_PLAYLIST_ID) },
+                            onFavoriteResetLogo = { AppSettings.setFavoritePlaylistLogoUri(null) },
+                            onFavoriteExportM3u = exportFavoritesM3u,
                             onPlaylistClick = onPlaylistClick,
                             onPlaylistPlay = onPlaylistPlay,
                             onRenamePlaylist = { playlistToRename = it },
@@ -1959,7 +2055,7 @@ fun LibraryScreen(
                             onChangePlaylistLogo = { choosePlaylistLogo(it.id) },
                             onResetPlaylistLogo = { LocalPlaylistStore.setPlaylistLogo(it.id, null) },
                             onMovePlaylist = { playlist, offset -> LocalPlaylistStore.movePlaylist(playlist.id, offset) },
-                            onCreatePlaylist = { showCreateDialog = true },
+                            onCreatePlaylist = { showNewPlaylistMenu = true },
                             librarySongs = songs,
                             smartPlaylistTrackCounts = smartPlaylistTrackCounts,
                             favoriteUsesStar = favoriteUsesStar,
@@ -2023,6 +2119,30 @@ fun LibraryScreen(
         }
     }
 
+    if (showNewPlaylistMenu) {
+        LibraryNewPlaylistMenu(
+            frosted = frostedLibraryNewPlaylistMenu,
+            onCreatePlaylist = {
+                showNewPlaylistMenu = false
+                showCreateDialog = true
+            },
+            onImportM3u = {
+                showNewPlaylistMenu = false
+                m3uImportPicker.launch(
+                    arrayOf(
+                        "audio/x-mpegurl",
+                        "application/vnd.apple.mpegurl",
+                        "audio/mpegurl",
+                        "application/x-mpegurl",
+                        "text/plain",
+                        "*/*",
+                    ),
+                )
+            },
+            onDismiss = { showNewPlaylistMenu = false },
+        )
+    }
+
     if (showCreateDialog) {
         CreatePlaylistDialog(
             onConfirm = { name ->
@@ -2030,6 +2150,56 @@ fun LibraryScreen(
                 showCreateDialog = false
             },
             onDismiss = { showCreateDialog = false },
+        )
+    }
+
+    preparedM3uImport?.let { prepared ->
+        AlertDialog(
+            onDismissRequest = { preparedM3uImport = null },
+            title = { Text(stringResource(R.string.import_m3u_playlist)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.m3u_import_ready, prepared.tracks.size, prepared.skippedCount))
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                    OutlinedTextField(
+                        value = m3uPlaylistName,
+                        onValueChange = { m3uPlaylistName = it },
+                        label = { Text(stringResource(R.string.m3u_playlist_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = m3uPlaylistName.isNotBlank(),
+                    onClick = {
+                        val playlist = LocalPlaylistStore.createPlaylist(
+                            name = m3uPlaylistName,
+                            songIds = prepared.tracks.map { it.id },
+                            songMetadata = prepared.metadata,
+                            coverUrl = prepared.artworkUrl,
+                        )
+                        preparedM3uImport = null
+                        Toast.makeText(
+                            context,
+                            context.getString(
+                                R.string.m3u_import_summary,
+                                playlist.songIds.size,
+                                prepared.skippedCount,
+                            ),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    },
+                ) {
+                    Text(stringResource(R.string.import_m3u_playlist))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { preparedM3uImport = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 

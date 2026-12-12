@@ -29,6 +29,13 @@ fun LibraryGridContent(
     playlists: List<LocalPlaylist>,
     onFavoritesClick: () -> Unit,
     onFavoritesPlay: () -> Unit,
+    favoriteCoverUrl: String? = null,
+    favoriteLogoUrl: String? = null,
+    onFavoriteChangeCover: () -> Unit = {},
+    onFavoriteResetCover: () -> Unit = {},
+    onFavoriteChangeLogo: () -> Unit = {},
+    onFavoriteResetLogo: () -> Unit = {},
+    onFavoriteExportM3u: () -> Unit = {},
     onPlaylistClick: (LocalPlaylist) -> Unit,
     onPlaylistPlay: (LocalPlaylist) -> Unit,
     onRenamePlaylist: (LocalPlaylist) -> Unit,
@@ -78,6 +85,13 @@ fun LibraryGridContent(
                     onPlay = onFavoritesPlay,
                     useStarIcon = favoriteUsesStar,
                     showPlayButton = !hidePlaylistPlayButton,
+                    customCoverUrl = favoriteCoverUrl,
+                    customLogoUrl = favoriteLogoUrl,
+                    onChangeCover = onFavoriteChangeCover,
+                    onResetCover = onFavoriteResetCover,
+                    onChangeLogo = onFavoriteChangeLogo,
+                    onResetLogo = onFavoriteResetLogo,
+                    onExportM3u = onFavoriteExportM3u,
                 )
             }
         }

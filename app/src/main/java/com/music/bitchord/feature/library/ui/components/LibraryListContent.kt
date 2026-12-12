@@ -42,6 +42,13 @@ fun LibraryListContent(
     playlists: List<LocalPlaylist>,
     onFavoritesClick: () -> Unit,
     onFavoritesPlay: () -> Unit,
+    favoriteCoverUrl: String? = null,
+    favoriteLogoUrl: String? = null,
+    onFavoriteChangeCover: () -> Unit = {},
+    onFavoriteResetCover: () -> Unit = {},
+    onFavoriteChangeLogo: () -> Unit = {},
+    onFavoriteResetLogo: () -> Unit = {},
+    onFavoriteExportM3u: () -> Unit = {},
     onPlaylistClick: (LocalPlaylist) -> Unit,
     onPlaylistPlay: (LocalPlaylist) -> Unit,
     onRenamePlaylist: (LocalPlaylist) -> Unit,
@@ -123,6 +130,13 @@ fun LibraryListContent(
                     onClick = onFavoritesClick,
                     onPlay = onFavoritesPlay,
                     useStarIcon = favoriteUsesStar,
+                    customCoverUrl = favoriteCoverUrl,
+                    customLogoUrl = favoriteLogoUrl,
+                    onChangeCover = onFavoriteChangeCover,
+                    onResetCover = onFavoriteResetCover,
+                    onChangeLogo = onFavoriteChangeLogo,
+                    onResetLogo = onFavoriteResetLogo,
+                    onExportM3u = onFavoriteExportM3u,
                 )
             }
         }

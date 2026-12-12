@@ -1294,6 +1294,34 @@ private fun hideLibraryNewPlaylistTapLabelSearchEntry(hidden: Boolean) = Setting
 ) { AppSettings.setHideLibraryNewPlaylistTapLabel(!hidden) }
 
 @Composable
+private fun frostedLibraryNewPlaylistMenuSearchEntry(): SettingsSearchEntry {
+    val enabled by AppSettings.frostedLibraryNewPlaylistMenu.collectAsStateWithLifecycle()
+    return SettingsSearchEntry(
+        title = stringResource(R.string.frosted_library_new_playlist_menu),
+        subtitle = stringResource(R.string.frosted_library_new_playlist_menu_subtitle),
+        keywords = listOf("library", "playlist", "new", "import", "M3U", "M3U8", "frosted", "glass", "ライブラリ", "プレイリスト", "新規", "取り込み", "すりガラス"),
+        checked = enabled,
+    ) { AppSettings.setFrostedLibraryNewPlaylistMenu(!enabled) }
+}
+
+@Composable
+private fun FrostedLibraryNewPlaylistMenuSettingsRow() {
+    val enabled by AppSettings.frostedLibraryNewPlaylistMenu.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.VisibilityOff,
+        title = stringResource(R.string.frosted_library_new_playlist_menu),
+        subtitle = stringResource(R.string.frosted_library_new_playlist_menu_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setFrostedLibraryNewPlaylistMenu,
+            )
+        },
+        onClick = { AppSettings.setFrostedLibraryNewPlaylistMenu(!enabled) },
+    )
+}
+
+@Composable
 private fun whiteCollectionPlayButtonSearchEntry(enabled: Boolean) = SettingsSearchEntry(
     title = stringResource(R.string.white_collection_play_button),
     subtitle = stringResource(R.string.white_collection_play_button_subtitle),
@@ -3235,6 +3263,7 @@ fun SettingsScreen(
         ),
         hideCollectionPlayLabelSearchEntry(hidePlaylistPlayButtonLabel),
         hideLibraryNewPlaylistTapLabelSearchEntry(hideLibraryNewPlaylistTapLabel),
+        frostedLibraryNewPlaylistMenuSearchEntry(),
         SettingsSearchEntry(
             stringResource(R.string.collection_song_artwork),
             stringResource(R.string.collection_song_artwork_subtitle),
@@ -11615,6 +11644,8 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
         },
         onClick = { AppSettings.setHideLibraryNewPlaylistTapLabel(!hideLibraryNewPlaylistTapLabel) },
     )
+    RowDivider()
+    FrostedLibraryNewPlaylistMenuSettingsRow()
     RowDivider()
     SettingsRow(
         icon = Icons.Rounded.VisibilityOff,

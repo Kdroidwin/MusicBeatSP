@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.feature.localmusic.ui.components.DrillDownSongList
+import com.music.bitchord.feature.recognition.SongRecognitionDialog
 import com.music.bitchord.feature.localsongactions.ui.components.LocalAddToPlaylistSheet
 import com.music.bitchord.feature.localsearch.domain.LocalSearchUseCase
 import com.music.bitchord.feature.localsearch.domain.model.LocalSearchFilter
@@ -146,6 +147,7 @@ fun LocalSearchScreen(
     val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val canSearchYoutubeMusic = youtubeMusicEnabled && !offlineMode
     var query by rememberSaveable { mutableStateOf("") }
+    var showSongRecognitionDialog by rememberSaveable { mutableStateOf(false) }
     var useYoutubeMusic by rememberSaveable { mutableStateOf(youtubeMusicSearchDefault) }
     var submittedYoutubeQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var useMusicServers by rememberSaveable { mutableStateOf(false) }
@@ -455,6 +457,7 @@ fun LocalSearchScreen(
                             onQueryChange = { query = it },
                             onSearch = { submitSearchTerm(query) },
                             focusTrigger = focusTrigger,
+                            onRecognizeSong = { showSongRecognitionDialog = true },
                             modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
                         )
 
@@ -1076,6 +1079,16 @@ fun LocalSearchScreen(
                 onDismissRequest = { songsForPlaylist = null },
             )
         }
+    }
+
+    if (showSongRecognitionDialog) {
+        SongRecognitionDialog(
+            onDismiss = { showSongRecognitionDialog = false },
+            onRecognized = { track ->
+                query = track.searchQuery
+                submitSearchTerm(track.searchQuery)
+            },
+        )
     }
 }
 

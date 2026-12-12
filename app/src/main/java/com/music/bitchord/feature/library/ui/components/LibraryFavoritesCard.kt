@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.ui.icons.BitChordIcons
+import coil3.compose.AsyncImage
 
 /**
  * Grid presentation card for the user's Favorites collection.
@@ -47,6 +50,13 @@ fun LibraryFavoritesCard(
     onPlay: () -> Unit,
     useStarIcon: Boolean = false,
     showPlayButton: Boolean = true,
+    customCoverUrl: String? = null,
+    customLogoUrl: String? = null,
+    onChangeCover: () -> Unit = {},
+    onResetCover: () -> Unit = {},
+    onChangeLogo: () -> Unit = {},
+    onResetLogo: () -> Unit = {},
+    onExportM3u: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -77,14 +87,36 @@ fun LibraryFavoritesCard(
                         ),
                     ),
             ) {
-                Icon(
-                    imageVector = if (useStarIcon) BitChordIcons.StarFilled else BitChordIcons.HeartFilled,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.95f),
-                    modifier = Modifier
-                        .size(52.dp)
-                        .align(Alignment.Center),
-                )
+                if (!customCoverUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = customCoverUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
+                } else {
+                    Icon(
+                        imageVector = if (useStarIcon) BitChordIcons.StarFilled else BitChordIcons.HeartFilled,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.95f),
+                        modifier = Modifier
+                            .size(52.dp)
+                            .align(Alignment.Center),
+                    )
+                }
+
+                Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                    LibraryFavoritesActionsMenu(
+                        hasCover = !customCoverUrl.isNullOrBlank(),
+                        hasLogo = !customLogoUrl.isNullOrBlank(),
+                        onChangeCover = onChangeCover,
+                        onResetCover = onResetCover,
+                        onChangeLogo = onChangeLogo,
+                        onResetLogo = onResetLogo,
+                        onExportM3u = onExportM3u,
+                    )
+                }
 
                 if (showPlayButton && songCount > 0) {
                     IconButton(
@@ -109,14 +141,23 @@ fun LibraryFavoritesCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text(
-                text = stringResource(R.string.favorites),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            if (!customLogoUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = customLogoUrl,
+                    contentDescription = stringResource(R.string.favorites),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.widthIn(max = 150.dp).height(28.dp),
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.favorites),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
 
             Spacer(modifier = Modifier.height(2.dp))
 
