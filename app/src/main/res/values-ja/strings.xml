@@ -1291,8 +1291,10 @@
     <string name="hide_collection_top_bar_subtitle">アルバム・アーティスト・プレイリストの詳細内だけ上部バーを隠します。カテゴリのラベルは表示されます</string>
     <string name="hide_floating_collection_controls">全画面アートの戻る・設定ボタンを隠す</string>
     <string name="hide_floating_collection_controls_subtitle">上部バーを隠しているとき、アルバムまたはプレイリストの全画面アート画面だけに適用します</string>
-    <string name="frosted_queue_manager">キュー管理にアルバムアートの色を使用</string>
-    <string name="frosted_queue_manager_subtitle">BitChordと同じアート由来のカラーで表示します</string>
+    <string name="queue_manager_original_colors">キュー管理に通常のメニュー色を使う</string>
+    <string name="queue_manager_original_colors_subtitle">曲の詳細などと同じ通常のテーマ色に戻します。OFFにするとアルバムアートの色を使います。初期設定はONです。</string>
+    <string name="frosted_queue_manager">キュー管理にすりガラスを使う</string>
+    <string name="frosted_queue_manager_subtitle">選択したキューメニューの色の上に、プレイヤー背景のぼかしを重ねます。初期設定はONです。</string>
     <string name="frosted_player_details">プレーヤー詳細にアルバムアートの背景を使用</string>
     <string name="frosted_player_details_subtitle">BitChordと同じぼかしたアートと色の背景で表示します</string>
     <string name="player_popups_artwork_color">プレーヤーのポップアップをアルバムアートの色に合わせる</string>

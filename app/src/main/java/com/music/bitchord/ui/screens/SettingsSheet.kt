@@ -295,6 +295,58 @@ private data class SettingsSearchEntry(
 }
 
 @Composable
+private fun QueueManagerAppearanceSettingsRows() {
+    val useOriginalColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
+    val useFrostedGlass by AppSettings.frostedQueueManager.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.BlurOn,
+        title = stringResource(R.string.queue_manager_original_colors),
+        subtitle = stringResource(R.string.queue_manager_original_colors_subtitle),
+        trailing = {
+            Switch(
+                checked = useOriginalColors,
+                onCheckedChange = AppSettings::setQueueManagerUsesOriginalMenuColors,
+            )
+        },
+        onClick = { AppSettings.setQueueManagerUsesOriginalMenuColors(!useOriginalColors) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.BlurOn,
+        title = stringResource(R.string.frosted_queue_manager),
+        subtitle = stringResource(R.string.frosted_queue_manager_subtitle),
+        trailing = {
+            Switch(
+                checked = useFrostedGlass,
+                onCheckedChange = AppSettings::setFrostedQueueManager,
+            )
+        },
+        onClick = { AppSettings.setFrostedQueueManager(!useFrostedGlass) },
+    )
+    RowDivider()
+}
+
+@Composable
+private fun queueManagerAppearanceSearchEntries(): List<SettingsSearchEntry> {
+    val useOriginalColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
+    val useFrostedGlass by AppSettings.frostedQueueManager.collectAsStateWithLifecycle()
+    return listOf(
+        SettingsSearchEntry(
+            stringResource(R.string.queue_manager_original_colors),
+            stringResource(R.string.queue_manager_original_colors_subtitle),
+            listOf("queue", "player menu", "color", "colour", "palette", "再生キュー", "元の色", "メニュー色", "アルバムアート"),
+            useOriginalColors,
+        ) { AppSettings.setQueueManagerUsesOriginalMenuColors(!useOriginalColors) },
+        SettingsSearchEntry(
+            stringResource(R.string.frosted_queue_manager),
+            stringResource(R.string.frosted_queue_manager_subtitle),
+            listOf("queue", "glass", "frosted", "blur", "再生キュー", "すりガラス", "ぼかし"),
+            useFrostedGlass,
+        ) { AppSettings.setFrostedQueueManager(!useFrostedGlass) },
+    )
+}
+
+@Composable
 private fun searchArtistArtworkSearchEntries(): List<SettingsSearchEntry> {
     val enabled by AppSettings.loadOnlineArtworkForSearchArtists.collectAsStateWithLifecycle()
     return listOf(
@@ -2145,7 +2197,6 @@ fun SettingsScreen(
     val tabletFullscreenPlayer by AppSettings.tabletFullscreenPlayer.collectAsStateWithLifecycle()
     val hideCollectionTopBar by AppSettings.hideCollectionTopBar.collectAsStateWithLifecycle()
     val hideFloatingCollectionControls by AppSettings.hideFloatingCollectionControls.collectAsStateWithLifecycle()
-    val frostedQueueManager by AppSettings.frostedQueueManager.collectAsStateWithLifecycle()
     val redesignedSavedQueueManager by AppSettings.redesignedSavedQueueManager.collectAsStateWithLifecycle()
     val hideSavedQueueHeading by AppSettings.hideSavedQueueHeading.collectAsStateWithLifecycle()
     val hideSavedQueuesHeading by AppSettings.hideSavedQueuesHeading.collectAsStateWithLifecycle()
@@ -2599,12 +2650,6 @@ fun SettingsScreen(
             activate = {},
         ),
         SettingsSearchEntry(stringResource(R.string.hide_lossless_label), stringResource(R.string.hide_lossless_label_subtitle), listOf("lossless", "quality", "ロスレス", "高音質"), hideLosslessLabel) { AppSettings.setHideLosslessLabel(!hideLosslessLabel) },
-        SettingsSearchEntry(
-            stringResource(R.string.frosted_queue_manager),
-            stringResource(R.string.frosted_queue_manager_subtitle),
-            listOf("queue", "glass", "frosted", "blur", "再生キュー", "すりガラス", "ぼかし"),
-            frostedQueueManager,
-        ) { AppSettings.setFrostedQueueManager(!frostedQueueManager) },
         SettingsSearchEntry(
             stringResource(R.string.redesigned_saved_queue_manager),
             stringResource(R.string.redesigned_saved_queue_manager_subtitle),
@@ -3656,6 +3701,7 @@ fun SettingsScreen(
         )
     }
     val settingsSearchEntries = buildSettingsSearchEntries() +
+        queueManagerAppearanceSearchEntries() +
         searchArtistArtworkSearchEntries() +
         dedicatedFontSettingsSearchEntries() +
         playerVolumeBarVerticalOffsetSearchEntries() +
@@ -7096,19 +7142,7 @@ fun SettingsScreen(
                 },
             )
             RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.BlurOn,
-                title = stringResource(R.string.frosted_queue_manager),
-                subtitle = stringResource(R.string.frosted_queue_manager_subtitle),
-                trailing = {
-                    Switch(
-                        checked = frostedQueueManager,
-                        onCheckedChange = AppSettings::setFrostedQueueManager,
-                    )
-                },
-                onClick = { AppSettings.setFrostedQueueManager(!frostedQueueManager) },
-            )
-            RowDivider()
+            QueueManagerAppearanceSettingsRows()
             SettingsRow(
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
                 title = stringResource(R.string.redesigned_saved_queue_manager),

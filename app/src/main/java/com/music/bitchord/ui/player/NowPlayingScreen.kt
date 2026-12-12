@@ -1444,6 +1444,7 @@ fun NowPlayingScreen(
     val animatePlayerPlayPause = playerPlayPauseAnimationEnabled && !reducePlayerAnimations
     val animatePlayerSkip = playerSkipAnimationsEnabled && !reducePlayerAnimations
     val frostedQueueManager by AppSettings.frostedQueueManager.collectAsStateWithLifecycle()
+    val queueManagerUsesOriginalMenuColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
     val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val redesignedSavedQueueManager by AppSettings.redesignedSavedQueueManager.collectAsStateWithLifecycle()
@@ -1712,12 +1713,12 @@ fun NowPlayingScreen(
             hideSavedQueuesHeading = hideSavedQueuesHeading,
             hideManageQueueTitle = hideQueueManagerTitle,
             queues = savedQueues,
-            // Use the same thumbnail size, source URL and dark palette as the
-            // player-details sheet so the two surfaces share one colour set.
-            artworkPalette = rememberArtworkPalette(song.thumbnailUrl, dark = true, artPx = ROW_ART_PX),
-            artworkUrl = song.thumbnailUrl,
-            // Glass and artwork tint are independent: keep the queue surface
-            // frosted when the user disables the artwork-colour setting.
+            // Artwork colors are passed only when the user disables the
+            // original player-menu colors option.
+            artworkPalette = if (queueManagerUsesOriginalMenuColors) null else {
+                rememberArtworkPalette(song.thumbnailUrl, dark = true, artPx = ROW_ART_PX)
+            },
+            useOriginalMenuColors = queueManagerUsesOriginalMenuColors,
             useFrostedGlass = frostedQueueManager,
             hazeState = playerHaze,
             currentSongs = queue,
