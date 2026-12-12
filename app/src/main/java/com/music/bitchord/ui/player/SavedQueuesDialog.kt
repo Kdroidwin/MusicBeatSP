@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -62,7 +61,6 @@ import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.playback.SavedQueue
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.components.ArtworkBackdrop
-import com.music.bitchord.ui.components.LocalAppBackdrop
 import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.ui.components.PlayerPopupSystemBars
 import com.music.bitchord.data.settings.AppSettings
@@ -70,7 +68,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.components.backdrop.drawBackdrop
 import com.music.bitchord.ui.components.backdrop.effects.blur
 import com.music.bitchord.ui.components.backdrop.effects.colorControls
-import com.music.bitchord.ui.components.backdrop.highlight.Highlight
+import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
+import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,6 +81,8 @@ internal fun SavedQueuesDialog(
     queues: List<SavedQueue>,
     artworkPalette: ArtworkPalette?,
     artworkUrl: String?,
+    glassArtworkPalette: ArtworkPalette,
+    glassArtworkUrl: String?,
     useFrostedGlass: Boolean,
     currentSongs: List<Song>,
     currentIndex: Int,
@@ -102,6 +103,8 @@ internal fun SavedQueuesDialog(
             queues = queues,
             artworkPalette = artworkPalette,
             artworkUrl = artworkUrl,
+            glassArtworkPalette = glassArtworkPalette,
+            glassArtworkUrl = glassArtworkUrl,
             useFrostedGlass = useFrostedGlass,
             reduceDynamicBlur = reduceDynamicBlur,
             hidePlayerPopupHandles = hidePlayerPopupHandles,
@@ -120,6 +123,8 @@ internal fun SavedQueuesDialog(
             queues = queues,
             artworkPalette = artworkPalette,
             artworkUrl = artworkUrl,
+            glassArtworkPalette = glassArtworkPalette,
+            glassArtworkUrl = glassArtworkUrl,
             useFrostedGlass = useFrostedGlass,
             reduceDynamicBlur = reduceDynamicBlur,
             hidePlayerPopupHandles = hidePlayerPopupHandles,
@@ -142,6 +147,8 @@ private fun LegacySavedQueuesDialog(
     queues: List<SavedQueue>,
     artworkPalette: ArtworkPalette?,
     artworkUrl: String?,
+    glassArtworkPalette: ArtworkPalette,
+    glassArtworkUrl: String?,
     useFrostedGlass: Boolean,
     reduceDynamicBlur: Boolean,
     hidePlayerPopupHandles: Boolean,
@@ -182,11 +189,16 @@ private fun LegacySavedQueuesDialog(
     ) {
         PlayerPopupSystemBars(true)
         Box(Modifier.fillMaxWidth().clip(sheetShape)) {
-            if (useFrostedGlass) {
-                QueueManagerBackdrop(container, artworkPalette, artworkUrl, sheetShape, reduceDynamicBlur)
-            } else {
-                Box(Modifier.matchParentSize().background(container))
-            }
+            QueueManagerBackdrop(
+                backgroundColor = container,
+                artworkPalette = artworkPalette,
+                artworkUrl = artworkUrl,
+                glassArtworkPalette = glassArtworkPalette,
+                glassArtworkUrl = glassArtworkUrl,
+                shape = sheetShape,
+                useFrostedGlass = useFrostedGlass,
+                reduceDynamicBlur = reduceDynamicBlur,
+            )
             if (!hidePlayerPopupHandles) {
                 Box(
                     Modifier
@@ -321,6 +333,8 @@ private fun LegacySavedQueuesDialog(
         SavedQueueDeleteDialog(
             queue = queue,
             useFrostedGlass = useFrostedGlass,
+            glassArtworkPalette = glassArtworkPalette,
+            glassArtworkUrl = glassArtworkUrl,
             artworkPalette = artworkPalette,
             artworkUrl = artworkUrl,
             reduceDynamicBlur = reduceDynamicBlur,
@@ -343,6 +357,8 @@ private fun ModernSavedQueuesDialog(
     queues: List<SavedQueue>,
     artworkPalette: ArtworkPalette?,
     artworkUrl: String?,
+    glassArtworkPalette: ArtworkPalette,
+    glassArtworkUrl: String?,
     useFrostedGlass: Boolean,
     reduceDynamicBlur: Boolean,
     hidePlayerPopupHandles: Boolean,
@@ -381,11 +397,16 @@ private fun ModernSavedQueuesDialog(
     ) {
         PlayerPopupSystemBars(true)
         Box(Modifier.fillMaxWidth().clip(sheetShape)) {
-            if (useFrostedGlass) {
-                QueueManagerBackdrop(container, artworkPalette, artworkUrl, sheetShape, reduceDynamicBlur)
-            } else {
-                Box(Modifier.matchParentSize().background(container))
-            }
+            QueueManagerBackdrop(
+                backgroundColor = container,
+                artworkPalette = artworkPalette,
+                artworkUrl = artworkUrl,
+                glassArtworkPalette = glassArtworkPalette,
+                glassArtworkUrl = glassArtworkUrl,
+                shape = sheetShape,
+                useFrostedGlass = useFrostedGlass,
+                reduceDynamicBlur = reduceDynamicBlur,
+            )
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -573,6 +594,8 @@ private fun ModernSavedQueuesDialog(
         SavedQueueDeleteDialog(
             queue = queue,
             useFrostedGlass = useFrostedGlass,
+            glassArtworkPalette = glassArtworkPalette,
+            glassArtworkUrl = glassArtworkUrl,
             artworkPalette = artworkPalette,
             artworkUrl = artworkUrl,
             reduceDynamicBlur = reduceDynamicBlur,
@@ -591,50 +614,66 @@ private fun BoxScope.QueueManagerBackdrop(
     backgroundColor: Color,
     artworkPalette: ArtworkPalette?,
     artworkUrl: String?,
+    glassArtworkPalette: ArtworkPalette,
+    glassArtworkUrl: String?,
     shape: RoundedCornerShape,
+    useFrostedGlass: Boolean,
     reduceDynamicBlur: Boolean,
 ) {
+    val glassBackdrop = rememberLayerBackdrop()
+    val canFrost = useFrostedGlass && !reduceDynamicBlur && isGlassSupported()
+
     Box(Modifier.matchParentSize()) {
-        if (artworkPalette != null) {
-            ArtworkBackdrop(
-                palette = artworkPalette,
-                imageUrl = artworkUrl,
-                modifier = Modifier.matchParentSize(),
-                washFraction = 0.75f,
-                artPx = ROW_ART_PX,
-            )
-        } else {
-            Box(Modifier.matchParentSize().background(backgroundColor))
-        }
-    }
-    if (!reduceDynamicBlur && isGlassSupported()) {
-        val isDark = backgroundColor.luminance() < 0.5f
+        // Record the same-window backdrop first. ModalBottomSheet runs in a
+        // separate Android window, so LocalAppBackdrop points at the library
+        // window and produced a dark/empty sample here.
         Box(
             Modifier
                 .matchParentSize()
-                .drawBackdrop(
-                    backdrop = LocalAppBackdrop.current,
-                    shape = { shape },
-                    effects = {
-                        colorControls(saturation = 1.35f)
-                        blur(18.dp.toPx() * 0.33f)
-                    },
-                    highlight = { Highlight.Default },
-                    shadow = null,
-                    onDrawSurface = {
-                        drawRect(
-                            color = backgroundColor.copy(alpha = if (isDark) 0.34f else 0.26f),
-                            size = size,
-                        )
-                    },
-                    backdropScale = 0.33f,
+                .layerBackdrop(glassBackdrop),
+        ) {
+            when {
+                artworkPalette != null -> ArtworkBackdrop(
+                    palette = artworkPalette,
+                    imageUrl = artworkUrl,
+                    modifier = Modifier.matchParentSize(),
+                    washFraction = 0.75f,
+                    artPx = ROW_ART_PX,
                 )
-                .border(
-                    width = 0.5.dp,
-                    color = Color.White.copy(alpha = if (isDark) 0.20f else 0.34f),
-                    shape = shape,
-                ),
-        )
+                canFrost -> ArtworkBackdrop(
+                    palette = glassArtworkPalette,
+                    imageUrl = glassArtworkUrl,
+                    modifier = Modifier.matchParentSize(),
+                    washFraction = 0.75f,
+                    artPx = ROW_ART_PX,
+                )
+                else -> Box(Modifier.matchParentSize().background(backgroundColor))
+            }
+        }
+
+        if (canFrost) {
+            val tintAlpha = if (backgroundColor.luminance() < 0.5f) 0.56f else 0.50f
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawBackdrop(
+                        backdrop = glassBackdrop,
+                        shape = { shape },
+                        effects = {
+                            colorControls(saturation = 1.35f)
+                            blur(24.dp.toPx() * 0.33f)
+                        },
+                        // No highlight/rim: the requested material has no
+                        // outlined white frame around the queue manager.
+                        highlight = null,
+                        shadow = null,
+                        onDrawSurface = {
+                            drawRect(color = backgroundColor.copy(alpha = tintAlpha), size = size)
+                        },
+                        backdropScale = 0.33f,
+                    ),
+            )
+        }
     }
 }
 
@@ -644,6 +683,8 @@ private fun SavedQueueDeleteDialog(
     useFrostedGlass: Boolean,
     artworkPalette: ArtworkPalette?,
     artworkUrl: String?,
+    glassArtworkPalette: ArtworkPalette,
+    glassArtworkUrl: String?,
     reduceDynamicBlur: Boolean,
     container: Color,
     foreground: Color,
@@ -660,11 +701,16 @@ private fun SavedQueueDeleteDialog(
             tonalElevation = 8.dp,
         ) {
             Box(Modifier.fillMaxWidth().clip(shape)) {
-                if (useFrostedGlass) {
-                    QueueManagerBackdrop(container, artworkPalette, artworkUrl, shape, reduceDynamicBlur)
-                } else {
-                    Box(Modifier.matchParentSize().background(container))
-                }
+                QueueManagerBackdrop(
+                    backgroundColor = container,
+                    artworkPalette = artworkPalette,
+                    artworkUrl = artworkUrl,
+                    glassArtworkPalette = glassArtworkPalette,
+                    glassArtworkUrl = glassArtworkUrl,
+                    shape = shape,
+                    useFrostedGlass = useFrostedGlass,
+                    reduceDynamicBlur = reduceDynamicBlur,
+                )
                 Column(Modifier.fillMaxWidth().padding(24.dp)) {
                     Text(
                         text = stringResource(R.string.delete_saved_queue),

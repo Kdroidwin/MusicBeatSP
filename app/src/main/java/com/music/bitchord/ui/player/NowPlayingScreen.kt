@@ -1729,6 +1729,8 @@ fun NowPlayingScreen(
             // force the raw current-track artwork palette.
             artworkPalette = queueManagerPalette,
             artworkUrl = queueManagerArtworkUrl,
+            glassArtworkPalette = artworkPalette,
+            glassArtworkUrl = song.thumbnailUrl,
             useFrostedGlass = frostedQueueManager,
             currentSongs = queue,
             currentIndex = queueIndex,
