@@ -570,6 +570,204 @@ private fun playerDetailsMenuSearchEntries(
 }
 
 @Composable
+private fun downmixAndPauseSearchEntries(): List<SettingsSearchEntry> {
+    var showDownmix by remember { mutableStateOf(false) }
+    val downmixEnabled by AppSettings.multichannelDownmixEnabled.collectAsStateWithLifecycle()
+    val preampDb by AppSettings.multichannelDownmixPreampDb.collectAsStateWithLifecycle()
+    val pauseEnabled by AppSettings.pauseOnOutputDeviceChange.collectAsStateWithLifecycle()
+    DownmixSettingsSheetHost(visible = showDownmix, onDismiss = { showDownmix = false })
+    return listOf(
+        SettingsSearchEntry(
+            title = stringResource(R.string.downmix_settings_title),
+            subtitle = stringResource(R.string.downmix_settings_subtitle),
+            keywords = listOf("downmix", "5.1", "7.1", "7.1.4", "LFE", "ダウンミックス", "マルチチャンネル", "サラウンド"),
+            valueLabel = if (downmixEnabled) "$preampDb dB" else stringResource(R.string.off),
+            activate = { showDownmix = true },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.pause_on_output_device_change),
+            subtitle = stringResource(R.string.pause_on_output_device_change_subtitle),
+            keywords = listOf("output", "device", "route", "USB", "DAC", "Bluetooth", "出力先", "接続", "切替", "一時停止"),
+            checked = pauseEnabled,
+            activate = { AppSettings.setPauseOnOutputDeviceChange(!pauseEnabled) },
+        ),
+    )
+}
+
+@Composable
+private fun DownmixSettingsRow() {
+    var showDownmix by remember { mutableStateOf(false) }
+    val enabled by AppSettings.multichannelDownmixEnabled.collectAsStateWithLifecycle()
+    val preampDb by AppSettings.multichannelDownmixPreampDb.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.SurroundSound,
+        title = stringResource(R.string.downmix_settings_title),
+        subtitle = stringResource(R.string.downmix_settings_subtitle),
+        value = if (enabled) "$preampDb dB" else stringResource(R.string.off),
+        onClick = { showDownmix = true },
+    )
+    DownmixSettingsSheetHost(visible = showDownmix, onDismiss = { showDownmix = false })
+}
+
+@Composable
+private fun PauseOnOutputDeviceChangeRow() {
+    val enabled by AppSettings.pauseOnOutputDeviceChange.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.Headphones,
+        title = stringResource(R.string.pause_on_output_device_change),
+        subtitle = stringResource(R.string.pause_on_output_device_change_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setPauseOnOutputDeviceChange,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setPauseOnOutputDeviceChange(!enabled) },
+    )
+}
+
+@Composable
+private fun DownmixSettingsSheetHost(visible: Boolean, onDismiss: () -> Unit) {
+    if (visible) DownmixSettingsSheet(onDismiss = onDismiss)
+}
+
+@Composable
+private fun PlaybackAudioProcessingSettingsRows(
+    onOpenEqualizer: () -> Unit,
+) {
+    val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
+    val parametricEqEnabled by AppSettings.parametricEqEnabled.collectAsStateWithLifecycle()
+    val tpdfDitherEnabled by AppSettings.tpdfDitherEnabled.collectAsStateWithLifecycle()
+    val channelSwapEnabled by AppSettings.channelSwapEnabled.collectAsStateWithLifecycle()
+    val reverbEnabled by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
+    val diracAudioEnabled by AppSettings.diracAudioEnabled.collectAsStateWithLifecycle()
+    val hideLosslessLabel by AppSettings.hideLosslessLabel.collectAsStateWithLifecycle()
+
+    SettingsRow(
+        icon = Icons.Rounded.SurroundSound,
+        title = stringResource(R.string.spatial_audio),
+        subtitle = stringResource(R.string.spatial_audio_subtitle),
+        trailing = {
+            Switch(
+                checked = spatialAudio,
+                onCheckedChange = AppSettings::setSpatialAudio,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.GraphicEq,
+        title = stringResource(R.string.parametric_eq),
+        subtitle = stringResource(R.string.parametric_eq_subtitle),
+        trailing = {
+            Switch(
+                checked = parametricEqEnabled,
+                onCheckedChange = AppSettings::setParametricEqEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setParametricEqEnabled(!parametricEqEnabled) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Waves,
+        title = stringResource(R.string.tpdf_dither),
+        subtitle = stringResource(R.string.tpdf_dither_subtitle),
+        trailing = {
+            Switch(
+                checked = tpdfDitherEnabled,
+                onCheckedChange = AppSettings::setTpdfDitherEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setTpdfDitherEnabled(!tpdfDitherEnabled) },
+    )
+    RowDivider()
+    ChannelSwapSettingsRow(
+        checked = channelSwapEnabled,
+        onCheckedChange = AppSettings::setChannelSwapEnabled,
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.SurroundSound,
+        title = stringResource(R.string.reverb),
+        subtitle = stringResource(R.string.reverb_subtitle),
+        trailing = {
+            Switch(
+                checked = reverbEnabled,
+                onCheckedChange = AppSettings::setReverbEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setReverbEnabled(!reverbEnabled) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Tune,
+        title = stringResource(R.string.equalizer),
+        subtitle = stringResource(R.string.equalizer_subtitle),
+        onClick = onOpenEqualizer,
+    )
+    RowDivider()
+    DownmixSettingsRow()
+    RowDivider()
+    PauseOnOutputDeviceChangeRow()
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.SurroundSound,
+        title = stringResource(R.string.dirac_audio_eq),
+        subtitle = stringResource(R.string.dirac_audio_eq_subtitle),
+        trailing = {
+            Switch(
+                checked = diracAudioEnabled,
+                onCheckedChange = AppSettings::setDiracAudioEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setDiracAudioEnabled(!diracAudioEnabled) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Headphones,
+        title = stringResource(R.string.hide_lossless_label),
+        subtitle = stringResource(R.string.hide_lossless_label_subtitle),
+        trailing = {
+            Switch(
+                checked = hideLosslessLabel,
+                onCheckedChange = AppSettings::setHideLosslessLabel,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setHideLosslessLabel(!hideLosslessLabel) },
+    )
+    RowDivider()
+}
+
+@Composable
 private fun supplementalSettingsSearchEntries(
     hierarchicalNavigation: Boolean,
     bitChordCategoryStyle: Boolean,
@@ -3818,6 +4016,7 @@ fun SettingsScreen(
         )
     }
     val settingsSearchEntries = buildSettingsSearchEntries() +
+        downmixAndPauseSearchEntries() +
         queueManagerAppearanceSearchEntries() +
         searchArtistArtworkSearchEntries() +
         dedicatedFontSettingsSearchEntries() +
@@ -5676,120 +5875,9 @@ fun SettingsScreen(
                 onClick = { AppSettings.setHideSeekButtonLabels(!hideSeekButtonLabels) },
             )
             RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.SurroundSound,
-                title = stringResource(R.string.spatial_audio),
-                subtitle = stringResource(R.string.spatial_audio_subtitle),
-                trailing = {
-                    Switch(
-                        checked = spatialAudio,
-                        onCheckedChange = AppSettings::setSpatialAudio,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+            PlaybackAudioProcessingSettingsRows(
+                onOpenEqualizer = { showEqualizerSheet = true },
             )
-            RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = stringResource(R.string.parametric_eq),
-                subtitle = stringResource(R.string.parametric_eq_subtitle),
-                trailing = {
-                    Switch(
-                        checked = parametricEqEnabled,
-                        onCheckedChange = AppSettings::setParametricEqEnabled,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setParametricEqEnabled(!parametricEqEnabled) },
-            )
-            RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.Waves,
-                title = stringResource(R.string.tpdf_dither),
-                subtitle = stringResource(R.string.tpdf_dither_subtitle),
-                trailing = {
-                    Switch(
-                        checked = tpdfDitherEnabled,
-                        onCheckedChange = AppSettings::setTpdfDitherEnabled,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setTpdfDitherEnabled(!tpdfDitherEnabled) },
-            )
-            RowDivider()
-            ChannelSwapSettingsRow(
-                checked = channelSwapEnabled,
-                onCheckedChange = AppSettings::setChannelSwapEnabled,
-            )
-            RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.SurroundSound,
-                title = stringResource(R.string.reverb),
-                subtitle = stringResource(R.string.reverb_subtitle),
-                trailing = {
-                    Switch(
-                        checked = reverbEnabled,
-                        onCheckedChange = AppSettings::setReverbEnabled,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setReverbEnabled(!reverbEnabled) },
-            )
-            RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.Tune,
-                title = stringResource(R.string.equalizer),
-                subtitle = stringResource(R.string.equalizer_subtitle),
-                onClick = { showEqualizerSheet = true },
-            )
-            RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.SurroundSound,
-                title = stringResource(R.string.dirac_audio_eq),
-                subtitle = stringResource(R.string.dirac_audio_eq_subtitle),
-                trailing = {
-                    Switch(
-                        checked = diracAudioEnabled,
-                        onCheckedChange = AppSettings::setDiracAudioEnabled,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setDiracAudioEnabled(!diracAudioEnabled) },
-            )
-            RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.Headphones,
-                title = stringResource(R.string.hide_lossless_label),
-                subtitle = stringResource(R.string.hide_lossless_label_subtitle),
-                trailing = {
-                    Switch(
-                        checked = hideLosslessLabel,
-                        onCheckedChange = AppSettings::setHideLosslessLabel,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setHideLosslessLabel(!hideLosslessLabel) },
-            )
-            RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
                 title = stringResource(R.string.popup_external_audio_player),

@@ -1,5 +1,7 @@
 package com.music.bitchord.data.settings
 
+import com.music.bitchord.playback.DownmixConfig
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -742,7 +744,6 @@ object AppSettings {
 
     /** Optional high-frequency cutoff for PCM playback. Zero leaves audio untouched. */
     val resamplerCutoffHz = MutableStateFlow(0)
-
     val skipSilence = MutableStateFlow(false)
     /** Requests Media3 audio offload when no crossfade is configured. */
     val audioOffloadEnabled = MutableStateFlow(false)
@@ -769,6 +770,8 @@ object AppSettings {
     val preferUsbDac = MutableStateFlow(false)
     /** When disabled, pause local playback unless Android routes it to headphones, Bluetooth, or USB. */
     val speakerPlaybackAllowed = MutableStateFlow(true)
+    /** Pause on external output disconnects; optionally pause for other route changes too. */
+    val pauseOnOutputDeviceChange = MutableStateFlow(false)
     /** Resume a paused queue when a wired or Bluetooth headset is newly connected. */
     val autoPlayOnHeadphoneConnect = MutableStateFlow(false)
     val bluetoothButtonAction = MutableStateFlow(BluetoothButtonAction.PLAY_PAUSE)
@@ -805,6 +808,12 @@ object AppSettings {
      * us a stereo stream, so there's no Atmos-style source to render.
      */
     val spatialAudio = MutableStateFlow(false)
+    /** In-app multichannel PCM to stereo downmix. Opt-in to preserve existing output. */
+    val multichannelDownmixEnabled = MutableStateFlow(false)
+    val multichannelDownmixPreampDb = MutableStateFlow(DownmixConfig.DEFAULT_PREAMP_DB)
+    val multichannelDownmixMutedChannels = MutableStateFlow<Set<String>>(emptySet())
+    val multichannelDownmixSoloChannels = MutableStateFlow<Set<String>>(emptySet())
+    val multichannelDownmixAutoHeadroom = MutableStateFlow(false)
     /** Optional software PEQ; legacy flows remain for existing settings and callers. */
     val parametricEqEnabled = MutableStateFlow(false)
     /** Applies optional TPDF dither only when the software PEQ quantizes processed integer PCM. */
@@ -2033,6 +2042,16 @@ object AppSettings {
         diracAudioEnabled.value = prefs.getBoolean(KEY_DIRAC_AUDIO_ENABLED, false)
         diracAudioPreset.value = prefs.getInt(KEY_DIRAC_AUDIO_PRESET, 0).coerceIn(0, 2)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
+        multichannelDownmixEnabled.value = prefs.getBoolean(KEY_MULTICHANNEL_DOWNMIX_ENABLED, false)
+        multichannelDownmixPreampDb.value = prefs.getFloat(
+            KEY_MULTICHANNEL_DOWNMIX_PREAMP_DB,
+            DownmixConfig.DEFAULT_PREAMP_DB,
+        ).coerceIn(DownmixConfig.MIN_PREAMP_DB, DownmixConfig.MAX_PREAMP_DB)
+        multichannelDownmixMutedChannels.value =
+            prefs.getStringSet(KEY_MULTICHANNEL_DOWNMIX_MUTED, emptySet())?.toSet() ?: emptySet()
+        multichannelDownmixSoloChannels.value =
+            prefs.getStringSet(KEY_MULTICHANNEL_DOWNMIX_SOLO, emptySet())?.toSet() ?: emptySet()
+        multichannelDownmixAutoHeadroom.value = prefs.getBoolean(KEY_MULTICHANNEL_DOWNMIX_AUTO_HEADROOM, false)
         val legacyPeqEnabled = prefs.getBoolean(KEY_PARAMETRIC_EQ_ENABLED, false)
         tpdfDitherEnabled.value = prefs.getBoolean(KEY_TPDF_DITHER_ENABLED, false)
         val legacyPeqBands = ParametricEqBand.decode(prefs.getString(KEY_PARAMETRIC_EQ_BANDS, null))
@@ -2434,6 +2453,7 @@ object AppSettings {
         showTrackDurationInsteadOfRemaining.value =
             prefs.getBoolean(KEY_SHOW_TRACK_DURATION_INSTEAD_OF_REMAINING, false)
         popupExternalAudioPlayer.value = prefs.getBoolean(KEY_POPUP_EXTERNAL_AUDIO_PLAYER, false)
+        pauseOnOutputDeviceChange.value = prefs.getBoolean(KEY_PAUSE_ON_OUTPUT_DEVICE_CHANGE, false)
         replayGainEnabled.value = prefs.getBoolean(KEY_REPLAYGAIN_ENABLED, false)
         replayGainAlbumMode.value = prefs.getBoolean(KEY_REPLAYGAIN_ALBUM_MODE, false)
         replayGainPreampDb.value = prefs.getFloat(KEY_REPLAYGAIN_PREAMP_DB, 0f).coerceIn(-12f, 12f)
@@ -3150,6 +3170,52 @@ object AppSettings {
         spatialAudio.value = value
         prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
     }
+
+    fun setMultichannelDownmixEnabled(value: Boolean) {
+        multichannelDownmixEnabled.value = value
+        prefs.edit().putBoolean(KEY_MULTICHANNEL_DOWNMIX_ENABLED, value).apply()
+    }
+
+    fun setMultichannelDownmixPreampDb(value: Float) {
+        val normalized = value.coerceIn(DownmixConfig.MIN_PREAMP_DB, DownmixConfig.MAX_PREAMP_DB)
+        multichannelDownmixPreampDb.value = normalized
+        prefs.edit().putFloat(KEY_MULTICHANNEL_DOWNMIX_PREAMP_DB, normalized).apply()
+    }
+
+    fun toggleMultichannelDownmixMute(channelId: String) {
+        val next = multichannelDownmixMutedChannels.value.toMutableSet().apply {
+            if (!add(channelId)) remove(channelId)
+        }.toSet()
+        multichannelDownmixMutedChannels.value = next
+        prefs.edit().putStringSet(KEY_MULTICHANNEL_DOWNMIX_MUTED, next).apply()
+    }
+
+    fun toggleMultichannelDownmixSolo(channelId: String) {
+        val next = multichannelDownmixSoloChannels.value.toMutableSet().apply {
+            if (!add(channelId)) remove(channelId)
+        }.toSet()
+        multichannelDownmixSoloChannels.value = next
+        prefs.edit().putStringSet(KEY_MULTICHANNEL_DOWNMIX_SOLO, next).apply()
+    }
+
+    fun clearMultichannelDownmixMuteSolo() {
+        multichannelDownmixMutedChannels.value = emptySet()
+        multichannelDownmixSoloChannels.value = emptySet()
+        prefs.edit().remove(KEY_MULTICHANNEL_DOWNMIX_MUTED).remove(KEY_MULTICHANNEL_DOWNMIX_SOLO).apply()
+    }
+
+    fun setMultichannelDownmixAutoHeadroom(enabled: Boolean) {
+        multichannelDownmixAutoHeadroom.value = enabled
+        prefs.edit().putBoolean(KEY_MULTICHANNEL_DOWNMIX_AUTO_HEADROOM, enabled).apply()
+    }
+
+    fun currentDownmixConfig(): DownmixConfig = DownmixConfig(
+        enabled = multichannelDownmixEnabled.value,
+        preampDb = multichannelDownmixPreampDb.value,
+        mutedChannels = multichannelDownmixMutedChannels.value,
+        soloChannels = multichannelDownmixSoloChannels.value,
+        autoHeadroom = multichannelDownmixAutoHeadroom.value,
+    )
 
     fun setPlaybackSpeed(value: Float) {
         val normalized = value.coerceIn(0.1f, 10.0f)
@@ -4874,6 +4940,11 @@ object AppSettings {
     fun setPausePlaybackAtZeroVolume(value: Boolean) {
         pausePlaybackAtZeroVolume.value = value
         prefs.edit().putBoolean(KEY_PAUSE_PLAYBACK_AT_ZERO_VOLUME, value).apply()
+    }
+
+    fun setPauseOnOutputDeviceChange(value: Boolean) {
+        pauseOnOutputDeviceChange.value = value
+        prefs.edit().putBoolean(KEY_PAUSE_ON_OUTPUT_DEVICE_CHANGE, value).apply()
     }
 
     fun setAudioFocusLevel(value: Int) {
@@ -6797,6 +6868,12 @@ object AppSettings {
     private const val KEY_FAVORITE_BESIDE_TRACK_MENU = "favorite_beside_track_menu"
     private const val KEY_PREVENT_PLAY_AT_ZERO_VOLUME = "prevent_play_at_zero_volume"
     private const val KEY_PAUSE_PLAYBACK_AT_ZERO_VOLUME = "pause_playback_at_zero_volume"
+    private const val KEY_PAUSE_ON_OUTPUT_DEVICE_CHANGE = "pause_on_output_device_change"
+    private const val KEY_MULTICHANNEL_DOWNMIX_ENABLED = "multichannel_downmix_enabled"
+    private const val KEY_MULTICHANNEL_DOWNMIX_PREAMP_DB = "multichannel_downmix_preamp_db"
+    private const val KEY_MULTICHANNEL_DOWNMIX_MUTED = "multichannel_downmix_muted"
+    private const val KEY_MULTICHANNEL_DOWNMIX_SOLO = "multichannel_downmix_solo"
+    private const val KEY_MULTICHANNEL_DOWNMIX_AUTO_HEADROOM = "multichannel_downmix_auto_headroom"
     private const val KEY_VISIBLE_PLAYER_CONTROLS = "visible_player_controls"
     private const val KEY_PLAYER_OUTPUT_CONTROL_CONFIGURED = "player_output_control_configured"
     private const val KEY_PLAYER_CONTROL_ORDER = "player_control_order"

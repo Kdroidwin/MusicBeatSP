@@ -47,7 +47,9 @@ import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
@@ -226,6 +228,7 @@ const val EXTRA_REORDER_ORDER = "bitchord.reorder.order"
 
 /** Each decoder owns its own mutable PCM processor state while two tracks overlap. */
 private data class PlaybackAudioChain(
+    val downmix: MultichannelDownmixAudioProcessor = MultichannelDownmixAudioProcessor(),
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
     val parametricEq: ParametricEqAudioProcessor = ParametricEqAudioProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
@@ -477,23 +480,33 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var headphoneRouteConnected = false
     private val outputDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            val previousRouteAtEvent = lastRoutedOutputSnapshot
+            val pauseGenerationAtEvent = outputRoutePauseGeneration
             requestOutputReconfiguration()
             val headsetAdded = addedDevices.any { it.isHeadphoneOrHeadset() }
             val isNewConnection = headsetAdded && !headphoneRouteConnected
             if (headsetAdded) headphoneRouteConnected = true
-            if (isNewConnection) {
-                Handler(Looper.getMainLooper()).post { resumeForHeadphoneConnection() }
-            }
             Handler(Looper.getMainLooper()).postDelayed(
-                { VolumeHandoff.onOutputConnected(this@PlaybackService) },
+                {
+                    handleOutputDeviceChange(previousRouteOverride = previousRouteAtEvent)
+                    if (isNewConnection && outputRoutePauseGeneration == pauseGenerationAtEvent) {
+                        resumeForHeadphoneConnection()
+                    }
+                    VolumeHandoff.onOutputConnected(this@PlaybackService)
+                },
                 1_200L,
             )
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
+            val previousRouteAtEvent = lastRoutedOutputSnapshot
             if (removedDevices.any { it.id == AudioRouting.selectedId.value }) {
                 AudioRouting.forget()
             }
             requestOutputReconfiguration()
+            Handler(Looper.getMainLooper()).postDelayed(
+                { handleOutputDeviceChange(removedDevices, previousRouteAtEvent) },
+                200L,
+            )
             if (removedDevices.any { it.isHeadphoneOrHeadset() }) {
                 Handler(Looper.getMainLooper()).postDelayed({
                     headphoneRouteConnected = audioManager
@@ -614,6 +627,8 @@ class PlaybackService : MediaLibraryService() {
 
     private var configuredFloatOutput = false
     private var outputReconfigureJob: Job? = null
+    @Volatile private var lastRoutedOutputSnapshot: OutputRouteSnapshot? = null
+    @Volatile private var outputRoutePauseGeneration = 0L
     private var lastAudioTrackConfig: AudioSink.AudioTrackConfig? = null
     private var preferredBitPerfectDevice: AudioDeviceInfo? = null
     private var preferredBitPerfectFormat: Triple<Int, Int, Int>? = null
@@ -2266,9 +2281,12 @@ class PlaybackService : MediaLibraryService() {
     private fun buildPlayer(
         chain: PlaybackAudioChain,
         ownsSession: Boolean = true,
-    ): ExoPlayer = ExoPlayer.Builder(this)
+    ): ExoPlayer {
+        wireDownmixCallbacks(chain)
+        return ExoPlayer.Builder(this)
         .setRenderersFactory(
             silenceSkippingRenderers(
+                chain.downmix,
                 chain.spatial,
                 chain.parametricEq,
                 chain.transition,
@@ -2290,6 +2308,7 @@ class PlaybackService : MediaLibraryService() {
         // press before that steps to the previous one.
         .setMaxSeekToPreviousPositionMs(BACK_RESTARTS_AFTER_MS)
         .build()
+    }
 
     private fun newSessionPlayer(target: ExoPlayer) = SessionPlayer(
         target,
@@ -2312,6 +2331,8 @@ class PlaybackService : MediaLibraryService() {
         spareReplayGainPendingMediaId = item.mediaId
         val chain = spareAudioChain
         val bitPerfect = BitPerfectOutput.ready.value
+        chain.downmix.bypassForBitPerfect = bitPerfect
+        chain.downmix.config = AppSettings.currentDownmixConfig()
         chain.dseeHx.sourceMediaId = item.mediaId
         chain.dseeHx.sourceCodec = dseeHxCodecFor(item)
         chain.dseeHx.enabled = AppSettings.dseeHxEnabled.value && !bitPerfect &&
@@ -2323,6 +2344,7 @@ class PlaybackService : MediaLibraryService() {
         applyVolumeBoost(chain)
         chain.resampler.cutoffHz = if (bitPerfect) 0 else AppSettings.resamplerCutoffHz.value
         chain.spatial.enabled = !bitPerfect && AppSettings.spatialAudio.value &&
+            !chain.downmix.isActivelyDownmixing &&
             NerdStats.declaredFormat(item.mediaId)?.isDolbyAtmos != true
         val preventClipping = AppSettings.replayGainPreventClipping.value
         chain.replayGain.gainDb = 0f
@@ -5199,6 +5221,7 @@ class PlaybackService : MediaLibraryService() {
      * `skipSilenceEnabled` keeps driving it as before.
      */
     private fun silenceSkippingRenderers(
+        downmix: MultichannelDownmixAudioProcessor,
         spatial: SpatialAudioProcessor,
         parametricEq: ParametricEqAudioProcessor,
         transition: TransitionFilterProcessor,
@@ -5242,6 +5265,59 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
+        override fun buildAudioRenderers(
+            context: Context,
+            extensionRendererMode: Int,
+            mediaCodecSelector: MediaCodecSelector,
+            enableDecoderFallback: Boolean,
+            audioSink: AudioSink,
+            eventHandler: Handler,
+            eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener,
+            out: ArrayList<Renderer>,
+        ) {
+            // Preserve Media3's extension renderers and every non-codec audio
+            // renderer; only replace its platform codec renderer to capture
+            // the decoder's exact output channel mask.
+            super.buildAudioRenderers(
+                context,
+                extensionRendererMode,
+                mediaCodecSelector,
+                enableDecoderFallback,
+                audioSink,
+                eventHandler,
+                eventListener,
+                out,
+            )
+            val codecRendererIndex = out.indexOfFirst { it is MediaCodecAudioRenderer }
+            if (codecRendererIndex < 0) return
+            val renderer = object : MediaCodecAudioRenderer(
+                context,
+                codecAdapterFactory,
+                mediaCodecSelector,
+                enableDecoderFallback,
+                eventHandler,
+                eventListener,
+                audioSink,
+            ) {
+                override fun onOutputFormatChanged(
+                    format: Format,
+                    outputMediaFormat: android.media.MediaFormat?,
+                ) {
+                    val channelMask = if (
+                        outputMediaFormat != null &&
+                        outputMediaFormat.containsKey(android.media.MediaFormat.KEY_CHANNEL_MASK)
+                    ) {
+                        outputMediaFormat.getInteger(android.media.MediaFormat.KEY_CHANNEL_MASK)
+                    } else {
+                        Format.NO_VALUE
+                    }
+                    downmix.setPendingChannelMask(channelMask)
+                    super.onOutputFormatChanged(format, outputMediaFormat)
+                }
+            }
+            out[codecRendererIndex] = renderer
+        }
+
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
@@ -5261,7 +5337,7 @@ class PlaybackService : MediaLibraryService() {
             )
             .setAudioProcessorChain(
                 FormatAwareAudioProcessorChain(
-                    arrayOf(pioneerMsr, dseeHx, resamplerCutoff, parametricEq, spatial, transition, replayGain, darUpsampler),
+                    arrayOf(downmix, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, spatial, transition, replayGain, darUpsampler),
                     FormatAwareSilenceSkippingAudioProcessor(
                         MIN_SILENCE_US,
                         SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,
@@ -5287,6 +5363,8 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applySettings(player: ExoPlayer, chain: PlaybackAudioChain) {
         val bitPerfect = BitPerfectOutput.ready.value
+        chain.downmix.bypassForBitPerfect = bitPerfect
+        chain.downmix.config = AppSettings.currentDownmixConfig()
         chain.replayGain.normalizationGainDbFor = ::loudnessNormalizationGainDbFor
         chain.replayGain.normalizationBypassed = bitPerfect
         chain.pioneerMsr.outputSupports96kPcm24 = currentOutputSupportsPioneerMsr()
@@ -5304,7 +5382,8 @@ class PlaybackService : MediaLibraryService() {
         applyAudioOffloadPreference(player)
         player.skipSilenceEnabled = effectiveSkipSilence(player.currentMediaItem)
         chain.resampler.cutoffHz = if (bitPerfect) 0 else AppSettings.resamplerCutoffHz.value
-        chain.spatial.enabled = !bitPerfect && AppSettings.spatialAudio.value
+        chain.spatial.enabled = !bitPerfect && AppSettings.spatialAudio.value &&
+            !chain.downmix.isActivelyDownmixing
         chain.parametricEq.setConfig(
             parametricEqConfigFor(player.currentMediaItem),
             balance = AppSettings.equalizerBalance.value,
@@ -5323,6 +5402,24 @@ class PlaybackService : MediaLibraryService() {
         chain.replayGain.volumeBoostDb = if (
             !BitPerfectOutput.ready.value && AppSettings.volumeBoostEnabled.value
         ) AppSettings.volumeBoostDb.value else 0f
+    }
+
+    private fun wireDownmixCallbacks(chain: PlaybackAudioChain) {
+        chain.downmix.isPrimaryChain = chain === activeAudioChain
+        chain.downmix.onAutoHeadroomAdjusted = { preampDb ->
+            if (chain === activeAudioChain) {
+                scope.launch { AppSettings.setMultichannelDownmixPreampDb(preampDb) }
+            }
+        }
+    }
+
+    private fun applyDownmixConfig() {
+        val config = AppSettings.currentDownmixConfig()
+        val bitPerfect = BitPerfectOutput.ready.value
+        listOf(activeAudioChain, spareAudioChain).forEach { chain ->
+            chain.downmix.bypassForBitPerfect = bitPerfect
+            chain.downmix.config = config
+        }
     }
 
     private fun effectivePlaybackSpeed(item: MediaItem?): Float {
@@ -5378,6 +5475,7 @@ class PlaybackService : MediaLibraryService() {
         val preferred = chosen ?: usb.takeIf { AppSettings.preferUsbDac.value }
         eachPlayer { it.setPreferredAudioDevice(preferred) }
         val routedDevice = currentOutputDevice(manager, preferred)
+        observeOutputRoute(routedDevice)
         phoneSpeakerOutputActive = !castPlayback.active &&
             (routedDevice == null || routedDevice.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
         if (!AppSettings.speakerPlaybackAllowed.value && !castPlayback.active &&
@@ -5403,6 +5501,54 @@ class PlaybackService : MediaLibraryService() {
         // BitPerfectOutput owns Android 14's mixer attributes for the lifetime
         // of its transport. The legacy app-wide request would race the
         // per-track sink and could clear its route while it is playing.
+    }
+
+    private fun handleOutputDeviceChange(
+        removedDevices: Array<AudioDeviceInfo> = emptyArray(),
+        previousRouteOverride: OutputRouteSnapshot? = lastRoutedOutputSnapshot,
+    ) {
+        val manager = audioManager ?: return
+        val routedDevice = currentOutputDevice(manager, preferredUsbDevice())
+        val previousRoute = previousRouteOverride
+        val currentRoute = routedDevice?.let { OutputRouteSnapshot(it.id, it.type) }
+        lastRoutedOutputSnapshot = currentRoute
+        val wasRemoved = removedDevices.any { isExternalMediaOutputDeviceType(it.type) }
+        val active = player
+        if (shouldAutoPauseOnOutputRouteChange(
+                castActive = castPlayback.active,
+                isPlayingOrPlayWhenReady = active != null && (active.isPlaying || active.playWhenReady),
+                previousRoute = previousRoute,
+                currentRoute = currentRoute,
+                removedExternalMediaDevice = wasRemoved,
+                pauseOnAnyOutputChange = AppSettings.pauseOnOutputDeviceChange.value,
+            )
+        ) {
+            outputRoutePauseGeneration++
+            if (wasRemoved) VolumeHandoff.onBecomingNoisy(this)
+            crossfade?.cancelTransition()
+            active?.pause()
+            spare?.pause()
+        }
+    }
+
+    private fun observeOutputRoute(device: AudioDeviceInfo?) {
+        val currentRoute = device?.let { OutputRouteSnapshot(it.id, it.type) }
+        val previousRoute = lastRoutedOutputSnapshot
+        lastRoutedOutputSnapshot = currentRoute
+        if (shouldAutoPauseOnOutputRouteChange(
+                castActive = castPlayback.active,
+                isPlayingOrPlayWhenReady = player?.let { it.isPlaying || it.playWhenReady } == true,
+                previousRoute = previousRoute,
+                currentRoute = currentRoute,
+                removedExternalMediaDevice = false,
+                pauseOnAnyOutputChange = AppSettings.pauseOnOutputDeviceChange.value,
+            )
+        ) {
+            outputRoutePauseGeneration++
+            crossfade?.cancelTransition()
+            player?.pause()
+            spare?.pause()
+        }
     }
 
     private fun requestBitPerfectMixerAttributes(config: AudioSink.AudioTrackConfig): Boolean {
@@ -5749,6 +5895,7 @@ class PlaybackService : MediaLibraryService() {
             requestedMode = AppSettings.outputPcmMode.value,
             isPreferredUsbRoute = AppSettings.preferUsbDac.value && usb != null,
             advertisesPcmFloat = usb?.encodings?.contains(AudioFormat.ENCODING_PCM_FLOAT) == true,
+            multichannelDownmixEnabled = AppSettings.multichannelDownmixEnabled.value,
         )
     }
 
@@ -5758,6 +5905,27 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun observeSettings() {
+        scope.launch {
+            AppSettings.multichannelDownmixEnabled.drop(1).collect {
+                requestOutputReconfiguration(forceRebuild = true)
+            }
+        }
+        scope.launch {
+            combine(
+                AppSettings.multichannelDownmixPreampDb,
+                AppSettings.multichannelDownmixMutedChannels,
+                AppSettings.multichannelDownmixSoloChannels,
+                AppSettings.multichannelDownmixAutoHeadroom,
+            ) { preampDb, muted, solo, autoHeadroom ->
+                DownmixConfig(
+                    enabled = AppSettings.multichannelDownmixEnabled.value,
+                    preampDb = preampDb,
+                    mutedChannels = muted,
+                    soloChannels = solo,
+                    autoHeadroom = autoHeadroom,
+                )
+            }.distinctUntilChanged().collect { applyDownmixConfig() }
+        }
         scope.launch {
             combine(AppSettings.volumeBoostEnabled, AppSettings.volumeBoostDb) { enabled, gainDb ->
                 enabled to gainDb
@@ -5874,6 +6042,7 @@ class PlaybackService : MediaLibraryService() {
                 spareAudioChain.resampler.cutoffHz = effectiveCutoff
                 activeAudioChain.replayGain.gainDb = 0f
                 spareAudioChain.replayGain.gainDb = 0f
+                applyDownmixConfig()
                 applySpatialAudioEnabled()
                 updateAdvancedAudioEffects()
                 updateAudioEffectsEnabled()
@@ -6045,11 +6214,13 @@ class PlaybackService : MediaLibraryService() {
     private fun applySpatialAudioEnabled() {
         val enabled = AppSettings.spatialAudio.value &&
             !BitPerfectOutput.ready.value &&
+            !activeAudioChain.downmix.isActivelyDownmixing &&
             !activeTrackIsDolbyAtmos
         activeAudioChain.spatial.enabled = enabled
         val standbyItem = spare?.currentMediaItem
         spareAudioChain.spatial.enabled = AppSettings.spatialAudio.value &&
             !BitPerfectOutput.ready.value &&
+            !spareAudioChain.downmix.isActivelyDownmixing &&
             NerdStats.declaredFormat(standbyItem?.mediaId)?.isDolbyAtmos != true
     }
 
