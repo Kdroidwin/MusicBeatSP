@@ -628,7 +628,8 @@ object AppSettings {
     private val DEFAULT_ARTIST_SLASH_SEPARATOR_EXCEPTIONS = listOf(
         "22/7", "22／7", "AC/CD", "AC/DC", "VISUAL ARTS / Key",
     )
-    private val WIDGET_FONT_FAMILIES = listOf("sans-serif", "serif", "monospace")
+    private val WIDGET_FONT_FAMILIES = listOf("sans-serif", "serif", "monospace", "noto-sans-jp")
+    private val WIDGET_TEXT_COLOR_REGEX = Regex("#[0-9A-F]{6}")
 
     private lateinit var prefs: SharedPreferences
     private lateinit var appContext: Context
@@ -830,6 +831,8 @@ object AppSettings {
     /** Optional home-screen widget typeface override, independent from app typography. */
     val widgetCustomFontEnabled = MutableStateFlow(false)
     val widgetFontFamily = MutableStateFlow("sans-serif")
+    /** Empty means each widget keeps its existing automatic text colour. */
+    val widgetTextColorHex = MutableStateFlow<String?>(null)
     /** Persisted SAF URI used by the optional user-selected image theme. */
     val customThemeImageUri = MutableStateFlow<String?>(null)
     /** Uses the current track artwork for Material accents without recolouring app surfaces. */
@@ -2126,6 +2129,8 @@ object AppSettings {
         widgetCustomFontEnabled.value = prefs.getBoolean(KEY_WIDGET_CUSTOM_FONT_ENABLED, false)
         widgetFontFamily.value = prefs.getString(KEY_WIDGET_FONT_FAMILY, "sans-serif")
             .orEmpty().takeIf { it in WIDGET_FONT_FAMILIES } ?: "sans-serif"
+        widgetTextColorHex.value = prefs.getString(KEY_WIDGET_TEXT_COLOR_HEX, null)
+            ?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.matches(WIDGET_TEXT_COLOR_REGEX) }
         playlistTrackMenuUsesArtworkColor.value = prefs.getBoolean(KEY_PLAYLIST_TRACK_MENU_ARTWORK_COLOR, true)
         playlistPlaybackSettingsUseArtworkColor.value = prefs.getBoolean(KEY_PLAYLIST_PLAYBACK_SETTINGS_ARTWORK_COLOR, true)
         playerTitleFontSizeSp.value = prefs.getFloat(KEY_PLAYER_TITLE_FONT_SIZE_SP, 20f).coerceIn(12f, 36f)
@@ -5497,6 +5502,17 @@ object AppSettings {
         return next
     }
 
+    fun setWidgetTextColorHex(value: String?) {
+        val normalized = value?.trim()?.uppercase(Locale.ROOT)
+            ?.takeIf { it.matches(WIDGET_TEXT_COLOR_REGEX) }
+        widgetTextColorHex.value = normalized
+        if (normalized == null) {
+            prefs.edit().remove(KEY_WIDGET_TEXT_COLOR_HEX).apply()
+        } else {
+            prefs.edit().putString(KEY_WIDGET_TEXT_COLOR_HEX, normalized).apply()
+        }
+    }
+
     fun setSignatureApiUrl(value: String) {
         val normalized = normalizeSignatureApiUrl(value)
         signatureApiUrl.value = normalized
@@ -6541,6 +6557,7 @@ object AppSettings {
     private const val KEY_PLAYER_LYRICS_CUSTOM_FONT_NAME = "player_lyrics_custom_font_name"
     private const val KEY_WIDGET_CUSTOM_FONT_ENABLED = "widget_custom_font_enabled"
     private const val KEY_WIDGET_FONT_FAMILY = "widget_font_family"
+    private const val KEY_WIDGET_TEXT_COLOR_HEX = "widget_text_color_hex"
     private const val KEY_PLAYLIST_TRACK_MENU_ARTWORK_COLOR = "playlist_track_menu_artwork_color"
     private const val KEY_PLAYLIST_PLAYBACK_SETTINGS_ARTWORK_COLOR = "playlist_playback_settings_artwork_color"
     private const val KEY_PLAYER_TITLE_FONT_SIZE_SP = "player_title_font_size_sp"

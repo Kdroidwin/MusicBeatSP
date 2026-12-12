@@ -113,6 +113,7 @@ class MediaWidgetAlbumSquare : AppWidgetProvider() {
                 R.id.widget_album_title,
                 WidgetFont.apply(context, if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played)),
             )
+            WidgetFont.applyTextColor(context, views, R.id.widget_album_title)
             art?.let { views.setImageViewBitmap(R.id.widget_album_art, it) }
             views.setOnClickPendingIntent(R.id.widget_album_root, openPlayer(context))
             views.setImageViewResource(

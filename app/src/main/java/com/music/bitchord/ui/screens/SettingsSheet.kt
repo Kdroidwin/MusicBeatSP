@@ -393,6 +393,7 @@ private fun dedicatedFontSettingsSearchEntries(): List<SettingsSearchEntry> {
                 when (widgetFontFamily) {
                     "serif" -> R.string.widget_font_serif
                     "monospace" -> R.string.widget_font_monospace
+                    "noto-sans-jp" -> R.string.widget_font_noto_sans_jp
                     else -> R.string.widget_font_sans
                 },
             ),
@@ -12365,6 +12366,8 @@ private fun WidgetFontSettingsRows() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val enabled by AppSettings.widgetCustomFontEnabled.collectAsStateWithLifecycle()
     val family by AppSettings.widgetFontFamily.collectAsStateWithLifecycle()
+    val textColorHex by AppSettings.widgetTextColorHex.collectAsStateWithLifecycle()
+    var showTextColorDialog by rememberSaveable { mutableStateOf(false) }
     SettingsRow(
         icon = Icons.Rounded.Language,
         title = stringResource(R.string.widget_custom_font),
@@ -12393,6 +12396,7 @@ private fun WidgetFontSettingsRows() {
                 when (family) {
                     "serif" -> R.string.widget_font_serif
                     "monospace" -> R.string.widget_font_monospace
+                    "noto-sans-jp" -> R.string.widget_font_noto_sans_jp
                     else -> R.string.widget_font_sans
                 },
             ),
@@ -12402,6 +12406,93 @@ private fun WidgetFontSettingsRows() {
             },
         )
     }
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Gradient,
+        title = stringResource(R.string.widget_text_color),
+        subtitle = stringResource(R.string.widget_text_color_subtitle),
+        value = textColorHex ?: stringResource(R.string.widget_text_color_automatic),
+        onClick = { showTextColorDialog = true },
+    )
+    if (showTextColorDialog) {
+        WidgetTextColorEditorDialog(
+            initialColorHex = textColorHex,
+            onDismiss = { showTextColorDialog = false },
+            onSave = { value ->
+                AppSettings.setWidgetTextColorHex(value)
+                com.music.bitchord.widget.MediaWidget.refresh(context)
+                showTextColorDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun WidgetTextColorEditorDialog(
+    initialColorHex: String?,
+    onDismiss: () -> Unit,
+    onSave: (String?) -> Unit,
+) {
+    var draft by remember(initialColorHex) { mutableStateOf(initialColorHex.orEmpty()) }
+    val normalized = draft.trim().uppercase(Locale.ROOT)
+    val isAutomatic = normalized.isEmpty()
+    val validColor = isAutomatic || normalized.matches(Regex("#[0-9A-F]{6}"))
+    val fallbackPreviewColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val previewColor = if (isAutomatic || !validColor) {
+        fallbackPreviewColor
+    } else {
+        runCatching { Color(android.graphics.Color.parseColor(normalized)) }
+            .getOrDefault(fallbackPreviewColor)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.widget_text_color)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    stringResource(R.string.widget_text_color_subtitle),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it.take(16) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.widget_text_color_hex_hint)) },
+                        isError = !validColor,
+                        supportingText = if (!validColor) {
+                            { Text(stringResource(R.string.widget_text_color_hex_invalid)) }
+                        } else null,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(previewColor),
+                    )
+                }
+                if (isAutomatic) {
+                    Text(
+                        stringResource(R.string.widget_text_color_automatic),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = validColor,
+                onClick = { onSave(normalized.takeIf(String::isNotEmpty)) },
+            ) { Text(stringResource(R.string.done)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

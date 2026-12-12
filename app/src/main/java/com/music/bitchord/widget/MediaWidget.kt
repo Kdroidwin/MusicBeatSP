@@ -257,6 +257,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                     R.id.widget_artist,
                     if (snapshot.artist.isBlank()) View.GONE else View.VISIBLE,
                 )
+                WidgetFont.applyTextColor(context, views, R.id.widget_title, R.id.widget_artist)
+            } else {
+                WidgetFont.applyTextColor(context, views, R.id.widget_title)
             }
 
             views.setImageViewResource(

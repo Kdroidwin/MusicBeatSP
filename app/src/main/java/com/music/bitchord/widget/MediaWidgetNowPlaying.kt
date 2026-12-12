@@ -205,6 +205,7 @@ private object NowPlayingWidgetRenderer {
                 else -> "${snapshot.title} - ${snapshot.artist}"
             }),
         )
+        WidgetFont.applyTextColor(context, views, R.id.widget_title)
         views.setImageViewResource(
             R.id.widget_toggle,
             if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,

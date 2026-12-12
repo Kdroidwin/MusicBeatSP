@@ -124,6 +124,7 @@ class MediaWidgetMini : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_mini_artist, WidgetFont.apply(context, snapshot.artist))
                 views.setTextColor(R.id.widget_mini_title, art.foreground)
                 views.setTextColor(R.id.widget_mini_artist, ColorUtils.setAlphaComponent(art.foreground, 205))
+                WidgetFont.applyTextColor(context, views, R.id.widget_mini_title, R.id.widget_mini_artist)
                 views.setImageViewResource(
                     R.id.widget_mini_toggle,
                     if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,

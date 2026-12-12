@@ -125,6 +125,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                     WidgetFont.apply(context, if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played)),
                 )
                 views.setTextColor(R.id.widget_pill_title, DEFAULT_TEXT)
+                WidgetFont.applyTextColor(context, views, R.id.widget_pill_title)
                 views.setImageViewResource(
                     R.id.widget_pill_toggle,
                     if (snapshot.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,

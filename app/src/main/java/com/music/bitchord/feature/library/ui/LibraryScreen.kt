@@ -122,7 +122,6 @@ import com.music.bitchord.feature.library.ui.components.LibraryFilter
 import com.music.bitchord.feature.library.ui.components.LibraryGridContent
 import com.music.bitchord.feature.library.ui.components.LibraryHeaderBar
 import com.music.bitchord.feature.library.ui.components.LibraryListContent
-import com.music.bitchord.feature.library.ui.components.LibraryNewPlaylistMenu
 import com.music.bitchord.feature.localmusic.data.LocalFavoritesStore
 import com.music.bitchord.feature.localmusic.data.M3uImportException
 import com.music.bitchord.feature.localmusic.data.M3uImportFailure
@@ -540,7 +539,6 @@ fun LibraryScreen(
     val collectionGridState = rememberLazyGridState()
     val youtubeCollectionsListState = rememberLazyListState()
     var showCreateDialog by remember { mutableStateOf(false) }
-    var showNewPlaylistMenu by remember { mutableStateOf(false) }
     var preparedM3uImport by remember { mutableStateOf<PreparedM3uImport?>(null) }
     var m3uPlaylistName by remember { mutableStateOf("") }
     var showCreateSmartPlaylistDialog by remember { mutableStateOf(false) }
@@ -1632,7 +1630,7 @@ fun LibraryScreen(
                                 val next = if (libraryViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
                                 AppSettings.setLibraryPlaylistsViewType(next)
                             },
-                            onCreatePlaylist = { showNewPlaylistMenu = true },
+                            onCreatePlaylist = { showCreateDialog = true },
                             smartPlaylistsEnabled = smartPlaylistsEnabled,
                             onCreateSmartPlaylist = { showCreateSmartPlaylistDialog = true },
                             localizeAllLabel = localizeAllLabel,
@@ -1792,7 +1790,7 @@ fun LibraryScreen(
                                 val next = if (downloadedSongsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
                                 AppSettings.setDownloadedSongsViewType(next)
                             },
-                            onCreatePlaylist = { showNewPlaylistMenu = true },
+                            onCreatePlaylist = { showCreateDialog = true },
                             smartPlaylistsEnabled = smartPlaylistsEnabled,
                             onCreateSmartPlaylist = { showCreateSmartPlaylistDialog = true },
                             localizeAllLabel = localizeAllLabel,
@@ -1866,7 +1864,7 @@ fun LibraryScreen(
                                 val next = if (libraryViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
                                 AppSettings.setLibraryPlaylistsViewType(next)
                             },
-                            onCreatePlaylist = { showNewPlaylistMenu = true },
+                            onCreatePlaylist = { showCreateDialog = true },
                             smartPlaylistsEnabled = smartPlaylistsEnabled,
                             onCreateSmartPlaylist = { showCreateSmartPlaylistDialog = true },
                             localizeAllLabel = localizeAllLabel,
@@ -1936,7 +1934,7 @@ fun LibraryScreen(
                                 val next = if (libraryViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
                                 AppSettings.setLibraryPlaylistsViewType(next)
                             },
-                            onCreatePlaylist = { showNewPlaylistMenu = true },
+                            onCreatePlaylist = { showCreateDialog = true },
                             smartPlaylistsEnabled = smartPlaylistsEnabled,
                             onCreateSmartPlaylist = { showCreateSmartPlaylistDialog = true },
                             localizeAllLabel = localizeAllLabel,
@@ -2017,7 +2015,7 @@ fun LibraryScreen(
                             onChangePlaylistLogo = { choosePlaylistLogo(it.id) },
                             onResetPlaylistLogo = { LocalPlaylistStore.setPlaylistLogo(it.id, null) },
                             onMovePlaylist = { playlist, offset -> LocalPlaylistStore.movePlaylist(playlist.id, offset) },
-                            onCreatePlaylist = { showNewPlaylistMenu = true },
+                            onCreatePlaylist = { showCreateDialog = true },
                             librarySongs = songs,
                             smartPlaylistTrackCounts = smartPlaylistTrackCounts,
                             favoriteUsesStar = favoriteUsesStar,
@@ -2055,7 +2053,7 @@ fun LibraryScreen(
                             onChangePlaylistLogo = { choosePlaylistLogo(it.id) },
                             onResetPlaylistLogo = { LocalPlaylistStore.setPlaylistLogo(it.id, null) },
                             onMovePlaylist = { playlist, offset -> LocalPlaylistStore.movePlaylist(playlist.id, offset) },
-                            onCreatePlaylist = { showNewPlaylistMenu = true },
+                            onCreatePlaylist = { showCreateDialog = true },
                             librarySongs = songs,
                             smartPlaylistTrackCounts = smartPlaylistTrackCounts,
                             favoriteUsesStar = favoriteUsesStar,
@@ -2119,15 +2117,11 @@ fun LibraryScreen(
         }
     }
 
-    if (showNewPlaylistMenu) {
-        LibraryNewPlaylistMenu(
+    if (showCreateDialog) {
+        CreatePlaylistDialog(
             frosted = frostedLibraryNewPlaylistMenu,
-            onCreatePlaylist = {
-                showNewPlaylistMenu = false
-                showCreateDialog = true
-            },
             onImportM3u = {
-                showNewPlaylistMenu = false
+                showCreateDialog = false
                 m3uImportPicker.launch(
                     arrayOf(
                         "audio/x-mpegurl",
@@ -2139,12 +2133,6 @@ fun LibraryScreen(
                     ),
                 )
             },
-            onDismiss = { showNewPlaylistMenu = false },
-        )
-    }
-
-    if (showCreateDialog) {
-        CreatePlaylistDialog(
             onConfirm = { name ->
                 LocalPlaylistStore.createPlaylist(name)
                 showCreateDialog = false

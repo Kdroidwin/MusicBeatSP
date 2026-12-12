@@ -112,6 +112,7 @@ class MediaWidgetVinyl : AppWidgetProvider() {
                     WidgetFont.apply(context, if (snapshot.hasTrack) snapshot.title else context.getString(R.string.widget_nothing_played)),
                 )
                 views.setTextViewText(R.id.widget_vinyl_artist, WidgetFont.apply(context, snapshot.artist))
+                WidgetFont.applyTextColor(context, views, R.id.widget_vinyl_title, R.id.widget_vinyl_artist)
                 views.setOnClickPendingIntent(R.id.widget_vinyl_root, openPlayer(context))
                 WidgetOpacity.applyBackground(views, R.id.widget_vinyl_surface)
                 WidgetOpacity.apply(views, R.id.widget_vinyl_root)

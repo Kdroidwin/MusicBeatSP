@@ -106,18 +106,6 @@ fun LibraryFavoritesCard(
                     )
                 }
 
-                Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                    LibraryFavoritesActionsMenu(
-                        hasCover = !customCoverUrl.isNullOrBlank(),
-                        hasLogo = !customLogoUrl.isNullOrBlank(),
-                        onChangeCover = onChangeCover,
-                        onResetCover = onResetCover,
-                        onChangeLogo = onChangeLogo,
-                        onResetLogo = onResetLogo,
-                        onExportM3u = onExportM3u,
-                    )
-                }
-
                 if (showPlayButton && songCount > 0) {
                     IconButton(
                         onClick = onPlay,
@@ -141,21 +129,37 @@ fun LibraryFavoritesCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            if (!customLogoUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = customLogoUrl,
-                    contentDescription = stringResource(R.string.favorites),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.widthIn(max = 150.dp).height(28.dp),
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.favorites),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    if (!customLogoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = customLogoUrl,
+                            contentDescription = stringResource(R.string.favorites),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.widthIn(max = 150.dp).height(28.dp),
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.favorites),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                LibraryFavoritesActionsMenu(
+                    hasCover = !customCoverUrl.isNullOrBlank(),
+                    hasLogo = !customLogoUrl.isNullOrBlank(),
+                    onChangeCover = onChangeCover,
+                    onResetCover = onResetCover,
+                    onChangeLogo = onChangeLogo,
+                    onResetLogo = onResetLogo,
+                    onExportM3u = onExportM3u,
                 )
             }
 
