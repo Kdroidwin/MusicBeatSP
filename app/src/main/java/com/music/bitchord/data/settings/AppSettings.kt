@@ -940,7 +940,7 @@ object AppSettings {
     val hideLocalQuickSearch = MutableStateFlow(false)
     val launcherIcon = MutableStateFlow(LauncherIcon.PINK)
     val frostedQueueManager = MutableStateFlow(true)
-    /** Uses the same base colours as other player menus; off follows the current artwork palette. */
+    /** Follows the active player-menu colour mode; off forces the current artwork palette. */
     val queueManagerUsesOriginalMenuColors = MutableStateFlow(true)
     val frostedPlayerDetails = MutableStateFlow(true)
     /** Master switch for artwork colours on sheets opened from the player. */

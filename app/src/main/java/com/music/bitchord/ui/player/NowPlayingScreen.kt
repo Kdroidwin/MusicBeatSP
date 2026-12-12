@@ -1135,6 +1135,8 @@ fun NowPlayingScreen(
 ) {
     val context = LocalContext.current
     val showVideoAudioVersionButton by AppSettings.showVideoAudioVersionButton.collectAsStateWithLifecycle()
+    val queueManagerUsesOriginalMenuColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
+    val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val haptics = rememberHaptics()
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
@@ -1150,6 +1152,17 @@ fun NowPlayingScreen(
     val artworkPalette = rememberArtworkPalette(displayedArtUrl, dark = true, artPx = ART_PX)
     val playerMenuPalette = LocalPlayerMenuPalette.current
     val popupPalette = playerMenuPalette ?: artworkPalette
+    val queueManagerPalette = when {
+        !queueManagerUsesOriginalMenuColors -> artworkPalette
+        playerMenuPalette != null -> playerMenuPalette
+        playerPopupsUseArtworkColor -> artworkPalette
+        else -> null
+    }
+    val queueManagerArtworkUrl = if (playerMenuPalette != null && queueManagerUsesOriginalMenuColors) {
+        null
+    } else {
+        song.thumbnailUrl
+    }
     val queueRainbowBackdropEnabled by AppSettings.playerQueueRainbowBackdrop.collectAsStateWithLifecycle()
     val queueBackdropColors = if (queueRainbowBackdropEnabled) {
         rememberQueueBackdropColors(queue, song)
@@ -1444,8 +1457,6 @@ fun NowPlayingScreen(
     val animatePlayerPlayPause = playerPlayPauseAnimationEnabled && !reducePlayerAnimations
     val animatePlayerSkip = playerSkipAnimationsEnabled && !reducePlayerAnimations
     val frostedQueueManager by AppSettings.frostedQueueManager.collectAsStateWithLifecycle()
-    val queueManagerUsesOriginalMenuColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
-    val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val redesignedSavedQueueManager by AppSettings.redesignedSavedQueueManager.collectAsStateWithLifecycle()
     val hideSavedQueueHeading by AppSettings.hideSavedQueueHeading.collectAsStateWithLifecycle()
@@ -1713,14 +1724,12 @@ fun NowPlayingScreen(
             hideSavedQueuesHeading = hideSavedQueuesHeading,
             hideManageQueueTitle = hideQueueManagerTitle,
             queues = savedQueues,
-            // Artwork colors are passed only when the user disables the
-            // original player-menu colors option.
-            artworkPalette = if (queueManagerUsesOriginalMenuColors) null else {
-                rememberArtworkPalette(song.thumbnailUrl, dark = true, artPx = ROW_ART_PX)
-            },
-            useOriginalMenuColors = queueManagerUsesOriginalMenuColors,
+            // Match the palette and background path used by the player action
+            // and sleep-timer menus; the independent color switch can still
+            // force the raw current-track artwork palette.
+            artworkPalette = queueManagerPalette,
+            artworkUrl = queueManagerArtworkUrl,
             useFrostedGlass = frostedQueueManager,
-            hazeState = playerHaze,
             currentSongs = queue,
             currentIndex = queueIndex,
             positionMs = positionMs,

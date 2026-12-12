@@ -1413,8 +1413,8 @@
     <string name="hide_collection_top_bar_subtitle">Hide the header only inside an album, artist, or playlist; category labels remain visible</string>
     <string name="hide_floating_collection_controls">Hide floating back and settings buttons</string>
     <string name="hide_floating_collection_controls_subtitle">Hide these buttons only on full-screen album or playlist artwork pages when the collection header is hidden</string>
-    <string name="queue_manager_original_colors">Use the usual menu colors for queue management</string>
-    <string name="queue_manager_original_colors_subtitle">Restore the normal theme colors used by track details and similar menus. Turn off to use album artwork colors. On by default.</string>
+    <string name="queue_manager_original_colors">Match player menu colors</string>
+    <string name="queue_manager_original_colors_subtitle">Follow the same color mode as the player overflow menu and sleep timer. Turn off to always use album artwork colors. On by default.</string>
     <string name="frosted_queue_manager">Use frosted glass for queue management</string>
     <string name="frosted_queue_manager_subtitle">Blur the player behind the selected queue menu colors. On by default.</string>
     <string name="frosted_player_details">Use an album art backdrop for player details</string>
