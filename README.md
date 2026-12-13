@@ -88,6 +88,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Keep the screen awake, independently show or hide the Android status and navigation bars, choose portrait, landscape, or system orientation, and select the tab opened at startup.
 - Select a pink, black, or green launcher icon.
 - Use Japanese translations for the Settings screen and player More menu; additional app languages fall back to English where translations are not available.
+- multichannel downmix
 
 ### Library and playlists
 
@@ -112,6 +113,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Rip audio CDs with a compatible USB optical drive. Configure the available output format, destination, naming, and quality options; the CD source itself is 16-bit/44.1 kHz stereo.
 - Search MusicBrainz for track and release metadata from the tag editor.
 - Music2Emo can optionally analyze local music for Home recommendations. Its roughly 91 MB models are downloaded separately; audio stays on-device. The mobile port omits chord-progression estimation.
+- Shazam
 
 ### Lyrics and artwork
 
