@@ -4,6 +4,7 @@ import com.music.bitchord.R
 import com.music.bitchord.playback.ABRepeatController
 import com.music.bitchord.playback.ABRepeatPhase
 import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.PlayerDeepLink
 import com.music.bitchord.ui.components.ExplicitSongTitle
 
 import android.database.ContentObserver
@@ -1649,6 +1650,13 @@ fun NowPlayingScreen(
     var savedQueueManagerOpen by remember { mutableStateOf(false) }
     var quickSleepTimerOpen by remember { mutableStateOf(false) }
     var audioOutputSheetOpen by remember { mutableStateOf(false) }
+    val requestOutputPicker by PlayerDeepLink.pendingOutputDevices.collectAsStateWithLifecycle()
+    LaunchedEffect(requestOutputPicker) {
+        if (requestOutputPicker) {
+            audioOutputSheetOpen = true
+            PlayerDeepLink.outputDevicesHandled()
+        }
+    }
     var audioPipelineSheetOpen by remember { mutableStateOf(false) }
     var lyricsOpen by remember { mutableStateOf(false) }
     var lyricsLogsOpen by remember { mutableStateOf(false) }

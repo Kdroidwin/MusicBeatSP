@@ -217,13 +217,13 @@
     <string name="widget_album_square_label">正方形アート付き再生ウィジェット</string>
     <string name="widget_mini_label">ミニプレイヤー</string>
     <string name="widget_ios_artwork_label">iOS風アルバムアート</string>
-    <string name="widget_ios_mini_player_label">iOS風ミニプレイヤー</string>
+    <string name="widget_ios_mini_player_label">iOS風ミニプレイヤー（6×3）</string>
     <string name="widget_square_description">再生コントロール付きのアルバムアート（正方形）。</string>
     <string name="widget_wide_description">曲名と再生コントロール付きのアルバムアート（横幅いっぱい）。</string>
     <string name="widget_album_square_description">上部に曲名、中央に正方形のアルバムアート、下部にシャッフルと再生操作を表示します。</string>
     <string name="widget_mini_description">アルバムアート、曲情報、再生操作を表示するコンパクトなミニプレイヤーです。</string>
     <string name="widget_ios_artwork_description">アルバムアートを大きな正方形で表示します。</string>
-    <string name="widget_ios_mini_player_description">アルバムアート、曲情報、再生位置、再生操作を表示するミニプレイヤーです。</string>
+    <string name="widget_ios_mini_player_description">アルバムアート、曲情報、再生位置、再生操作、出力先切り替えを半透明のカードに表示します。</string>
     <string name="widget_pill_label">再生中 4×1（角丸四角アート）</string>
     <string name="widget_pill_description">角丸四角のアルバムアート、曲名、前の曲・再生／一時停止・次の曲の操作を表示します。</string>
     <string name="widget_now_playing_4x1_label">再生中 4×1</string>
@@ -239,6 +239,7 @@
     <string name="widget_next">次へ</string>
     <string name="widget_previous">前へ</string>
     <string name="widget_artwork">アルバムアート</string>
+    <string name="widget_audio_output">再生デバイスを選択</string>
     <string name="widget_nothing_played">まだ何も再生されていません</string>
     <string name="widget_open_bitchord">MusicBeatを開く</string>
     <string name="widget_preview_title">曲名</string>

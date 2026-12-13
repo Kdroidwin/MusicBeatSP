@@ -61,7 +61,7 @@ class MediaWidgetLockMini : AppWidgetProvider() {
     companion object {
         private const val RENDER_TIMEOUT_MS = 7_500L
         private const val DEFAULT_WIDTH_DP = 250
-        private const val DEFAULT_HEIGHT_DP = 110
+        private const val DEFAULT_HEIGHT_DP = 150
         private const val MAX_SURFACE_PX = 1_000
         private const val MAX_ART_CACHE_KB = 1_024
         private const val REQUEST_OPEN_PLAYER = 421
@@ -180,6 +180,10 @@ class MediaWidgetLockMini : AppWidgetProvider() {
                     R.id.widget_ios_mini_next,
                     if (snapshot.hasNext) ALPHA_ENABLED else ALPHA_DISABLED,
                 )
+                views.setImageAlpha(
+                    R.id.widget_ios_mini_waveform,
+                    if (snapshot.isPlaying) ALPHA_ENABLED else ALPHA_DISABLED,
+                )
                 views.setContentDescription(
                     R.id.widget_ios_mini_toggle,
                     context.getString(if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play),
@@ -209,6 +213,7 @@ class MediaWidgetLockMini : AppWidgetProvider() {
                         views.setOnClickPendingIntent(button, openPlayer)
                     }
                 }
+                views.setOnClickPendingIntent(R.id.widget_ios_mini_output, openOutputPicker(context))
 
                 WidgetOpacity.applyBackground(views, R.id.widget_ios_mini_surface)
                 WidgetOpacity.apply(views, R.id.widget_ios_mini_root)
@@ -252,8 +257,8 @@ class MediaWidgetLockMini : AppWidgetProvider() {
                     0f,
                     width.toFloat(),
                     height.toFloat(),
-                    colors.top,
-                    colors.bottom,
+                    ColorUtils.setAlphaComponent(colors.top, 194),
+                    ColorUtils.setAlphaComponent(colors.bottom, 194),
                     Shader.TileMode.CLAMP,
                 )
             }
@@ -264,7 +269,7 @@ class MediaWidgetLockMini : AppWidgetProvider() {
                     0f,
                     0f,
                     height * 0.68f,
-                    intArrayOf(0x38FFFFFF, 0x0FFFFFFF, 0x00FFFFFF),
+                    intArrayOf(0x24FFFFFF, 0x08FFFFFF, 0x00FFFFFF),
                     null,
                     Shader.TileMode.CLAMP,
                 )
@@ -276,7 +281,7 @@ class MediaWidgetLockMini : AppWidgetProvider() {
                 radius,
                 radius,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = ColorUtils.setAlphaComponent(colors.accent, 72)
+                    color = ColorUtils.setAlphaComponent(colors.accent, 48)
                     style = Paint.Style.STROKE
                     strokeWidth = stroke
                 },
@@ -344,6 +349,19 @@ class MediaWidgetLockMini : AppWidgetProvider() {
             )
         }
 
+        private fun openOutputPicker(context: Context): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true)
+                .putExtra(PlayerDeepLink.EXTRA_OPEN_OUTPUT_DEVICES, true)
+            return PendingIntent.getActivity(
+                context,
+                REQUEST_OPEN_OUTPUT_DEVICES,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
         private fun RemoteViews.setImageAlpha(viewId: Int, alpha: Int) {
             setInt(viewId, "setImageAlpha", alpha)
         }
@@ -354,6 +372,7 @@ class MediaWidgetLockMini : AppWidgetProvider() {
             R.id.widget_ios_mini_next,
         )
         private const val PROGRESS_MAX = 1_000
+        private const val REQUEST_OPEN_OUTPUT_DEVICES = 422
 
         private data class Size(val widthPx: Int, val heightPx: Int)
     }

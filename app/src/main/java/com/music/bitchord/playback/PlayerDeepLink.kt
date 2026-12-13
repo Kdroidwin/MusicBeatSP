@@ -22,15 +22,24 @@ object PlayerDeepLink {
 
     /** Set on the widget's artwork intent. Nothing else sets it. */
     const val EXTRA_OPEN_PLAYER = "bitchord.openPlayer"
+    /** Also asks the opened player to show its real output-device picker. */
+    const val EXTRA_OPEN_OUTPUT_DEVICES = "bitchord.openOutputDevices"
 
     private val _pending = MutableStateFlow(false)
+    private val _pendingOutputDevices = MutableStateFlow(false)
 
     /** Whether a request is outstanding. Cleared by [handled]. */
     val pending: StateFlow<Boolean> = _pending.asStateFlow()
+    val pendingOutputDevices: StateFlow<Boolean> = _pendingOutputDevices.asStateFlow()
 
     /** Reads an incoming intent, and reports whether it asked for the player. */
     fun consume(intent: Intent?): Boolean {
-        if (intent == null || !runCatching { intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false) }.getOrDefault(false)) {
+        if (intent == null) return false
+        val openPlayer = runCatching { intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false) }.getOrDefault(false)
+        val openOutputDevices = runCatching {
+            intent.getBooleanExtra(EXTRA_OPEN_OUTPUT_DEVICES, false)
+        }.getOrDefault(false)
+        if (!openPlayer && !openOutputDevices) {
             return false
         }
         // Cleared off the intent as well. A singleTask activity keeps the intent
@@ -38,8 +47,15 @@ object PlayerDeepLink {
         // configuration change — left in place, a widget tap would reopen the
         // sheet each time the device changed theme or font size.
         runCatching { intent.removeExtra(EXTRA_OPEN_PLAYER) }
+        runCatching { intent.removeExtra(EXTRA_OPEN_OUTPUT_DEVICES) }
         _pending.value = true
+        if (openOutputDevices) _pendingOutputDevices.value = true
         return true
+    }
+
+    /** Called only after the player's output-device sheet has been presented. */
+    fun outputDevicesHandled() {
+        _pendingOutputDevices.value = false
     }
 
     /**
