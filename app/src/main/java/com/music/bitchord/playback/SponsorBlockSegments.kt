@@ -62,7 +62,7 @@ internal object SponsorBlockSegments {
                     response.code == 404 -> emptyList()
                     !response.isSuccessful -> error("SponsorBlock HTTP ${response.code}")
                     else -> {
-                        val json = response.body?.peekBody(MAX_RESPONSE_BYTES)?.string().orEmpty()
+                        val json = response.peekBody(MAX_RESPONSE_BYTES).string()
                         val array = JSONArray(json)
                         buildList {
                             for (index in 0 until array.length()) {
