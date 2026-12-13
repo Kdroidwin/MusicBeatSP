@@ -197,6 +197,12 @@ cd MusicBeatSP
 # Offline release APK without the INTERNET permission
 ./gradlew assembleNoInternetRelease
 
+# Android Automotive OS media APK (Standard edition)
+./gradlew assembleStandardAutomotive
+
+# Standard Wear OS companion APK
+./gradlew :wearos:assembleStandardRelease
+
 # OnePlus / OPPO compatibility editions
 ./gradlew assembleQqmusicRelease
 ./gradlew assembleKugouRelease
@@ -205,7 +211,7 @@ cd MusicBeatSP
 ./gradlew assembleDevDebug
 ```
 
-APK files are written to `app/build/outputs/apk/<flavor>/<build-type>/`. Release signing is configured locally through `keystore.properties`; do not commit the keystore or its passwords.
+APK files are written to `app/build/outputs/apk/<flavor>/<build-type>/`. The `automotive` build type is a separate Android Automotive OS media-app APK: it exposes the shared media library service to the car's system UI and excludes the phone launcher UI. It can be requested from Android CI's manual `android-auto` edition (this is for Android Automotive OS direct installs; the Standard phone APK keeps Android Auto projection support). Release signing is configured locally through `keystore.properties`; do not commit the keystore or its passwords.
 
 YouTube Music PoToken support requires `YOUTUBE_PO_TOKEN_API_KEY` in `local.properties` or the build environment. Keep the key out of source control. Android client keys are included in the resulting APK, so restrict them to the intended API and client where possible.
 

@@ -6,14 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       editions:
-        description: APK editions to build
+        description: Choose one APK (android-auto is the AAOS direct-install build)
         required: true
         type: choice
         options:
-          - both
           - standard
           - nointernet
-        default: both
+          - wearos
+          - android-auto
+        default: standard
 
 permissions:
   contents: read
@@ -103,15 +104,23 @@ jobs:
         sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true/' gradle.properties
 
     - name: Build Standard Release APK
-      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'standard'
+      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'standard'
       run: ./gradlew --max-workers=1 assembleStandardRelease --stacktrace
 
     - name: Build NoInternet Release APK
-      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'nointernet'
+      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'nointernet'
       run: ./gradlew --max-workers=1 assembleNoInternetRelease --stacktrace
 
+    - name: Build Wear OS Release APK
+      if: github.event_name == 'workflow_dispatch' && inputs.editions == 'wearos'
+      run: ./gradlew --max-workers=1 :wearos:assembleStandardRelease --stacktrace
+
+    - name: Build Android Automotive OS APK
+      if: github.event_name == 'workflow_dispatch' && inputs.editions == 'android-auto'
+      run: ./gradlew --max-workers=1 assembleStandardAutomotive --stacktrace
+
     - name: Upload Standard APKs
-      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'standard'
+      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'standard'
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: musicbeat-standard-release
@@ -119,9 +128,25 @@ jobs:
         if-no-files-found: error
 
     - name: Upload NoInternet APKs
-      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'both' || inputs.editions == 'nointernet'
+      if: github.event_name != 'workflow_dispatch' || inputs.editions == 'nointernet'
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: musicbeat-nointernet-release
         path: app/build/outputs/apk/noInternet/release/*.apk
+        if-no-files-found: error
+
+    - name: Upload Wear OS APK
+      if: github.event_name == 'workflow_dispatch' && inputs.editions == 'wearos'
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: musicbeat-wearos-standard-release
+        path: wearos/build/outputs/apk/standard/release/*.apk
+        if-no-files-found: error
+
+    - name: Upload Android Automotive OS APK
+      if: github.event_name == 'workflow_dispatch' && inputs.editions == 'android-auto'
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: musicbeat-standard-android-automotive
+        path: app/build/outputs/apk/standard/automotive/*.apk
         if-no-files-found: error
