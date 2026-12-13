@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_artwork_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_lock_art_frame"
+    android:clipToOutline="true"
+    android:padding="6dp">
+
+    <ImageView
+        android:id="@+id/widget_artwork_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_lock_art_inner_frame"
+        android:clipToOutline="true"
+        android:contentDescription="@string/widget_artwork"
+        android:scaleType="centerCrop"
+        android:src="@drawable/widget_lock_art_preview" />
+</FrameLayout>

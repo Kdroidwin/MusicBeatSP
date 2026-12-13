@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="9dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#FF79BCE8"
+                android:centerColor="#FFF0D7D2"
+                android:endColor="#FF78B98E"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item
+        android:width="42dp"
+        android:height="42dp"
+        android:gravity="center"
+        android:drawable="@drawable/widget_lock_music_note" />
+</layer-list>

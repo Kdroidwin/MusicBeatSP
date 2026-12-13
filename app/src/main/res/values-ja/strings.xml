@@ -216,10 +216,14 @@
     <string name="widget_wide_label">再生中 4×2</string>
     <string name="widget_album_square_label">正方形アート付き再生ウィジェット</string>
     <string name="widget_mini_label">ミニプレイヤー</string>
+    <string name="widget_artwork_large_label">大型アルバムアート</string>
+    <string name="widget_lock_mini_label">サムネイル付きミニプレイヤー</string>
     <string name="widget_square_description">再生コントロール付きのアルバムアート（正方形）。</string>
     <string name="widget_wide_description">曲名と再生コントロール付きのアルバムアート（横幅いっぱい）。</string>
     <string name="widget_album_square_description">上部に曲名、中央に正方形のアルバムアート、下部にシャッフルと再生操作を表示します。</string>
     <string name="widget_mini_description">アルバムアート、曲情報、再生操作を表示するコンパクトなミニプレイヤーです。</string>
+    <string name="widget_artwork_large_description">大きな正方形のアルバムアートを表示します。タップするとプレイヤーを開きます。</string>
+    <string name="widget_lock_mini_description">アルバムアートのサムネイル、曲情報、再生位置、前の曲・再生／一時停止・次の曲の操作を表示します。</string>
     <string name="widget_pill_label">再生中 4×1（角丸四角アート）</string>
     <string name="widget_pill_description">角丸四角のアルバムアート、曲名、前の曲・再生／一時停止・次の曲の操作を表示します。</string>
     <string name="widget_now_playing_4x1_label">再生中 4×1</string>
