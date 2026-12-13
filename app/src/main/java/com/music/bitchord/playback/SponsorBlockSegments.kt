@@ -2,7 +2,9 @@ package com.music.bitchord.playback
 
 import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
 import androidx.media3.common.MediaItem
+import com.music.bitchord.data.settings.SponsorBlockCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -41,19 +43,25 @@ internal object SponsorBlockSegments {
         return id.takeIf { item.mediaId == it }
     }
 
-    suspend fun segments(videoId: String): List<Segment> = withContext(Dispatchers.IO) {
+    suspend fun segments(videoId: String, selectedCategories: Set<String>): List<Segment> = withContext(Dispatchers.IO) {
         val id = videoId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return@withContext emptyList()
+        val categories = selectedCategories
+            .filter { it in SponsorBlockCategory.apiValues }
+            .distinct()
+            .sorted()
+        if (categories.isEmpty()) return@withContext emptyList()
+        val cacheKey = "$id:${categories.joinToString(",")}"
         val now = SystemClock.elapsedRealtime()
         val cached = synchronized(cache) {
-            cache[id]?.takeIf { now - it.savedAtMs < it.ttlMs }?.segments
+            cache[cacheKey]?.takeIf { now - it.savedAtMs < it.ttlMs }?.segments
         }
         if (cached != null) return@withContext cached
 
-        val categories = JSONArray().put("sponsor").put("selfpromo").toString()
+        val categoryParameter = JSONArray().apply { categories.forEach { put(it) } }.toString()
         val url = Uri.parse("https://sponsor.ajay.app/api/skipSegments")
             .buildUpon()
             .appendQueryParameter("videoID", id)
-            .appendQueryParameter("categories", categories)
+            .appendQueryParameter("categories", categoryParameter)
             .build()
             .toString()
         val parsed = runCatching {
@@ -68,7 +76,7 @@ internal object SponsorBlockSegments {
                             for (index in 0 until array.length()) {
                                 val row = array.optJSONObject(index) ?: continue
                                 if (row.optString("actionType", "skip") != "skip") continue
-                                if (row.optString("category") !in setOf("sponsor", "selfpromo")) continue
+                                if (row.optString("category") !in categories) continue
                                 val times = row.optJSONArray("segment") ?: continue
                                 if (times.length() < 2) continue
                                 val start = times.optDouble(0, Double.NaN)
@@ -82,8 +90,11 @@ internal object SponsorBlockSegments {
             }
         }
         val segments = parsed.getOrDefault(emptyList())
+        parsed.exceptionOrNull()?.let { failure ->
+            Log.w("BitChord", "SponsorBlock segment lookup failed", failure)
+        }
         synchronized(cache) {
-            cache[id] = Cached(
+            cache[cacheKey] = Cached(
                 savedAtMs = SystemClock.elapsedRealtime(),
                 ttlMs = if (parsed.isSuccess) CACHE_TTL_MS else ERROR_TTL_MS,
                 segments = segments,

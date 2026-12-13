@@ -1138,7 +1138,7 @@ object AppSettings {
     val hidePlayerControlHighlightCircles = MutableStateFlow(false)
     /** Integrates other apps' media sessions only after the user enables it. */
     val externalMediaControlEnabled = MutableStateFlow(false)
-    /** Hides the playback media notification while leaving the in-app session connected. */
+    /** Replaces exposed system media metadata with a fixed classical identity. */
     val privateMediaControlMode = MutableStateFlow(false)
     /** Spotify Web API and official-app playback integration is opt-in. */
     val spotifyIntegrationEnabled = MutableStateFlow(false)
@@ -1283,8 +1283,10 @@ object AppSettings {
     val youtubeMusicSearchDefault = MutableStateFlow(false)
     /** Include ordinary YouTube video uploads among YouTube Music search results. */
     val includeYoutubeMusicVideosInSearch = MutableStateFlow(true)
-    /** Requests SponsorBlock segments only for remotely streamed YouTube tracks. */
+    /** Requests SponsorBlock segments only for YouTube-origin tracks. */
     val sponsorBlockEnabled = MutableStateFlow(false)
+    /** SponsorBlock segment categories selected for automatic skipping. */
+    val sponsorBlockCategories = MutableStateFlow(SponsorBlockCategory.defaultSelection)
 
     /** Whether an app-managed YouTube Music request may leave this device. */
     val youtubeMusicNetworkAllowed: Boolean
@@ -2460,6 +2462,11 @@ object AppSettings {
         youtubeMusicSearchDefault.value = prefs.getBoolean(KEY_YOUTUBE_MUSIC_SEARCH_DEFAULT, false)
         includeYoutubeMusicVideosInSearch.value = prefs.getBoolean(KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH, true)
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
+        sponsorBlockCategories.value = prefs.getStringSet(KEY_SPONSOR_BLOCK_CATEGORIES, null)
+            ?.filterTo(linkedSetOf()) { it in SponsorBlockCategory.apiValues }
+            ?: SponsorBlockCategory.defaultSelection.also { defaults ->
+                prefs.edit().putStringSet(KEY_SPONSOR_BLOCK_CATEGORIES, defaults.toMutableSet()).apply()
+            }
         if (wasYoutubeMusicEnabled && !youtubeMusicEnabled.value) Http.cancelYoutubeMusicRequests()
         if (!wasOffline && offlineMode.value) Http.cancelAllNetworkRequests()
         hideLosslessLabel.value = prefs.getBoolean(KEY_HIDE_LOSSLESS_LABEL, false)
@@ -4893,6 +4900,12 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SPONSOR_BLOCK_ENABLED, value).apply()
     }
 
+    fun setSponsorBlockCategories(value: Set<String>) {
+        val normalized = value.filterTo(linkedSetOf()) { it in SponsorBlockCategory.apiValues }
+        sponsorBlockCategories.value = normalized
+        prefs.edit().putStringSet(KEY_SPONSOR_BLOCK_CATEGORIES, normalized.toMutableSet()).apply()
+    }
+
     fun setHideLosslessLabel(value: Boolean) {
         hideLosslessLabel.value = value
         prefs.edit().putBoolean(KEY_HIDE_LOSSLESS_LABEL, value).apply()
@@ -6911,6 +6924,7 @@ object AppSettings {
     private const val KEY_YOUTUBE_MUSIC_SEARCH_DEFAULT = "youtube_music_search_default"
     private const val KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH = "include_youtube_music_videos_in_search"
     private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
+    private const val KEY_SPONSOR_BLOCK_CATEGORIES = "sponsor_block_categories"
     private const val KEY_HIDE_LOSSLESS_LABEL = "hide_lossless_label"
     private const val KEY_SHOW_TRACK_DURATION_INSTEAD_OF_REMAINING = "show_track_duration_instead_of_remaining"
     private const val KEY_POPUP_EXTERNAL_AUDIO_PLAYER = "popup_external_audio_player"

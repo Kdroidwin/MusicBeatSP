@@ -194,6 +194,7 @@ import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.SponsorBlockCategory
 import com.music.bitchord.data.settings.DownloadStorageMode
 import com.music.bitchord.data.settings.HeadphoneBurnInSource
 import com.music.bitchord.data.settings.BluetoothButtonAction
@@ -2306,25 +2307,69 @@ private fun PrivateMediaControlModeSettingsRow() {
     )
 }
 
+private fun sponsorBlockCategoryTitleRes(category: SponsorBlockCategory): Int = when (category) {
+    SponsorBlockCategory.SPONSOR -> R.string.sponsorblock_category_sponsor
+    SponsorBlockCategory.SELF_PROMOTION -> R.string.sponsorblock_category_self_promotion
+    SponsorBlockCategory.INTERACTION -> R.string.sponsorblock_category_interaction
+    SponsorBlockCategory.INTRO -> R.string.sponsorblock_category_intro
+    SponsorBlockCategory.OUTRO -> R.string.sponsorblock_category_outro
+    SponsorBlockCategory.PREVIEW -> R.string.sponsorblock_category_preview
+    SponsorBlockCategory.MUSIC_OFF_TOPIC -> R.string.sponsorblock_category_music_off_topic
+    SponsorBlockCategory.FILLER -> R.string.sponsorblock_category_filler
+}
+
 @Composable
-private fun SponsorBlockSettingsRow() {
+private fun SponsorBlockSettingsGroup() {
     val enabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
-    SettingsRow(
-        icon = Icons.Rounded.FastForward,
-        title = stringResource(R.string.sponsorblock_enabled),
-        subtitle = stringResource(R.string.sponsorblock_enabled_subtitle),
-        trailing = {
-            Switch(
-                checked = enabled,
-                onCheckedChange = AppSettings::setSponsorBlockEnabled,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
+    val selectedCategories by AppSettings.sponsorBlockCategories.collectAsStateWithLifecycle()
+    SettingsGroup(
+        header = stringResource(R.string.sponsorblock_settings_title),
+        footer = stringResource(R.string.sponsorblock_settings_footer),
+    ) {
+        SettingsRow(
+            icon = Icons.Rounded.FastForward,
+            title = stringResource(R.string.sponsorblock_enabled),
+            subtitle = stringResource(R.string.sponsorblock_enabled_subtitle),
+            trailing = {
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = AppSettings::setSponsorBlockEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        checkedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+            },
+            onClick = { AppSettings.setSponsorBlockEnabled(!enabled) },
+        )
+        SponsorBlockCategory.entries.forEach { category ->
+            RowDivider()
+            val checked = category.apiValue in selectedCategories
+            SettingsRow(
+                icon = Icons.Rounded.FastForward,
+                title = stringResource(sponsorBlockCategoryTitleRes(category)),
+                trailing = {
+                    Switch(
+                        checked = checked,
+                        onCheckedChange = { isChecked ->
+                            val updated = if (isChecked) selectedCategories + category.apiValue
+                            else selectedCategories - category.apiValue
+                            AppSettings.setSponsorBlockCategories(updated)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = {
+                    val updated = if (checked) selectedCategories - category.apiValue
+                    else selectedCategories + category.apiValue
+                    AppSettings.setSponsorBlockCategories(updated)
+                },
             )
-        },
-        onClick = { AppSettings.setSponsorBlockEnabled(!enabled) },
-    )
+        }
+    }
 }
 
 @Composable
@@ -2374,21 +2419,43 @@ private fun MainNavigationLucideIconSettingsRows() {
 @Composable
 private fun privateMediaAndSponsorBlockSearchEntries(): List<SettingsSearchEntry> {
     val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
+    val sponsorBlockCategories by AppSettings.sponsorBlockCategories.collectAsStateWithLifecycle()
     val privateMediaControlMode by AppSettings.privateMediaControlMode.collectAsStateWithLifecycle()
-    return listOf(
-        SettingsSearchEntry(
+    return buildList {
+        add(SettingsSearchEntry(
             stringResource(R.string.sponsorblock_enabled),
             stringResource(R.string.sponsorblock_enabled_subtitle),
             listOf("sponsorblock", "sponsor", "youtube sponsor", "skip sponsor", "広告", "スポンサー", "スキップ"),
             sponsorBlockEnabled,
-        ) { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) },
-        SettingsSearchEntry(
+        ) { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) })
+        SponsorBlockCategory.entries.forEach { category ->
+            val categoryName = stringResource(sponsorBlockCategoryTitleRes(category))
+            add(
+                SettingsSearchEntry(
+                    title = stringResource(R.string.sponsorblock_category_search_title, categoryName),
+                    subtitle = stringResource(R.string.sponsorblock_settings_footer),
+                    keywords = listOf(
+                        "sponsorblock", "skip", "segment", category.apiValue,
+                        "スポンサー", "スキップ", categoryName,
+                    ),
+                    checked = category.apiValue in sponsorBlockCategories,
+                    activate = {
+                        val current = AppSettings.sponsorBlockCategories.value
+                        AppSettings.setSponsorBlockCategories(
+                            if (category.apiValue in current) current - category.apiValue
+                            else current + category.apiValue,
+                        )
+                    },
+                ),
+            )
+        }
+        add(SettingsSearchEntry(
             stringResource(R.string.private_media_control_mode),
             stringResource(R.string.private_media_control_mode_subtitle),
             listOf("private media", "media control", "notification", "media notification", "プライベート", "メディアコントロール", "通知"),
             privateMediaControlMode,
-        ) { AppSettings.setPrivateMediaControlMode(!privateMediaControlMode) },
-    )
+        ) { AppSettings.setPrivateMediaControlMode(!privateMediaControlMode) })
+    }
 }
 
 /**
@@ -9554,8 +9621,6 @@ fun SettingsScreen(
                 },
             )
             RowDivider()
-            SponsorBlockSettingsRow()
-            RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.MusicNote,
                 title = stringResource(R.string.in_app_video_playback),
@@ -9670,6 +9735,8 @@ fun SettingsScreen(
                 onClick = { AppSettings.setShowLyricsLogs(!showLyricsLogs) },
             )
         }
+
+        SponsorBlockSettingsGroup()
 
         Text(
             text = buildAnnotatedString {

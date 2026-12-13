@@ -73,7 +73,6 @@ import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
-import androidx.core.app.NotificationCompat
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -159,6 +158,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -1539,29 +1539,13 @@ class PlaybackService : MediaLibraryService() {
                 actionFactory: MediaNotification.ActionFactory,
                 onNotificationChangedCallback: MediaNotification.Provider.Callback,
             ): MediaNotification {
-                if (!AppSettings.privateMediaControlMode.value) {
-                    return defaultMediaNotificationProvider.createNotification(
-                        mediaSession,
-                        customLayout,
-                        actionFactory,
-                        onNotificationChangedCallback,
-                    )
-                }
-                // Keep the foreground-service notification required for stable
-                // background playback, but strip media style, track metadata,
-                // artwork, and transport actions in private mode.
-                val notification = NotificationCompat.Builder(this@PlaybackService, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_notification_logo)
-                    .setContentTitle(getString(R.string.private_media_control_notification))
-                    .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                    .setVisibility(NotificationCompat.VISIBILITY_SECRET)
-                    .setSilent(true)
-                    .setOnlyAlertOnce(true)
-                    .setOngoing(true)
-                    .build()
-                return MediaNotification(
-                    DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
-                    notification,
+                // SessionPlayer substitutes a fixed classical identity in private
+                // mode, so the normal notification can keep its playback controls.
+                return defaultMediaNotificationProvider.createNotification(
+                    mediaSession,
+                    customLayout,
+                    actionFactory,
+                    onNotificationChangedCallback,
                 )
             }
 
@@ -1931,9 +1915,11 @@ class PlaybackService : MediaLibraryService() {
         mediaSession?.setCustomLayout(notificationButtons())
         scope.launch {
             AppSettings.privateMediaControlMode.collectLatest {
-                // Keep the MediaSession alive for the app, Bluetooth, Wear OS and Auto;
-                // only the notification surface is suppressed by the override below.
+                // Refresh all active system media surfaces when the displayed
+                // identity changes; audio and the in-app song metadata stay real.
+                (mediaSession?.player as? SessionPlayer)?.refreshDisplayedMetadata()
                 triggerNotificationUpdate()
+                publishWidgetState()
             }
         }
         observeSponsorBlock()
@@ -1951,70 +1937,101 @@ class PlaybackService : MediaLibraryService() {
 
     private fun observeSponsorBlock() {
         scope.launch {
-            AppSettings.sponsorBlockEnabled.collectLatest { enabled ->
-                if (!enabled || AppSettings.offlineMode.value ||
+            combine(
+                AppSettings.sponsorBlockEnabled,
+                AppSettings.sponsorBlockCategories,
+                AppSettings.offlineMode,
+            ) { enabled, categories, offline -> Triple(enabled, categories, offline) }
+                .collectLatest { (enabled, categories, offline) ->
+                if (!enabled || categories.isEmpty() || offline ||
                     BuildConfig.APPLICATION_ID.endsWith(".nointernet")
                 ) return@collectLatest
 
-                var observedItemId: String? = null
-                var segments: List<SponsorBlockSegments.Segment> = emptyList()
-                var skippedSegmentKey: String? = null
-                while (isActive) {
-                    if (AppSettings.offlineMode.value ||
-                        BuildConfig.APPLICATION_ID.endsWith(".nointernet")
-                    ) {
-                        observedItemId = null
-                        segments = emptyList()
-                        skippedSegmentKey = null
-                        delay(750L)
-                        continue
-                    }
-                    val active = player
-                    val item = active?.currentMediaItem
-                    val videoId = item?.let(SponsorBlockSegments::youtubeVideoId)
-                    val mediaId = item?.mediaId
-                    val itemUri = item?.localConfiguration?.uri
-                    // A YouTube-origin item can be served by a preferred source
-                    // or a later quality upgrade. Sponsor timestamps must only
-                    // be applied when the stream actually comes from YouTube.
-                    val youtubeStreamSelected = videoId != null && itemUri != null &&
-                        StreamChoice.of(videoId) != null &&
-                        !StreamChoice.isSubstitute(videoId) &&
-                        QualityUpgrade.forcedStream(itemUri) == null
-                    if (active == null || item == null || videoId == null || mediaId == null || !youtubeStreamSelected) {
-                        observedItemId = null
-                        segments = emptyList()
-                        skippedSegmentKey = null
-                        delay(750L)
-                        continue
-                    }
-
-                    if (observedItemId != mediaId) {
-                        if (!active.isPlaying) {
+                coroutineScope {
+                    var observedItemId: String? = null
+                    var lookup: kotlinx.coroutines.Deferred<List<SponsorBlockSegments.Segment>>? = null
+                    var segments: List<SponsorBlockSegments.Segment> = emptyList()
+                    var skippedSegmentKey: String? = null
+                    while (isActive) {
+                        if (AppSettings.offlineMode.value ||
+                            BuildConfig.APPLICATION_ID.endsWith(".nointernet")
+                        ) {
+                            lookup?.cancel()
+                            lookup = null
+                            observedItemId = null
+                            segments = emptyList()
+                            skippedSegmentKey = null
                             delay(750L)
                             continue
                         }
-                        observedItemId = mediaId
-                        skippedSegmentKey = null
-                        segments = SponsorBlockSegments.segments(videoId)
-                    }
 
-                    if (active.isPlaying && player === active && active.currentMediaItem?.mediaId == mediaId) {
-                        val positionMs = active.currentPosition.coerceAtLeast(0L)
-                        val targetSegment = segments.firstOrNull { segment ->
-                            val key = "$mediaId:${segment.startMs}"
-                            positionMs >= segment.startMs && positionMs < segment.endMs - 100L &&
-                                key != skippedSegmentKey
-                        }
-                        if (targetSegment != null && active.currentMediaItem?.mediaId == mediaId) {
-                            skippedSegmentKey = "$mediaId:${targetSegment.startMs}"
-                            active.seekTo(active.currentMediaItemIndex, targetSegment.endMs + 80L)
-                        }
-                        if (segments.none { positionMs in it.startMs until it.endMs }) {
+                        val active = player
+                        val item = active?.currentMediaItem
+                        val videoId = item?.let(SponsorBlockSegments::youtubeVideoId)
+                        val mediaId = item?.mediaId
+                        val itemUri = item?.localConfiguration?.uri
+                        if (active == null || item == null || videoId == null || mediaId == null) {
+                            lookup?.cancel()
+                            lookup = null
+                            observedItemId = null
+                            segments = emptyList()
                             skippedSegmentKey = null
+                            delay(750L)
+                            continue
                         }
+
+                        if (observedItemId != mediaId) {
+                            lookup?.cancel()
+                            observedItemId = mediaId
+                            skippedSegmentKey = null
+                            segments = emptyList()
+                            // Fetch as soon as the YouTube item enters the player,
+                            // while it is buffering. Waiting for isPlaying here
+                            // used to miss short intro segments before the API reply.
+                            lookup = async(Dispatchers.IO) {
+                                SponsorBlockSegments.segments(videoId, categories)
+                            }
+                        }
+
+                        lookup?.takeIf { it.isCompleted }?.let { completed ->
+                            segments = try {
+                                completed.await()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                Log.w("BitChord", "SponsorBlock segment lookup failed", failure)
+                                emptyList()
+                            }
+                            lookup = null
+                        }
+
+                        // A YouTube-origin item can be served by a preferred
+                        // source or a quality upgrade. Fetching is harmless, but
+                        // apply timestamps only to the original YouTube stream.
+                        val youtubeStreamSelected = itemUri != null &&
+                            StreamChoice.of(videoId) != null &&
+                            !StreamChoice.isSubstitute(videoId) &&
+                            QualityUpgrade.forcedStream(itemUri) == null
+                        if (youtubeStreamSelected && segments.isNotEmpty() &&
+                            active.isPlaying && player === active &&
+                            active.currentMediaItem?.mediaId == mediaId
+                        ) {
+                            val positionMs = active.currentPosition.coerceAtLeast(0L)
+                            val targetSegment = segments.firstOrNull { segment ->
+                                val key = "$mediaId:${segment.startMs}"
+                                positionMs >= segment.startMs && positionMs < segment.endMs - 100L &&
+                                    key != skippedSegmentKey
+                            }
+                            if (targetSegment != null && active.currentMediaItem?.mediaId == mediaId) {
+                                skippedSegmentKey = "$mediaId:${targetSegment.startMs}"
+                                active.seekTo(active.currentMediaItemIndex, targetSegment.endMs + 80L)
+                            }
+                            if (segments.none { positionMs in it.startMs until it.endMs }) {
+                                skippedSegmentKey = null
+                            }
+                        }
+                        delay(if (active.isPlaying) 100L else 350L)
                     }
-                    delay(if (active.isPlaying) 250L else 750L)
                 }
             }
         }
@@ -2441,6 +2458,7 @@ class PlaybackService : MediaLibraryService() {
     private fun newSessionPlayer(target: ExoPlayer) = SessionPlayer(
         target,
         { lastPublishedSubtitle },
+        ::privateClassicalMetadata,
         ::canStartPlaybackAtCurrentVolume,
         ::prepareReplayGainBeforePlayback,
         { savePlaybackState(target) },
@@ -2449,6 +2467,16 @@ class PlaybackService : MediaLibraryService() {
         ::closeLocalCastServers,
         onBeforeManualNavigation = { crossfade?.cancelTransition() },
     )
+
+    private fun privateClassicalMetadata(): MediaMetadata = MediaMetadata.Builder()
+        .setTitle(getString(R.string.private_media_classical_title))
+        .setArtist(getString(R.string.private_media_classical_artist))
+        .setAlbumTitle(getString(R.string.private_media_classical_album))
+        .setArtworkUri(Uri.parse("android.resource://$packageName/${R.drawable.private_classical_art}"))
+        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        .setIsPlayable(true)
+        .setIsBrowsable(false)
+        .build()
 
     /** Configure the silent peer before it starts rendering the incoming file. */
     private fun prepareCrossfadeIncoming(item: MediaItem) {
@@ -5037,11 +5065,12 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return
         val song = exoPlayer.currentMediaItem?.toSong() ?: return
         val reported: Player = mediaSession?.player ?: exoPlayer
+        val privateMetadata = if (AppSettings.privateMediaControlMode.value) privateClassicalMetadata() else null
         val snapshot = MediaWidgetSnapshot(
                 mediaId = song.videoId,
-                title = song.title,
-                artist = song.artist,
-                artworkUrl = song.thumbnailUrl,
+                title = privateMetadata?.title?.toString() ?: song.title,
+                artist = privateMetadata?.artist?.toString() ?: song.artist,
+                artworkUrl = privateMetadata?.artworkUri?.toString() ?: song.thumbnailUrl,
                 // playWhenReady, not isPlaying — see MediaWidgetSnapshot.isPlaying.
                 isPlaying = playing ?: reported.playWhenReady,
                 hasPrevious = exoPlayer.hasPreviousMediaItem(),
@@ -7050,6 +7079,7 @@ class PlaybackService : MediaLibraryService() {
     private class SessionPlayer(
         private val localPlayer: ExoPlayer,
         private val getSubtitle: () -> String?,
+        private val getPrivateClassicalMetadata: () -> MediaMetadata,
         private val canStartPlayback: () -> Boolean,
         private val preparePlaybackWithReplayGain: (ExoPlayer) -> Boolean,
         private val beforeStop: () -> Unit,
@@ -7191,12 +7221,25 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun getMediaMetadata(): MediaMetadata {
+            if (AppSettings.privateMediaControlMode.value) return getPrivateClassicalMetadata()
             val base = wrappedPlayer.mediaMetadata
             val subtitle = getSubtitle()
             return if (!subtitle.isNullOrBlank()) {
                 base.buildUpon().setSubtitle(subtitle).build()
             } else {
                 base
+            }
+        }
+
+        /** Pushes a metadata-only change when private display is toggled mid-track. */
+        fun refreshDisplayedMetadata() {
+            val metadata = mediaMetadata
+            listeners.forEach { it.onMediaMetadataChanged(metadata) }
+            listeners.forEach {
+                it.onEvents(
+                    this,
+                    Player.Events(FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build()),
+                )
             }
         }
 

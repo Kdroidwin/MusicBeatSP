@@ -146,7 +146,11 @@ object WearBridge {
         }
         last = Playing(
             snapshot = snapshot,
-            album = player.currentMediaItem?.mediaMetadata?.albumTitle?.toString(),
+            album = if (AppSettings.privateMediaControlMode.value) {
+                context.getString(com.music.bitchord.R.string.private_media_classical_album)
+            } else {
+                player.mediaMetadata.albumTitle?.toString()
+            },
             playing = playing ?: player.playWhenReady,
             // A service being torn down still reports isPlaying for a moment.
             advancing = playing != false && player.isPlaying,
