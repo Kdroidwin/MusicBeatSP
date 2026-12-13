@@ -243,14 +243,10 @@
     <string name="widget_wide_label">Now playing 4×2</string>
     <string name="widget_album_square_label">Now playing with square cover</string>
     <string name="widget_mini_label">Mini player</string>
-    <string name="widget_artwork_large_label">Large album art</string>
-    <string name="widget_lock_mini_label">Thumbnail mini-player</string>
     <string name="widget_square_description">Album art with playback controls, in a square.</string>
     <string name="widget_wide_description">Album art with the track and playback controls, full width.</string>
     <string name="widget_album_square_description">Track title above square album art, with shuffle and playback controls below.</string>
     <string name="widget_mini_description">A compact mini player with album art, track details, and playback controls.</string>
-    <string name="widget_artwork_large_description">A large square album cover. Tap it to open the player.</string>
-    <string name="widget_lock_mini_description">A compact card with album thumbnail, track details, progress, and playback controls.</string>
     <string name="widget_pill_label">Now playing 4×1 (rounded-square cover)</string>
     <string name="widget_pill_description">A rounded-square cover with the current title and previous, play or pause, and next controls.</string>
     <string name="widget_now_playing_4x1_label">Now playing 4×1</string>

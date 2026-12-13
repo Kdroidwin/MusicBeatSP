@@ -37,8 +37,6 @@ internal data class MediaWidgetSnapshot(
     val shuffleEnabled: Boolean = false,
     val isLiked: Boolean = false,
     val canLike: Boolean = false,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
 ) {
     /** Whether there is a track to draw at all. */
     val hasTrack: Boolean get() = mediaId != null
@@ -68,8 +66,6 @@ internal data class MediaWidgetSnapshot(
                 .putBoolean(KEY_SHUFFLE_ENABLED, snapshot.shuffleEnabled)
                 .putBoolean(KEY_LIKED, snapshot.isLiked)
                 .putBoolean(KEY_CAN_LIKE, snapshot.canLike)
-                .putLong(KEY_POSITION_MS, snapshot.positionMs.coerceAtLeast(0L))
-                .putLong(KEY_DURATION_MS, snapshot.durationMs.coerceAtLeast(0L))
                 .apply()
         }
 
@@ -89,8 +85,6 @@ internal data class MediaWidgetSnapshot(
                     shuffleEnabled = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false),
                     isLiked = prefs.getBoolean(KEY_LIKED, false),
                     canLike = prefs.getBoolean(KEY_CAN_LIKE, false),
-                    positionMs = prefs.getLong(KEY_POSITION_MS, 0L).coerceAtLeast(0L),
-                    durationMs = prefs.getLong(KEY_DURATION_MS, 0L).coerceAtLeast(0L),
                 )
             }
             return EMPTY
@@ -109,7 +103,5 @@ internal data class MediaWidgetSnapshot(
         private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
         private const val KEY_LIKED = "liked"
         private const val KEY_CAN_LIKE = "can_like"
-        private const val KEY_POSITION_MS = "position_ms"
-        private const val KEY_DURATION_MS = "duration_ms"
     }
 }

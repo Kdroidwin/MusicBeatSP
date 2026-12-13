@@ -131,7 +131,6 @@ import com.music.bitchord.data.webdav.WebDavConfig
 import com.music.bitchord.data.smb.SmbConfig
 import com.music.bitchord.widget.MediaWidget
 import com.music.bitchord.widget.MediaWidgetSnapshot
-import com.music.bitchord.widget.MediaWidgetLockMini
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
 import com.music.bitchord.playback.cast.CastSink
@@ -4922,8 +4921,6 @@ class PlaybackService : MediaLibraryService() {
                 shuffleEnabled = exoPlayer.shuffleModeEnabled,
                 isLiked = LikeState.overrides.value[song.videoId] == LikeStatus.LIKE,
                 canLike = song.localUri == null && com.music.bitchord.data.innertube.Innertube.cookie != null,
-                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
-                durationMs = exoPlayer.duration.coerceAtLeast(0L),
             )
         MediaWidgetSnapshot.save(this, snapshot)
         MediaWidget.refresh(this)
@@ -5080,11 +5077,6 @@ class PlaybackService : MediaLibraryService() {
                     continue
                 }
                 if (player != null && player.isPlaying) {
-                    MediaWidgetLockMini.refreshProgress(
-                        this@PlaybackService,
-                        player.currentPosition.coerceAtLeast(0L),
-                        player.duration.coerceAtLeast(0L),
-                    )
                     if (isExternalPreviewPlaying(player)) {
                         // File-manager previews intentionally skip scrobbling
                         // and queue bookkeeping below, but still count audible
