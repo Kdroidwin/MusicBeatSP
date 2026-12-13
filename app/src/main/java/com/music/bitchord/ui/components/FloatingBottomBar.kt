@@ -83,6 +83,7 @@ import kotlin.math.roundToInt
 data class BottomTab(
     val label: String,
     val icon: ImageVector,
+    val selectedIcon: ImageVector = icon,
 )
 
 /**
@@ -250,7 +251,7 @@ fun PopupNavigationBar(
                 modifier = Modifier.size(22.dp),
             )
             Icon(
-                imageVector = selectedTab.icon,
+                imageVector = selectedTab.selectedIcon,
                 contentDescription = null,
                 tint = selectedTint,
                 modifier = Modifier.size(22.dp),
@@ -303,7 +304,7 @@ fun PopupNavigationBar(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = tab.icon,
+                            imageVector = if (selected) tab.selectedIcon else tab.icon,
                             contentDescription = null,
                             tint = if (selected) selectedTint else secondaryContentColor,
                             modifier = Modifier.size(24.dp),
@@ -646,7 +647,7 @@ private fun BottomBarItem(
             .padding(vertical = TAB_VERTICAL_PADDING),
     ) {
         Icon(
-            imageVector = tab.icon,
+            imageVector = if (selected) tab.selectedIcon else tab.icon,
             contentDescription = tab.label,
             tint = tint,
             modifier = Modifier

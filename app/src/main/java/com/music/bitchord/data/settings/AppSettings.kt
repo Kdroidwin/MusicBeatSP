@@ -334,6 +334,9 @@ enum class ThemeMode(val label: String) {
 /** Secondary action shown beside the favorite action in Android media controls. */
 enum class MediaControlSecondaryAction { SHUFFLE, PLAYLISTS, LYRICS, QUEUE }
 
+/** Direction allowed when applying ReplayGain metadata to decoded local PCM. */
+enum class ReplayGainLevelingMode { STANDARD, ATTENUATE_ONLY, BOOST_ONLY }
+
 /** A device-library reference to an album or playlist from YouTube Music. */
 data class SavedYoutubeCollection(
     val browseId: String,
@@ -1099,6 +1102,8 @@ object AppSettings {
 
     /** Replaces the bottom navigation tabs with a single popup-menu button. */
     val mainNavigationTabsPopup = MutableStateFlow(false)
+    /** Independent Lucide icon choices for each main and local-library tab. */
+    val lucideTabIcons = MutableStateFlow<Set<String>>(emptySet())
 
     /** Replaces the long settings list with category → setting navigation. */
     val settingsHierarchicalNavigation = MutableStateFlow(false)
@@ -1133,6 +1138,8 @@ object AppSettings {
     val hidePlayerControlHighlightCircles = MutableStateFlow(false)
     /** Integrates other apps' media sessions only after the user enables it. */
     val externalMediaControlEnabled = MutableStateFlow(false)
+    /** Hides the playback media notification while leaving the in-app session connected. */
+    val privateMediaControlMode = MutableStateFlow(false)
     /** Spotify Web API and official-app playback integration is opt-in. */
     val spotifyIntegrationEnabled = MutableStateFlow(false)
     /** UCRT-inspired DAR PCM upsampling; excluded from bit-perfect output. */
@@ -1276,6 +1283,8 @@ object AppSettings {
     val youtubeMusicSearchDefault = MutableStateFlow(false)
     /** Include ordinary YouTube video uploads among YouTube Music search results. */
     val includeYoutubeMusicVideosInSearch = MutableStateFlow(true)
+    /** Requests SponsorBlock segments only for remotely streamed YouTube tracks. */
+    val sponsorBlockEnabled = MutableStateFlow(false)
 
     /** Whether an app-managed YouTube Music request may leave this device. */
     val youtubeMusicNetworkAllowed: Boolean
@@ -1293,6 +1302,7 @@ object AppSettings {
     /** Applies ReplayGain metadata to decoded local PCM when enabled. */
     val replayGainEnabled = MutableStateFlow(false)
     val replayGainAlbumMode = MutableStateFlow(false)
+    val replayGainLevelingMode = MutableStateFlow(ReplayGainLevelingMode.STANDARD)
     val replayGainPreampDb = MutableStateFlow(0f)
     val replayGainPreventClipping = MutableStateFlow(true)
 
@@ -2323,6 +2333,7 @@ object AppSettings {
         settingsBitChordCategoryStyle.value = prefs.getBoolean(KEY_SETTINGS_BITCHORD_CATEGORY_STYLE, true)
         hideNavigationBarLabels.value = prefs.getBoolean(KEY_HIDE_NAVIGATION_BAR_LABELS, false)
         mainNavigationTabsPopup.value = prefs.getBoolean(KEY_MAIN_NAVIGATION_TABS_POPUP, false)
+        lucideTabIcons.value = readLucideTabIcons()
         visibleLocalLibraryTabs.value = readVisibleLocalLibraryTabs()
         localLibraryTabOrder.value = readLocalLibraryTabOrder()
         playlistDetailActionOrder.value = readPlaylistDetailActionOrder()
@@ -2352,6 +2363,7 @@ object AppSettings {
         instantStatusBarOnPlayerClose.value = prefs.getBoolean(KEY_INSTANT_STATUS_BAR_ON_PLAYER_CLOSE, true)
         showNavigationBar.value = prefs.getBoolean(KEY_SHOW_NAVIGATION_BAR, true)
         musicOnlyDeviceMode.value = prefs.getBoolean(KEY_MUSIC_ONLY_DEVICE_MODE, false)
+        privateMediaControlMode.value = prefs.getBoolean(KEY_PRIVATE_MEDIA_CONTROL_MODE, false)
         keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
         keepScreenOnDuringLyrics.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON_DURING_LYRICS, true)
         screenOrientationMode.value = runCatching {
@@ -2447,6 +2459,7 @@ object AppSettings {
         youtubeMusicEnabled.value = prefs.getBoolean(KEY_YOUTUBE_MUSIC_ENABLED, false)
         youtubeMusicSearchDefault.value = prefs.getBoolean(KEY_YOUTUBE_MUSIC_SEARCH_DEFAULT, false)
         includeYoutubeMusicVideosInSearch.value = prefs.getBoolean(KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH, true)
+        sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
         if (wasYoutubeMusicEnabled && !youtubeMusicEnabled.value) Http.cancelYoutubeMusicRequests()
         if (!wasOffline && offlineMode.value) Http.cancelAllNetworkRequests()
         hideLosslessLabel.value = prefs.getBoolean(KEY_HIDE_LOSSLESS_LABEL, false)
@@ -2456,6 +2469,12 @@ object AppSettings {
         pauseOnOutputDeviceChange.value = prefs.getBoolean(KEY_PAUSE_ON_OUTPUT_DEVICE_CHANGE, false)
         replayGainEnabled.value = prefs.getBoolean(KEY_REPLAYGAIN_ENABLED, false)
         replayGainAlbumMode.value = prefs.getBoolean(KEY_REPLAYGAIN_ALBUM_MODE, false)
+        replayGainLevelingMode.value = runCatching {
+            ReplayGainLevelingMode.valueOf(
+                prefs.getString(KEY_REPLAYGAIN_LEVELING_MODE, ReplayGainLevelingMode.STANDARD.name)
+                    ?: ReplayGainLevelingMode.STANDARD.name,
+            )
+        }.getOrDefault(ReplayGainLevelingMode.STANDARD)
         replayGainPreampDb.value = prefs.getFloat(KEY_REPLAYGAIN_PREAMP_DB, 0f).coerceIn(-12f, 12f)
         replayGainPreventClipping.value = prefs.getBoolean(KEY_REPLAYGAIN_PREVENT_CLIPPING, true)
         volumeBoostEnabled.value = prefs.getBoolean(KEY_VOLUME_BOOST_ENABLED, false)
@@ -4089,6 +4108,29 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_MAIN_NAVIGATION_TABS_POPUP, value).apply()
     }
 
+    fun setLucideTabIconEnabled(tabKey: String, enabled: Boolean) {
+        val validKeys = allLucideTabIconKeys()
+        if (tabKey !in validKeys) return
+        val updated = lucideTabIcons.value.toMutableSet().apply {
+            if (enabled) add(tabKey) else remove(tabKey)
+        }
+        lucideTabIcons.value = updated
+        prefs.edit().putStringSet(KEY_LUCIDE_TAB_ICONS, updated).apply()
+    }
+
+    private fun allLucideTabIconKeys(): Set<String> = buildSet {
+        MainNavigationTab.entries.forEach { add("main:${it.name}") }
+        LocalLibraryTab.entries.forEach { add("library:${it.name}") }
+    }
+
+    private fun readLucideTabIcons(): Set<String> {
+        val validKeys = allLucideTabIconKeys()
+        val saved = prefs.getStringSet(KEY_LUCIDE_TAB_ICONS, null)
+        if (saved != null) return saved.intersect(validKeys)
+        // Migrate Tinque's former all-tabs switch into an explicit per-tab set.
+        return if (prefs.getBoolean("use_lucide_tab_icons", false)) validKeys else emptySet()
+    }
+
     /** Keeps at least one destination available for navigation. */
     fun setMainNavigationTabVisible(tab: MainNavigationTab, visible: Boolean) {
         // External-service setup is a contextual dialog, not a permanent
@@ -4332,6 +4374,11 @@ object AppSettings {
     fun setMusicOnlyDeviceMode(value: Boolean) {
         musicOnlyDeviceMode.value = value
         prefs.edit().putBoolean(KEY_MUSIC_ONLY_DEVICE_MODE, value).apply()
+    }
+
+    fun setPrivateMediaControlMode(value: Boolean) {
+        privateMediaControlMode.value = value
+        prefs.edit().putBoolean(KEY_PRIVATE_MEDIA_CONTROL_MODE, value).apply()
     }
 
     fun setKeepScreenOn(value: Boolean) {
@@ -4841,6 +4888,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH, value).apply()
     }
 
+    fun setSponsorBlockEnabled(value: Boolean) {
+        sponsorBlockEnabled.value = value
+        prefs.edit().putBoolean(KEY_SPONSOR_BLOCK_ENABLED, value).apply()
+    }
+
     fun setHideLosslessLabel(value: Boolean) {
         hideLosslessLabel.value = value
         prefs.edit().putBoolean(KEY_HIDE_LOSSLESS_LABEL, value).apply()
@@ -4864,6 +4916,11 @@ object AppSettings {
     fun setReplayGainAlbumMode(value: Boolean) {
         replayGainAlbumMode.value = value
         prefs.edit().putBoolean(KEY_REPLAYGAIN_ALBUM_MODE, value).apply()
+    }
+
+    fun setReplayGainLevelingMode(value: ReplayGainLevelingMode) {
+        replayGainLevelingMode.value = value
+        prefs.edit().putString(KEY_REPLAYGAIN_LEVELING_MODE, value.name).apply()
     }
 
     fun setReplayGainPreampDb(value: Float) {
@@ -6776,6 +6833,7 @@ object AppSettings {
     private const val KEY_SETTINGS_BITCHORD_CATEGORY_STYLE = "settings_bitchord_category_style"
     private const val KEY_HIDE_NAVIGATION_BAR_LABELS = "hide_navigation_bar_labels"
     private const val KEY_MAIN_NAVIGATION_TABS_POPUP = "main_navigation_tabs_popup"
+    private const val KEY_LUCIDE_TAB_ICONS = "lucide_tab_icons"
     private const val KEY_VISIBLE_MAIN_NAVIGATION_TABS = "visible_main_navigation_tabs"
     private const val KEY_MAIN_NAVIGATION_TAB_ORDER = "main_navigation_tab_order"
     private const val KEY_HOME_TAB_ORDER_MIGRATED = "home_tab_order_migrated"
@@ -6786,6 +6844,7 @@ object AppSettings {
     private const val KEY_SHOW_PLAYER_STATUS_BAR = "show_player_status_bar"
     private const val KEY_INSTANT_STATUS_BAR_ON_PLAYER_CLOSE = "instant_status_bar_on_player_close"
     private const val KEY_SHOW_NAVIGATION_BAR = "show_navigation_bar"
+    private const val KEY_PRIVATE_MEDIA_CONTROL_MODE = "private_media_control_mode"
     private const val KEY_MUSIC_ONLY_DEVICE_MODE = "music_only_device_mode"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     private const val KEY_KEEP_SCREEN_ON_DURING_LYRICS = "keep_screen_on_during_lyrics"
@@ -6851,11 +6910,13 @@ object AppSettings {
     private const val KEY_YOUTUBE_MUSIC_ENABLED = "youtube_music_enabled"
     private const val KEY_YOUTUBE_MUSIC_SEARCH_DEFAULT = "youtube_music_search_default"
     private const val KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH = "include_youtube_music_videos_in_search"
+    private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
     private const val KEY_HIDE_LOSSLESS_LABEL = "hide_lossless_label"
     private const val KEY_SHOW_TRACK_DURATION_INSTEAD_OF_REMAINING = "show_track_duration_instead_of_remaining"
     private const val KEY_POPUP_EXTERNAL_AUDIO_PLAYER = "popup_external_audio_player"
     private const val KEY_REPLAYGAIN_ENABLED = "replaygain_enabled"
     private const val KEY_REPLAYGAIN_ALBUM_MODE = "replaygain_album_mode"
+    private const val KEY_REPLAYGAIN_LEVELING_MODE = "replaygain_leveling_mode"
     private const val KEY_REPLAYGAIN_PREAMP_DB = "replaygain_preamp_db"
     private const val KEY_REPLAYGAIN_PREVENT_CLIPPING = "replaygain_prevent_clipping"
     private const val KEY_VOLUME_BOOST_ENABLED = "volume_boost_enabled"

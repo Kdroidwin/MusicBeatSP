@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.settings.ReplayGainLevelingMode
 import kotlin.math.log10
 
 /** Pure ReplayGain tag selection and gain calculation, kept separate from file I/O. */
@@ -14,6 +15,7 @@ object ReplayGainValues {
         useAlbumGain: Boolean,
         preampDb: Float,
         preventClipping: Boolean,
+        levelingMode: ReplayGainLevelingMode = ReplayGainLevelingMode.STANDARD,
     ): Float {
         fun value(suffix: String): String? = properties.entries
             .firstOrNull { (key, _) -> key.equals(suffix, ignoreCase = true) || key.endsWith(suffix, ignoreCase = true) }
@@ -36,9 +38,25 @@ object ReplayGainValues {
             value("REPLAYGAIN_TRACK_PEAK") ?: value("REPLAYGAIN_ALBUM_PEAK")
         }
         val peak = rawPeak?.toFloatOrNull()
-        var result = (taggedGain + preampDb).coerceIn(-24f, 12f)
-        if (preventClipping && peak != null && peak > 0f && result > 0f) {
-            result = minOf(result, (-20f * log10(peak)).coerceAtLeast(-24f))
+        val requestedGain = (taggedGain + preampDb).coerceIn(-24f, 12f)
+        val clippingLimit = if (preventClipping && peak != null && peak > 0f) {
+            (-20f * log10(peak)).coerceAtLeast(-24f)
+        } else {
+            12f
+        }
+        val result = when (levelingMode) {
+            ReplayGainLevelingMode.STANDARD ->
+                if (requestedGain > 0f) minOf(requestedGain, clippingLimit) else requestedGain
+            ReplayGainLevelingMode.ATTENUATE_ONLY ->
+                // Never amplify in this mode, but still honor the user's
+                // clipping guard when the source peak itself is above 0 dBFS.
+                requestedGain.coerceAtMost(minOf(0f, clippingLimit))
+            ReplayGainLevelingMode.BOOST_ONLY -> {
+                // If the measured peak leaves no positive headroom, keep unity
+                // gain rather than applying a negative correction in a mode
+                // that promises to boost only.
+                if (clippingLimit <= 0f) 0f else minOf(requestedGain, clippingLimit).coerceAtLeast(0f)
+            }
         }
         return result.coerceIn(-24f, 12f)
     }

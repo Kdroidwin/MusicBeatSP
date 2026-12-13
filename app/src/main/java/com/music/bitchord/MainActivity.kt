@@ -779,6 +779,7 @@ private fun BitChordApp(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val classicNavBar by AppSettings.classicNavBar.collectAsStateWithLifecycle()
     val mainNavigationTabsPopup by AppSettings.mainNavigationTabsPopup.collectAsStateWithLifecycle()
+    val lucideTabIcons by AppSettings.lucideTabIcons.collectAsStateWithLifecycle()
     val useCollapsibleNavBar = !classicNavBar
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
     var selectedTab by rememberSaveable { mutableIntStateOf(AppSettings.startupTab.value.index) }
@@ -1519,7 +1520,7 @@ private fun BitChordApp(
     val rootTabFloatingSettingsOnly = rootHeaderLayout.floatingSettingsOnly
     val rootTopPadding = rootHeaderLayout.contentTopPadding
 
-    val allTabs = rememberMainTabs(rootTabLabelsEnglishSetting, homeTabTitleModeSetting)
+    val allTabs = rememberMainTabs(rootTabLabelsEnglishSetting, homeTabTitleModeSetting, lucideTabIcons)
     val tabs = remember(allTabs, visibleTabIndices) {
         visibleTabIndices.mapNotNull(allTabs::getOrNull)
     }
@@ -6814,6 +6815,7 @@ private fun rootTabHeaderMode(enabled: Boolean, isRootPage: Boolean, selectedTab
 private fun rememberMainTabs(
     forceEnglish: Boolean,
     homeTitleMode: HomeTabTitleMode,
+    lucideTabIcons: Set<String>,
 ): List<BottomTab> {
     val homeTitle = when (homeTitleMode) {
         HomeTabTitleMode.HOME -> "Home"
@@ -6839,22 +6841,26 @@ private fun rememberMainTabs(
             stringResource(R.string.details_publisher),
         )
     }
-    return remember(forceEnglish, homeTitleMode, homeTitle, labels) {
+    return remember(forceEnglish, homeTitleMode, homeTitle, labels, lucideTabIcons) {
+        fun tab(label: String, fallback: androidx.compose.ui.graphics.vector.ImageVector, key: String): BottomTab {
+            val pair = if ("main:$key" in lucideTabIcons) BitChordIcons.lucideTabIconPair("main:$key") else null
+            return BottomTab(label, pair?.first ?: fallback, pair?.second ?: fallback)
+        }
         listOf(
-            BottomTab(labels[TAB_SONGS], Icons.Rounded.MusicNote),
-            BottomTab(labels[TAB_ALBUMS], Icons.Rounded.Album),
-            BottomTab(labels[TAB_ARTISTS], Icons.Rounded.Person),
-            BottomTab(labels[TAB_LIBRARY], Icons.Rounded.LibraryMusic),
-            BottomTab(labels[TAB_SEARCH], BitChordIcons.Search),
-            BottomTab(labels[TAB_ALBUM_ARTISTS], BitChordIcons.AlbumArtist),
-            BottomTab(labels[TAB_FOLDERS], Icons.Rounded.Folder),
-            BottomTab(labels[TAB_RADIO], Icons.Rounded.Radio),
-            BottomTab(homeTitle, Icons.Rounded.Home),
-            BottomTab(labels[TAB_GENRES - 1], Icons.Rounded.LocalOffer),
-            BottomTab(labels[TAB_SERVICES - 1], Icons.Rounded.Headphones),
-            BottomTab(labels[TAB_COMPOSERS - 1], Icons.Rounded.MusicNote),
-            BottomTab(labels[TAB_YEARS - 1], Icons.Rounded.CalendarToday),
-            BottomTab(labels[TAB_RECORD_LABELS - 1], Icons.Rounded.LocalOffer),
+            tab(labels[TAB_SONGS], Icons.Rounded.MusicNote, "SONGS"),
+            tab(labels[TAB_ALBUMS], Icons.Rounded.Album, "ALBUMS"),
+            tab(labels[TAB_ARTISTS], Icons.Rounded.Person, "ARTISTS"),
+            tab(labels[TAB_LIBRARY], Icons.Rounded.LibraryMusic, "LIBRARY"),
+            tab(labels[TAB_SEARCH], BitChordIcons.Search, "SEARCH"),
+            tab(labels[TAB_ALBUM_ARTISTS], BitChordIcons.AlbumArtist, "ALBUM_ARTISTS"),
+            tab(labels[TAB_FOLDERS], Icons.Rounded.Folder, "FOLDERS"),
+            tab(labels[TAB_RADIO], Icons.Rounded.Radio, "RADIO"),
+            tab(homeTitle, Icons.Rounded.Home, "HOME"),
+            tab(labels[TAB_GENRES - 1], Icons.Rounded.LocalOffer, "GENRES"),
+            tab(labels[TAB_SERVICES - 1], Icons.Rounded.Headphones, "SERVICES"),
+            tab(labels[TAB_COMPOSERS - 1], Icons.Rounded.MusicNote, "COMPOSERS"),
+            tab(labels[TAB_YEARS - 1], Icons.Rounded.CalendarToday, "YEARS"),
+            tab(labels[TAB_RECORD_LABELS - 1], Icons.Rounded.LocalOffer, "RECORD_LABELS"),
         )
     }
 }

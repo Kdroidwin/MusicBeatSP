@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.kyant.taglib.TagLib
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.settings.ReplayGainLevelingMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,14 +27,15 @@ object ReplayGainReader {
         useAlbumGain: Boolean,
         preampDb: Float,
         preventClipping: Boolean,
+        levelingMode: ReplayGainLevelingMode = ReplayGainLevelingMode.STANDARD,
     ): Float = withContext(Dispatchers.IO) {
         runCatching {
             val properties = readProperties(context, song)
             if (ReplayGainValues.hasGainTags(properties)) {
-                ReplayGainValues.calculateDb(properties, useAlbumGain, preampDb, preventClipping)
+                ReplayGainValues.calculateDb(properties, useAlbumGain, preampDb, preventClipping, levelingMode)
             } else {
                 val scanProperties = ReplayGainScanner.cachedProperties(context, song).orEmpty()
-                ReplayGainValues.calculateDb(scanProperties, useAlbumGain, preampDb, preventClipping)
+                ReplayGainValues.calculateDb(scanProperties, useAlbumGain, preampDb, preventClipping, levelingMode)
             }
         }.getOrDefault(0f)
     }

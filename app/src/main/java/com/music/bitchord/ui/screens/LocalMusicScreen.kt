@@ -403,6 +403,7 @@ fun LocalMusicScreen(
     var quickSearchActive by rememberSaveable(initialTab) { mutableStateOf(false) }
     var quickSearchQuery by rememberSaveable(initialTab) { mutableStateOf("") }
     val visibleLocalLibraryTabs by AppSettings.visibleLocalLibraryTabs.collectAsStateWithLifecycle()
+    val lucideTabIcons by AppSettings.lucideTabIcons.collectAsStateWithLifecycle()
     val localLibraryTabOrder by AppSettings.localLibraryTabOrder.collectAsStateWithLifecycle()
     val artistSlashSeparators by AppSettings.artistSlashSeparators.collectAsStateWithLifecycle()
     val artistSlashSeparatorExceptions by AppSettings.artistSlashSeparatorExceptions.collectAsStateWithLifecycle()
@@ -1248,8 +1249,14 @@ fun LocalMusicScreen(
                         LOCAL_TAB_RECORD_LABELS -> Icons.Rounded.LocalOffer to stringResource(R.string.details_publisher)
                         else -> Icons.Rounded.MusicNote to stringResource(R.string.songs)
                     }
+                    val localTabKey = LocalLibraryTab.entries.firstOrNull { it.ordinal == tab }
+                        ?.let { "library:${it.name}" }
+                    val lucidePair = localTabKey
+                        ?.takeIf { it in lucideTabIcons }
+                        ?.let(BitChordIcons::lucideTabIconPair)
                     LocalTab(
-                        icon = icon,
+                        icon = lucidePair?.first ?: icon,
+                        selectedIcon = lucidePair?.second ?: icon,
                         label = label,
                         selected = selectedTab == tab,
                         onClick = {
@@ -3969,6 +3976,7 @@ private fun DownloadSelectionBar(
 @Composable
 private fun LocalTab(
     icon: ImageVector,
+    selectedIcon: ImageVector = icon,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -3988,7 +3996,7 @@ private fun LocalTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(if (selected) selectedIcon else icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,

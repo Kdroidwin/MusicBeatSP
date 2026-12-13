@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -21,16 +23,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
+import com.music.bitchord.data.settings.ReplayGainLevelingMode
 import com.music.bitchord.playback.ReplayGainScanState
 
 @Composable
 fun ReplayGainControls(
     enabled: Boolean,
     useAlbumGain: Boolean,
+    levelingMode: ReplayGainLevelingMode,
     preampDb: Float,
     preventClipping: Boolean,
     onEnabledChange: (Boolean) -> Unit,
     onAlbumGainChange: (Boolean) -> Unit,
+    onLevelingModeChange: (ReplayGainLevelingMode) -> Unit,
     onPreampChange: (Float) -> Unit,
     onPreventClippingChange: (Boolean) -> Unit,
     scanState: ReplayGainScanState,
@@ -66,6 +71,26 @@ fun ReplayGainControls(
                 enabled = enabled,
                 label = { Text(stringResource(R.string.album_gain)) },
             )
+        }
+        Text(stringResource(R.string.replaygain_leveling_mode), style = MaterialTheme.typography.bodyMedium)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ReplayGainLevelingMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = levelingMode == mode,
+                    onClick = { onLevelingModeChange(mode) },
+                    enabled = enabled,
+                    label = {
+                        Text(stringResource(when (mode) {
+                            ReplayGainLevelingMode.STANDARD -> R.string.replaygain_leveling_standard
+                            ReplayGainLevelingMode.ATTENUATE_ONLY -> R.string.replaygain_leveling_attenuate_only
+                            ReplayGainLevelingMode.BOOST_ONLY -> R.string.replaygain_leveling_boost_only
+                        }))
+                    },
+                )
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.replaygain_preamp), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

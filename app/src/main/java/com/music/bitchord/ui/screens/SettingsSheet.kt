@@ -2472,6 +2472,7 @@ fun SettingsScreen(
     val settingsHierarchicalNavigation by AppSettings.settingsHierarchicalNavigation.collectAsStateWithLifecycle()
     val settingsBitChordCategoryStyle by AppSettings.settingsBitChordCategoryStyle.collectAsStateWithLifecycle()
     val mainNavigationTabsPopup by AppSettings.mainNavigationTabsPopup.collectAsStateWithLifecycle()
+    val lucideTabIcons by AppSettings.lucideTabIcons.collectAsStateWithLifecycle()
     val settingsTopBarUsesMoreIcon by AppSettings.settingsTopBarUsesMoreIcon.collectAsStateWithLifecycle()
     val rootTabFloatingSettingsOnly by AppSettings.rootTabFloatingSettingsOnly.collectAsStateWithLifecycle()
     val rootTabLargeHeader by AppSettings.rootTabLargeHeader.collectAsStateWithLifecycle()
@@ -2576,6 +2577,7 @@ fun SettingsScreen(
     val mediaControlFavoriteUsesStar by AppSettings.mediaControlFavoriteUsesStar.collectAsStateWithLifecycle()
     val mediaControlSecondaryAction by AppSettings.mediaControlSecondaryAction.collectAsStateWithLifecycle()
     val hideMediaControlCustomActions by AppSettings.hideMediaControlCustomActions.collectAsStateWithLifecycle()
+    val privateMediaControlMode by AppSettings.privateMediaControlMode.collectAsStateWithLifecycle()
     val restartQueueWhenEnded by AppSettings.restartQueueWhenEnded.collectAsStateWithLifecycle()
     val advanceQueueWhenRepeatOff by AppSettings.advanceQueueWhenRepeatOff.collectAsStateWithLifecycle()
     val persistentLocalArtwork by AppSettings.persistentLocalArtwork.collectAsStateWithLifecycle()
@@ -2641,6 +2643,7 @@ fun SettingsScreen(
     val youtubeMusicEnabled by AppSettings.youtubeMusicEnabled.collectAsStateWithLifecycle()
     val youtubeMusicSearchDefault by AppSettings.youtubeMusicSearchDefault.collectAsStateWithLifecycle()
     val includeYoutubeMusicVideosInSearch by AppSettings.includeYoutubeMusicVideosInSearch.collectAsStateWithLifecycle()
+    val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
     val hideLosslessLabel by AppSettings.hideLosslessLabel.collectAsStateWithLifecycle()
     val showTrackDurationInsteadOfRemaining by AppSettings.showTrackDurationInsteadOfRemaining.collectAsStateWithLifecycle()
     val popupExternalAudioPlayer by AppSettings.popupExternalAudioPlayer.collectAsStateWithLifecycle()
@@ -3096,6 +3099,18 @@ fun SettingsScreen(
             listOf("youtube", "youtube music", "video", "videos", "動画", "検索結果", "MV"),
             includeYoutubeMusicVideosInSearch,
         ) { AppSettings.setIncludeYoutubeMusicVideosInSearch(!includeYoutubeMusicVideosInSearch) },
+        SettingsSearchEntry(
+            stringResource(R.string.sponsorblock_enabled),
+            stringResource(R.string.sponsorblock_enabled_subtitle),
+            listOf("sponsorblock", "sponsor", "youtube sponsor", "skip sponsor", "広告", "スポンサー", "スキップ"),
+            sponsorBlockEnabled,
+        ) { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) },
+        SettingsSearchEntry(
+            stringResource(R.string.private_media_control_mode),
+            stringResource(R.string.private_media_control_mode_subtitle),
+            listOf("private media", "media control", "notification", "media notification", "プライベート", "メディアコントロール", "通知"),
+            privateMediaControlMode,
+        ) { AppSettings.setPrivateMediaControlMode(!privateMediaControlMode) },
         SettingsSearchEntry(stringResource(R.string.keep_screen_on), stringResource(R.string.keep_screen_on_subtitle), listOf("screen", "display", "画面", "常時"), keepScreenOn) { AppSettings.setKeepScreenOn(!keepScreenOn) },
         SettingsSearchEntry(
             stringResource(R.string.keep_screen_on_during_lyrics),
@@ -5221,6 +5236,23 @@ fun SettingsScreen(
                     if (externalMediaAccessActive) onOpenServices()
                     else setExternalMediaControlWithPermission(true)
                 },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.NotificationsOff,
+                title = stringResource(R.string.private_media_control_mode),
+                subtitle = stringResource(R.string.private_media_control_mode_subtitle),
+                trailing = {
+                    Switch(
+                        checked = privateMediaControlMode,
+                        onCheckedChange = AppSettings::setPrivateMediaControlMode,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = { AppSettings.setPrivateMediaControlMode(!privateMediaControlMode) },
             )
             RowDivider()
             SettingsRow(
@@ -8907,6 +8939,45 @@ fun SettingsScreen(
             }
             RowDivider()
             SettingsRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.lucide_tab_icons),
+                subtitle = stringResource(R.string.lucide_tab_icons_subtitle),
+            )
+            MainNavigationTab.entries.forEachIndexed { index, tab ->
+                if (index > 0) RowDivider()
+                val titleRes = when (tab) {
+                    MainNavigationTab.SONGS -> R.string.songs
+                    MainNavigationTab.ALBUMS -> R.string.albums
+                    MainNavigationTab.ARTISTS -> R.string.artists
+                    MainNavigationTab.LIBRARY -> R.string.library
+                    MainNavigationTab.SEARCH -> R.string.search
+                    MainNavigationTab.ALBUM_ARTISTS -> R.string.album_artists
+                    MainNavigationTab.FOLDERS -> R.string.folders
+                    MainNavigationTab.RADIO -> R.string.radio
+                    MainNavigationTab.HOME -> R.string.listen_now
+                    MainNavigationTab.GENRES -> R.string.genres
+                    MainNavigationTab.SERVICES -> R.string.services
+                    MainNavigationTab.COMPOSERS -> R.string.details_composer
+                    MainNavigationTab.YEARS -> R.string.details_year
+                    MainNavigationTab.RECORD_LABELS -> R.string.details_publisher
+                }
+                val iconPair = BitChordIcons.lucideTabIconPair("main:${tab.name}") ?: return@forEachIndexed
+                val key = "main:${tab.name}"
+                SettingsRow(
+                    icon = iconPair.first,
+                    title = stringResource(titleRes),
+                    subtitle = stringResource(R.string.lucide_tab_icon_subtitle),
+                    trailing = {
+                        Switch(
+                            checked = key in lucideTabIcons,
+                            onCheckedChange = { AppSettings.setLucideTabIconEnabled(key, it) },
+                        )
+                    },
+                    onClick = { AppSettings.setLucideTabIconEnabled(key, key !in lucideTabIcons) },
+                )
+            }
+            RowDivider()
+            SettingsRow(
                 icon = Icons.Rounded.Radio,
                 title = stringResource(R.string.hide_radio_top_labels),
                 subtitle = stringResource(R.string.hide_radio_top_labels_subtitle),
@@ -9441,6 +9512,23 @@ fun SettingsScreen(
                 onClick = {
                     AppSettings.setIncludeYoutubeMusicVideosInSearch(!includeYoutubeMusicVideosInSearch)
                 },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.FastForward,
+                title = stringResource(R.string.sponsorblock_enabled),
+                subtitle = stringResource(R.string.sponsorblock_enabled_subtitle),
+                trailing = {
+                    Switch(
+                        checked = sponsorBlockEnabled,
+                        onCheckedChange = AppSettings::setSponsorBlockEnabled,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) },
             )
             RowDivider()
             SettingsRow(
@@ -11155,6 +11243,7 @@ private fun LocalMusicSettingsGroup(
     onChoosePlaylistRefreshIndicatorStyle: () -> Unit,
 ) {
     val context = LocalContext.current
+    val lucideTabIcons by AppSettings.lucideTabIcons.collectAsStateWithLifecycle()
     var showPlaylistArtworkVibrancyDialog by remember { mutableStateOf(false) }
     val persistentPlaylistArtwork by AppSettings.persistentPlaylistArtwork.collectAsStateWithLifecycle()
     val playlistDetailTitleNoWrap by AppSettings.playlistDetailTitleNoWrap.collectAsStateWithLifecycle()
@@ -11414,6 +11503,41 @@ SettingsGroup(header = stringResource(R.string.local_music)) {
                     )
                 }
             },
+        )
+    }
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.lucide_tab_icons),
+        subtitle = stringResource(R.string.lucide_tab_icons_subtitle),
+    )
+    LocalLibraryTab.entries.forEachIndexed { index, tab ->
+        if (index > 0) RowDivider()
+        val titleRes = when (tab) {
+            LocalLibraryTab.SONGS -> R.string.songs
+            LocalLibraryTab.ALBUMS -> R.string.albums
+            LocalLibraryTab.ARTISTS -> R.string.artists
+            LocalLibraryTab.FOLDERS -> R.string.folders
+            LocalLibraryTab.PLAYLISTS -> R.string.playlists
+            LocalLibraryTab.ALBUM_ARTISTS -> R.string.album_artists
+            LocalLibraryTab.GENRES -> R.string.genres
+            LocalLibraryTab.COMPOSERS -> R.string.details_composer
+            LocalLibraryTab.YEARS -> R.string.details_year
+            LocalLibraryTab.RECORD_LABELS -> R.string.details_publisher
+        }
+        val key = "library:${tab.name}"
+        val icon = BitChordIcons.lucideTabIconPair(key)?.first ?: Icons.Rounded.MusicNote
+        SettingsRow(
+            icon = icon,
+            title = stringResource(titleRes),
+            subtitle = stringResource(R.string.lucide_tab_icon_subtitle),
+            trailing = {
+                Switch(
+                    checked = key in lucideTabIcons,
+                    onCheckedChange = { AppSettings.setLucideTabIconEnabled(key, it) },
+                )
+            },
+            onClick = { AppSettings.setLucideTabIconEnabled(key, key !in lucideTabIcons) },
         )
     }
     RowDivider()

@@ -66,12 +66,14 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
+import androidx.core.app.NotificationCompat
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -113,6 +115,7 @@ import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.scrobbling.ListenBrainzManager
 import com.music.bitchord.data.scrobbling.ScrobbleManager
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.ReplayGainLevelingMode
 import com.music.bitchord.data.settings.BluetoothButtonAction
 import com.music.bitchord.data.settings.TrackPlaybackSettings
 import com.music.bitchord.data.settings.PlaylistPlaybackSettings
@@ -156,6 +159,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -1523,13 +1527,50 @@ class PlaybackService : MediaLibraryService() {
         NerdStats.forgetLastSession()
         QualityUpgrade.forgetLastSession()
 
-        setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this)
+        val defaultMediaNotificationProvider = DefaultMediaNotificationProvider.Builder(this)
                 .setChannelId(CHANNEL_ID)
                 .setChannelName(R.string.playback_channel_name)
                 .build()
-                .apply { setSmallIcon(R.drawable.ic_notification_logo) },
-        )
+                .apply { setSmallIcon(R.drawable.ic_notification_logo) }
+        setMediaNotificationProvider(object : MediaNotification.Provider {
+            override fun createNotification(
+                mediaSession: MediaSession,
+                customLayout: ImmutableList<CommandButton>,
+                actionFactory: MediaNotification.ActionFactory,
+                onNotificationChangedCallback: MediaNotification.Provider.Callback,
+            ): MediaNotification {
+                if (!AppSettings.privateMediaControlMode.value) {
+                    return defaultMediaNotificationProvider.createNotification(
+                        mediaSession,
+                        customLayout,
+                        actionFactory,
+                        onNotificationChangedCallback,
+                    )
+                }
+                // Keep the foreground-service notification required for stable
+                // background playback, but strip media style, track metadata,
+                // artwork, and transport actions in private mode.
+                val notification = NotificationCompat.Builder(this@PlaybackService, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification_logo)
+                    .setContentTitle(getString(R.string.private_media_control_notification))
+                    .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                    .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                    .setSilent(true)
+                    .setOnlyAlertOnce(true)
+                    .setOngoing(true)
+                    .build()
+                return MediaNotification(
+                    DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+                    notification,
+                )
+            }
+
+            override fun handleCustomCommand(mediaSession: MediaSession, action: String, extras: Bundle): Boolean =
+                defaultMediaNotificationProvider.handleCustomCommand(mediaSession, action, extras)
+
+            override fun getNotificationChannelInfo(): MediaNotification.Provider.NotificationChannelInfo =
+                defaultMediaNotificationProvider.notificationChannelInfo
+        })
 
         // The player screen toggles QueueShuffle directly on its MediaController.
         // Observe the shared state here so the notification's Shuffle icon and
@@ -1888,6 +1929,14 @@ class PlaybackService : MediaLibraryService() {
             .setBitmapLoader(CoilBitmapLoader(this, scope))
             .build()
         mediaSession?.setCustomLayout(notificationButtons())
+        scope.launch {
+            AppSettings.privateMediaControlMode.collectLatest {
+                // Keep the MediaSession alive for the app, Bluetooth, Wear OS and Auto;
+                // only the notification surface is suppressed by the override below.
+                triggerNotificationUpdate()
+            }
+        }
+        observeSponsorBlock()
         crossfade = createCrossfadeController().also { it.start() }
         CastController.ensureStarted(this)
         CastController.attach(castPlayback)
@@ -1896,6 +1945,77 @@ class PlaybackService : MediaLibraryService() {
                 setForegroundServiceTimeoutMs(
                     if (onWatch) WATCH_SESSION_FOREGROUND_MS else DEFAULT_FOREGROUND_SERVICE_TIMEOUT_MS,
                 )
+            }
+        }
+    }
+
+    private fun observeSponsorBlock() {
+        scope.launch {
+            AppSettings.sponsorBlockEnabled.collectLatest { enabled ->
+                if (!enabled || AppSettings.offlineMode.value ||
+                    BuildConfig.APPLICATION_ID.endsWith(".nointernet")
+                ) return@collectLatest
+
+                var observedItemId: String? = null
+                var segments: List<SponsorBlockSegments.Segment> = emptyList()
+                var skippedSegmentKey: String? = null
+                while (isActive) {
+                    if (AppSettings.offlineMode.value ||
+                        BuildConfig.APPLICATION_ID.endsWith(".nointernet")
+                    ) {
+                        observedItemId = null
+                        segments = emptyList()
+                        skippedSegmentKey = null
+                        delay(750L)
+                        continue
+                    }
+                    val active = player
+                    val item = active?.currentMediaItem
+                    val videoId = item?.let(SponsorBlockSegments::youtubeVideoId)
+                    val mediaId = item?.mediaId
+                    val itemUri = item?.localConfiguration?.uri
+                    // A YouTube-origin item can be served by a preferred source
+                    // or a later quality upgrade. Sponsor timestamps must only
+                    // be applied when the stream actually comes from YouTube.
+                    val youtubeStreamSelected = videoId != null && itemUri != null &&
+                        StreamChoice.of(videoId) != null &&
+                        !StreamChoice.isSubstitute(videoId) &&
+                        QualityUpgrade.forcedStream(itemUri) == null
+                    if (active == null || item == null || videoId == null || mediaId == null || !youtubeStreamSelected) {
+                        observedItemId = null
+                        segments = emptyList()
+                        skippedSegmentKey = null
+                        delay(750L)
+                        continue
+                    }
+
+                    if (observedItemId != mediaId) {
+                        if (!active.isPlaying) {
+                            delay(750L)
+                            continue
+                        }
+                        observedItemId = mediaId
+                        skippedSegmentKey = null
+                        segments = SponsorBlockSegments.segments(videoId)
+                    }
+
+                    if (active.isPlaying && player === active && active.currentMediaItem?.mediaId == mediaId) {
+                        val positionMs = active.currentPosition.coerceAtLeast(0L)
+                        val targetSegment = segments.firstOrNull { segment ->
+                            val key = "$mediaId:${segment.startMs}"
+                            positionMs >= segment.startMs && positionMs < segment.endMs - 100L &&
+                                key != skippedSegmentKey
+                        }
+                        if (targetSegment != null && active.currentMediaItem?.mediaId == mediaId) {
+                            skippedSegmentKey = "$mediaId:${targetSegment.startMs}"
+                            active.seekTo(active.currentMediaItemIndex, targetSegment.endMs + 80L)
+                        }
+                        if (segments.none { positionMs in it.startMs until it.endMs }) {
+                            skippedSegmentKey = null
+                        }
+                    }
+                    delay(if (active.isPlaying) 250L else 750L)
+                }
             }
         }
     }
@@ -2355,6 +2475,7 @@ class PlaybackService : MediaLibraryService() {
             !chain.downmix.isActivelyDownmixing &&
             NerdStats.declaredFormat(item.mediaId)?.isDolbyAtmos != true
         val preventClipping = AppSettings.replayGainPreventClipping.value
+        val levelingMode = AppSettings.replayGainLevelingMode.value
         chain.replayGain.gainDb = 0f
         chain.replayGain.preventClipping = preventClipping
         spareAudioEffectManager?.setAudioSessionId(
@@ -2381,6 +2502,7 @@ class PlaybackService : MediaLibraryService() {
                 useAlbumGain = AppSettings.replayGainAlbumMode.value,
                 preampDb = AppSettings.replayGainPreampDb.value,
                 preventClipping = preventClipping,
+                levelingMode = levelingMode,
             )
             if (isActive && generation == spareReplayGainGeneration && spare === target &&
                 target.currentMediaItem?.mediaId == item.mediaId
@@ -2601,6 +2723,7 @@ class PlaybackService : MediaLibraryService() {
         albumMode: Boolean,
         preampDb: Float,
         preventClipping: Boolean,
+        levelingMode: ReplayGainLevelingMode,
     ): String = listOf(
         mediaId,
         song?.localUri,
@@ -2610,6 +2733,7 @@ class PlaybackService : MediaLibraryService() {
         albumMode,
         preampDb,
         preventClipping,
+        levelingMode,
     ).joinToString("|")
 
     private fun pauseForReplayGainLookup(target: ExoPlayer) {
@@ -2645,9 +2769,10 @@ class PlaybackService : MediaLibraryService() {
         val albumMode = AppSettings.replayGainAlbumMode.value
         val preampDb = AppSettings.replayGainPreampDb.value
         val preventClipping = AppSettings.replayGainPreventClipping.value
+        val levelingMode = AppSettings.replayGainLevelingMode.value
         replayGainLookupJob?.cancel()
         replayGainConfigToken = replayGainConfigToken(
-            mediaId, song, enabled, bitPerfect, albumMode, preampDb, preventClipping,
+            mediaId, song, enabled, bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
         )
         replayGainTrackKey = replayGainTrackKey(mediaId, song)
         replayGainPendingMediaId = null
@@ -2671,8 +2796,9 @@ class PlaybackService : MediaLibraryService() {
         val albumMode = AppSettings.replayGainAlbumMode.value
         val preampDb = AppSettings.replayGainPreampDb.value
         val preventClipping = AppSettings.replayGainPreventClipping.value
+        val levelingMode = AppSettings.replayGainLevelingMode.value
         val token = replayGainConfigToken(
-            mediaId, song, enabled, bitPerfect, albumMode, preampDb, preventClipping,
+            mediaId, song, enabled, bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
         )
         val trackKey = replayGainTrackKey(mediaId, song)
         val trackChanged = trackKey != replayGainTrackKey
@@ -2752,6 +2878,7 @@ class PlaybackService : MediaLibraryService() {
                     useAlbumGain = albumMode,
                     preampDb = preampDb,
                     preventClipping = preventClipping,
+                    levelingMode = levelingMode,
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -4986,9 +5113,10 @@ class PlaybackService : MediaLibraryService() {
         val albumMode = AppSettings.replayGainAlbumMode.value
         val preampDb = AppSettings.replayGainPreampDb.value
         val preventClipping = AppSettings.replayGainPreventClipping.value
+        val levelingMode = AppSettings.replayGainLevelingMode.value
         val bitPerfect = BitPerfectOutput.ready.value
         val token = replayGainConfigToken(
-            mediaId, song, true, bitPerfect, albumMode, preampDb, preventClipping,
+            mediaId, song, true, bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
         )
         if (prefetchedReplayGain[mediaId]?.configToken == token) return
         if (replayGainPrefetchTokens.put(mediaId, token) == token) return
@@ -5001,6 +5129,7 @@ class PlaybackService : MediaLibraryService() {
                     useAlbumGain = albumMode,
                     preampDb = preampDb,
                     preventClipping = preventClipping,
+                    levelingMode = levelingMode,
                 )
                 if (isActive && replayGainPrefetchTokens[mediaId] == token) {
                     prefetchedReplayGain[mediaId] = PrefetchedReplayGain(token, gain)
@@ -5955,7 +6084,10 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.replayGainAlbumMode,
                 AppSettings.replayGainPreampDb,
                 AppSettings.replayGainPreventClipping,
-            ) { enabled, album, preamp, clipping -> listOf(enabled, album, preamp, clipping) }
+                AppSettings.replayGainLevelingMode,
+            ) { enabled, album, preamp, clipping, levelingMode ->
+                listOf(enabled, album, preamp, clipping, levelingMode)
+            }
                 .distinctUntilChanged()
                 .collect {
                     updateReplayGainForCurrentTrack(force = true)

@@ -75,6 +75,7 @@ fun EqualizerSheet(
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val replayGainEnabled by AppSettings.replayGainEnabled.collectAsStateWithLifecycle()
     val replayGainAlbumMode by AppSettings.replayGainAlbumMode.collectAsStateWithLifecycle()
+    val replayGainLevelingMode by AppSettings.replayGainLevelingMode.collectAsStateWithLifecycle()
     val replayGainPreampDb by AppSettings.replayGainPreampDb.collectAsStateWithLifecycle()
     val replayGainPreventClipping by AppSettings.replayGainPreventClipping.collectAsStateWithLifecycle()
     val parametricEqConfig by AppSettings.parametricEqConfig.collectAsStateWithLifecycle()
@@ -310,10 +311,12 @@ fun EqualizerSheet(
             ReplayGainControls(
                 enabled = replayGainEnabled,
                 useAlbumGain = replayGainAlbumMode,
+                levelingMode = replayGainLevelingMode,
                 preampDb = replayGainPreampDb,
                 preventClipping = replayGainPreventClipping,
                 onEnabledChange = AppSettings::setReplayGainEnabled,
                 onAlbumGainChange = AppSettings::setReplayGainAlbumMode,
+                onLevelingModeChange = AppSettings::setReplayGainLevelingMode,
                 onPreampChange = AppSettings::setReplayGainPreampDb,
                 onPreventClippingChange = AppSettings::setReplayGainPreventClipping,
                 scanState = replayGainScanState,
