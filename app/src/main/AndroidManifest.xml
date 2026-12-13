@@ -437,8 +437,9 @@
         </receiver>
 
         <!--
-          Home-screen widgets. The existing responsive 2×2 and 4×2 designs and
-          dedicated square-art widget stay independent from the new mini-player.
+          Home-screen widgets. Every design below has its own provider and
+          layout; adding a new artwork or mini-player design must not replace
+          any of the existing widgets.
 
           Not exported, which is correct for a widget provider despite the
           launcher being the one that talks to it: the system delivers
@@ -504,6 +505,30 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_media_mini" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MediaWidgetArtwork"
+            android:exported="false"
+            android:label="@string/widget_ios_artwork_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_media_ios_artwork" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MediaWidgetLockMini"
+            android:exported="false"
+            android:label="@string/widget_ios_mini_player_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_media_ios_mini_player" />
         </receiver>
 
         <receiver

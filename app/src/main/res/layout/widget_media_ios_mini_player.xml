@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_ios_mini_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+
+    <ImageView
+        android:id="@+id/widget_ios_mini_surface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_ios_mini_surface"
+        android:clipToOutline="true"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_ios_mini_surface" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingStart="11dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="11dp"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_ios_mini_art"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/widget_ios_art_thumb_frame"
+                android:clipToOutline="true"
+                android:contentDescription="@string/widget_artwork"
+                android:scaleType="centerCrop"
+                android:src="@drawable/widget_ios_art_cover_placeholder" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="9dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_ios_mini_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/sf_pro_display_semibold"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/widget_preview_title"
+                    android:textColor="#FF1F2630"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/widget_ios_mini_artist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/sf_pro_display_regular"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/widget_preview_artist"
+                    android:textColor="#B31F2630"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="19dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_ios_mini_elapsed"
+                android:layout_width="31dp"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/sf_pro_display_regular"
+                android:includeFontPadding="false"
+                android:text="0:16"
+                android:textColor="#FF1F2630"
+                android:textSize="9sp" />
+
+            <ProgressBar
+                android:id="@+id/widget_ios_mini_progress"
+                style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_gravity="center_vertical"
+                android:layout_weight="1"
+                android:indeterminate="false"
+                android:max="1000"
+                android:progress="75"
+                android:progressDrawable="@drawable/widget_ios_progress" />
+
+            <TextView
+                android:id="@+id/widget_ios_mini_remaining"
+                android:layout_width="38dp"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/sf_pro_display_regular"
+                android:gravity="end"
+                android:includeFontPadding="false"
+                android:text="−3:07"
+                android:textColor="#FF1F2630"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_ios_mini_previous"
+                android:layout_width="48dp"
+                android:layout_height="32dp"
+                android:contentDescription="@string/widget_previous"
+                android:padding="7dp"
+                android:src="@drawable/widget_ios_previous" />
+
+            <ImageView
+                android:id="@+id/widget_ios_mini_toggle"
+                android:layout_width="48dp"
+                android:layout_height="32dp"
+                android:contentDescription="@string/widget_play"
+                android:padding="7dp"
+                android:src="@drawable/widget_ios_play" />
+
+            <ImageView
+                android:id="@+id/widget_ios_mini_next"
+                android:layout_width="48dp"
+                android:layout_height="32dp"
+                android:contentDescription="@string/widget_next"
+                android:padding="7dp"
+                android:src="@drawable/widget_ios_next" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
