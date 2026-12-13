@@ -76,6 +76,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.guava.future
+import com.music.bitchord.BuildConfig
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
 import com.music.bitchord.data.LocalMediaRepository
@@ -1870,13 +1871,19 @@ class PlaybackService : MediaLibraryService() {
 
         reportProgress()
 
-        mediaSession = MediaLibrarySession.Builder(
+        val mediaSessionBuilder = MediaLibrarySession.Builder(
             this,
             newSessionPlayer(exoPlayer),
             MediaLibraryCallback(),
         )
             .setId(SESSION_ID)
-            .setSessionActivity(sessionActivity())
+        // Android Automotive OS draws the media experience itself and the car
+        // variant intentionally has no phone launcher activity. Media3's
+        // setter requires a non-null PendingIntent, so leave its default unset.
+        if (!BuildConfig.IS_AUTOMOTIVE) {
+            mediaSessionBuilder.setSessionActivity(sessionActivity())
+        }
+        mediaSession = mediaSessionBuilder
             .setBitmapLoader(CoilBitmapLoader(this, scope))
             .build()
         mediaSession?.setCustomLayout(notificationButtons())

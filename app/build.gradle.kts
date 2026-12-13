@@ -151,6 +151,17 @@ android {
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         // YouTube's public-client key is supplied locally and never committed.
         buildConfigField("String", "YOUTUBE_PO_TOKEN_API_KEY", "\"${youtubePoTokenApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        // The Automotive variant is a media-service-only install with no phone activity.
+        buildConfigField("boolean", "IS_AUTOMOTIVE", "false")
+
+        externalNativeBuild {
+            cmake {
+                // Match the app's actual minimum API. Without this, a fresh
+                // CMake configure can fall back to API 22, where llama.cpp's
+                // Android mmap code cannot see posix_madvise declarations.
+                arguments += listOf("-DANDROID_PLATFORM=android-26")
+            }
+        }
     }
 
     splits {
@@ -236,6 +247,15 @@ android {
             // Null without a keystore to sign with: the build then produces
             // app-release-unsigned.apk instead of failing outright.
             signingConfig = signingConfigs.findByName("release")
+        }
+        // A dedicated AAOS APK: source code and MediaLibraryService are shared,
+        // while src/automotive supplies the car-only manifest and removes the
+        // phone launcher activities. Keep the existing mobile release variants
+        // and their output paths unchanged.
+        create("automotive") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "IS_AUTOMOTIVE", "true")
         }
     }
     packaging {

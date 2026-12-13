@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- This variant is installed on the car itself, not projected from a phone. -->
+    <uses-feature android:name="android.hardware.type.automotive" android:required="true" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
+
+    <application android:appCategory="audio">
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            tools:node="remove" />
+        <meta-data
+            android:name="com.android.automotive"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- AAOS provides its own driver-optimized media UI. Do not expose the phone UI. -->
+        <activity android:name=".MainActivity" tools:node="remove" />
+        <activity-alias android:name=".LauncherPink" tools:node="remove" />
+        <activity-alias android:name=".LauncherBlack" tools:node="remove" />
+        <activity-alias android:name=".LauncherGreen" tools:node="remove" />
+    </application>
+</manifest>
