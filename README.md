@@ -228,6 +228,7 @@ The Linux edition is a dedicated offline fork of BitChord's Compose Desktop app,
 - **[Uyatame-CD-Ripping-Tool-UCRT](https://github.com/uyatame/Uyatame-CD-Ripping-Tool-UCRT)** — Android app to rip and play audio CDs with a USB optical drive (FLAC, AAC, MP3, MusicBrainz).
 - **[Radikall](https://github.com/baudmusic/radikall)** — Android radio client for Japanese stations — listen to every Radiko station from anywhere in the world.
 - **[AntennaPod](https://github.com/AntennaPod/AntennaPod)** - A podcast manager for Android
+- **[BeatFlow](https://github.com/AbhiDevkota/BeatFlow)** - A modern YouTube music client with clean aesthetics inspired from Apple Music.
 
 
 <div align="center">
