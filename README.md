@@ -171,6 +171,15 @@ OxygenOS and ColorOS devices can whitelist specific package IDs for system audio
 | KuGou compatibility | `com.kugou.android` | Alternative OnePlus / OPPO whitelist |
 
 ## Download
+Download APK from the [Releases](https://github.com/Kdroidwin/MusicBeatSP/releases)
+
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Kdroidwin/MusicBeatSP">
+    <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"
+         alt="Get it on Obtainium"
+         height="55">
+  </a>
+</p>
 
 Download APK artifacts from the [Android CI workflow](https://github.com/Kdroidwin/MusicBeatSP/actions/workflows/android.yml), not from GitHub Releases. Choose a successful run on `main`, then download `musicbeat-standard-release` or `musicbeat-nointernet-release` from its Artifacts section. Each artifact contains the ABI-specific APKs for that edition. GitHub requires users to be signed in with read access to download workflow artifacts.
 
