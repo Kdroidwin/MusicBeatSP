@@ -2053,6 +2053,13 @@
     <string name="dolby_atmos_unavailable">この端末は Dolby Atmos 再生に対応していないため、通常の音源を再生します</string>
     <string name="double_tap_to_seek">ダブルタップでシーク</string>
     <string name="double_tap_to_seek_subtitle">アルバムアートの左右をダブルタップすると5秒移動します</string>
+    <string name="player_gestures_enabled">プレイヤーのスワイプ操作</string>
+    <string name="player_gestures_enabled_subtitle">初期設定はONです。メインプレイヤーを下にスワイプするとミニプレイヤーに戻り、上にスワイプすると選択した画面を開きます。</string>
+    <string name="player_swipe_up_action">上スワイプで開く画面</string>
+    <string name="player_swipe_up_action_subtitle">メインプレイヤーを上にスワイプしたときの動作を選びます。</string>
+    <string name="player_swipe_up_lyrics">歌詞</string>
+    <string name="player_swipe_up_queue">再生キュー</string>
+    <string name="player_swipe_up_none">何もしない</string>
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">BitChord風の屈折するタブ選択ピルと、透け感の強いガラス面・縁を使います。Android 12以降が必要で、GPU使用量が増えます。</string>
     <string name="liquid_glass_unavailable">Android 12以降が必要です</string>
@@ -2453,6 +2460,8 @@
     <string name="font_load_error">フォントを読み込めません: %1$s</string>
     <string name="widget_custom_font">ウィジェット専用フォント</string>
     <string name="widget_custom_font_subtitle">ウィジェットの文字だけに書体を適用します。初期設定はオフです。</string>
+    <string name="widget_liquid_glass">ウィジェットをLiquid Glass風にする</string>
+    <string name="widget_liquid_glass_subtitle">対応ウィジェットの背景をApple風の半透明な表面にします。初期設定はオフです。</string>
     <string name="widget_font_family">ウィジェットのフォント</string>
     <string name="widget_font_family_subtitle">タップするたびにサンセリフ、セリフ、等幅、AndroidシステムのNoto Sans JPを切り替えます。</string>
     <string name="widget_font_sans">サンセリフ</string>

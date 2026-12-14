@@ -832,6 +832,10 @@ object AppSettings {
     val reverbAmount = MutableStateFlow(35)
     val playbackSpeed = MutableStateFlow(1.0f)
     val playbackPitch = MutableStateFlow(1.0f)
+    /** Vertical gestures on the main player surface; lyric, queue, and output panels remain separate. */
+    val playerGesturesEnabled = MutableStateFlow(true)
+    /** Main-player upward swipe destination: LYRICS, QUEUE, or NONE. */
+    val playerSwipeUpAction = MutableStateFlow("LYRICS")
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     /** User-imported .ttf/.otf font copied to app-private storage. */
     val customFontPath = MutableStateFlow("")
@@ -842,6 +846,8 @@ object AppSettings {
     val playerLyricsCustomFontName = MutableStateFlow("")
     /** Optional home-screen widget typeface override, independent from app typography. */
     val widgetCustomFontEnabled = MutableStateFlow(false)
+    /** Adds a translucent, light-catching surface treatment to supported widgets. */
+    val widgetLiquidGlass = MutableStateFlow(false)
     val widgetFontFamily = MutableStateFlow("sans-serif")
     /** Empty means each widget keeps its existing automatic text colour. */
     val widgetTextColorHex = MutableStateFlow<String?>(null)
@@ -2164,6 +2170,7 @@ object AppSettings {
         playerLyricsCustomFontPath.value = prefs.getString(KEY_PLAYER_LYRICS_CUSTOM_FONT_PATH, "").orEmpty()
         playerLyricsCustomFontName.value = prefs.getString(KEY_PLAYER_LYRICS_CUSTOM_FONT_NAME, "").orEmpty()
         widgetCustomFontEnabled.value = prefs.getBoolean(KEY_WIDGET_CUSTOM_FONT_ENABLED, false)
+        widgetLiquidGlass.value = prefs.getBoolean(KEY_WIDGET_LIQUID_GLASS, false)
         widgetFontFamily.value = prefs.getString(KEY_WIDGET_FONT_FAMILY, "sans-serif")
             .orEmpty().takeIf { it in WIDGET_FONT_FAMILIES } ?: "sans-serif"
         widgetTextColorHex.value = prefs.getString(KEY_WIDGET_TEXT_COLOR_HEX, null)
@@ -2551,6 +2558,9 @@ object AppSettings {
             prefs.getBoolean(KEY_PRESERVE_ARTWORK_SHAPE_IN_COMPACT_TRANSITIONS, false)
         keepArtworkFullSizeWhenPaused.value = prefs.getBoolean(KEY_KEEP_ARTWORK_FULL_SIZE_PAUSED, false)
         doubleTapToSeek.value = prefs.getBoolean(KEY_DOUBLE_TAP_TO_SEEK, true)
+        playerGesturesEnabled.value = prefs.getBoolean(KEY_PLAYER_GESTURES_ENABLED, true)
+        playerSwipeUpAction.value = prefs.getString(KEY_PLAYER_SWIPE_UP_ACTION, "LYRICS")
+            .orEmpty().takeIf { it in PLAYER_SWIPE_UP_ACTIONS } ?: "LYRICS"
         seekIntervalSeconds.value = prefs.getInt(KEY_SEEK_INTERVAL_SECONDS, 5).coerceIn(1, 60)
         recentlyPlayedThresholdSeconds.value = prefs.getInt(
             KEY_RECENT_PLAY_THRESHOLD_SECONDS,
@@ -5482,6 +5492,17 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DOUBLE_TAP_TO_SEEK, value).apply()
     }
 
+    fun setPlayerGesturesEnabled(value: Boolean) {
+        playerGesturesEnabled.value = value
+        prefs.edit().putBoolean(KEY_PLAYER_GESTURES_ENABLED, value).apply()
+    }
+
+    fun setPlayerSwipeUpAction(value: String) {
+        val normalized = value.takeIf { it in PLAYER_SWIPE_UP_ACTIONS } ?: "LYRICS"
+        playerSwipeUpAction.value = normalized
+        prefs.edit().putString(KEY_PLAYER_SWIPE_UP_ACTION, normalized).apply()
+    }
+
     fun setSeekIntervalSeconds(value: Int) {
         val safe = value.coerceIn(1, 60)
         seekIntervalSeconds.value = safe
@@ -5644,6 +5665,14 @@ object AppSettings {
     fun setWidgetCustomFontEnabled(value: Boolean) {
         widgetCustomFontEnabled.value = value
         prefs.edit().putBoolean(KEY_WIDGET_CUSTOM_FONT_ENABLED, value).apply()
+    }
+
+    fun setWidgetLiquidGlass(value: Boolean) {
+        widgetLiquidGlass.value = value
+        prefs.edit().putBoolean(KEY_WIDGET_LIQUID_GLASS, value).apply()
+        if (this::appContext.isInitialized) {
+            com.music.bitchord.widget.WidgetOpacity.refreshAll(appContext)
+        }
     }
 
     fun setWidgetFontFamily(value: String) {
@@ -6715,6 +6744,7 @@ object AppSettings {
     private const val KEY_PLAYER_LYRICS_CUSTOM_FONT_PATH = "player_lyrics_custom_font_path"
     private const val KEY_PLAYER_LYRICS_CUSTOM_FONT_NAME = "player_lyrics_custom_font_name"
     private const val KEY_WIDGET_CUSTOM_FONT_ENABLED = "widget_custom_font_enabled"
+    private const val KEY_WIDGET_LIQUID_GLASS = "widget_liquid_glass"
     private const val KEY_WIDGET_FONT_FAMILY = "widget_font_family"
     private const val KEY_WIDGET_TEXT_COLOR_HEX = "widget_text_color_hex"
     private const val KEY_PLAYLIST_TRACK_MENU_ARTWORK_COLOR = "playlist_track_menu_artwork_color"
@@ -6983,6 +7013,9 @@ object AppSettings {
     private const val KEY_PRESERVE_ARTWORK_SHAPE_IN_COMPACT_TRANSITIONS = "preserve_artwork_shape_in_compact_transitions"
     private const val KEY_KEEP_ARTWORK_FULL_SIZE_PAUSED = "keep_artwork_full_size_when_paused"
     private const val KEY_DOUBLE_TAP_TO_SEEK = "double_tap_to_seek"
+    private const val KEY_PLAYER_GESTURES_ENABLED = "player_gestures_enabled"
+    private const val KEY_PLAYER_SWIPE_UP_ACTION = "player_swipe_up_action"
+    private val PLAYER_SWIPE_UP_ACTIONS = setOf("LYRICS", "QUEUE", "NONE")
     private const val KEY_SEEK_INTERVAL_SECONDS = "seek_interval_seconds"
     private const val KEY_RECENT_PLAY_THRESHOLD_SECONDS = "recent_play_threshold_seconds"
     private const val KEY_SEEK_BUTTON_MODE = "seek_button_mode"

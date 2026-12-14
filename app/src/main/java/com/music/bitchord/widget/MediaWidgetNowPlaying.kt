@@ -216,6 +216,7 @@ private object NowPlayingWidgetRenderer {
             // surface. Apply both opacity controls to that fallback too.
             views.setInt(style.panelBackgroundId, "setImageAlpha", WidgetOpacity.combinedBackgroundAlpha())
         }
+        WidgetOpacity.applyLiquidGlass(views, style.panelBackgroundId)
 
         views.setTextViewText(
             R.id.widget_title,

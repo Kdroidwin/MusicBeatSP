@@ -384,6 +384,13 @@
     <string name="smb_folder_hint">Folder inside the share, e.g. media/music (optional)</string>
     <string name="double_tap_to_seek">Double tap to seek</string>
     <string name="double_tap_to_seek_subtitle">Double tap sides of album art to skip 5 seconds</string>
+    <string name="player_gestures_enabled">Player swipe gestures</string>
+    <string name="player_gestures_enabled_subtitle">On by default. Swipe down on the main player to return to the mini-player. Swipe up to open the selected panel.</string>
+    <string name="player_swipe_up_action">Swipe up opens</string>
+    <string name="player_swipe_up_action_subtitle">Choose what an upward swipe does on the main player.</string>
+    <string name="player_swipe_up_lyrics">Lyrics</string>
+    <string name="player_swipe_up_queue">Playback queue</string>
+    <string name="player_swipe_up_none">Nothing</string>
     <string name="equalizer">Equalizer</string>
     <string name="equalizer_subtitle">Built-in 5-band EQ &amp; audio effects</string>
     <string name="parametric_eq">Parametric EQ</string>
@@ -2480,6 +2487,8 @@
     <string name="font_load_error">Could not load font: %1$s</string>
     <string name="widget_custom_font">Widget-only font</string>
     <string name="widget_custom_font_subtitle">Override widget text only. Off by default.</string>
+    <string name="widget_liquid_glass">Liquid Glass style for widgets</string>
+    <string name="widget_liquid_glass_subtitle">Use a translucent, light-catching Apple-inspired surface on supported widgets. Off by default.</string>
     <string name="widget_font_family">Widget font family</string>
     <string name="widget_font_family_subtitle">Tap to cycle through sans-serif, serif, monospace, and the Android system Noto Sans JP font.</string>
     <string name="widget_font_sans">Sans-serif</string>

@@ -26,9 +26,18 @@ internal object WidgetOpacity {
 
     /** Changes only an ImageView used as a background surface, leaving foreground content intact. */
     fun applyBackground(views: RemoteViews, backgroundViewId: Int) {
-        val alpha = (AppSettings.widgetBackgroundOpacity.value / 100f * 255f).toInt().coerceIn(0, 255)
+        val alpha = (
+            AppSettings.widgetBackgroundOpacity.value / 100f * liquidGlassAlpha() / 255f * 255f
+            ).toInt().coerceIn(0, 255)
         views.setInt(backgroundViewId, "setImageAlpha", alpha)
     }
+
+    /** Gives decorative widget surfaces a translucent, light-catching treatment. */
+    fun applyLiquidGlass(views: RemoteViews, backgroundViewId: Int) {
+        views.setInt(backgroundViewId, "setImageAlpha", liquidGlassAlpha())
+    }
+
+    private fun liquidGlassAlpha(): Int = if (AppSettings.widgetLiquidGlass.value) 208 else 255
 
     /**
      * Applies background-only opacity to the bitmap used by RemoteViews.

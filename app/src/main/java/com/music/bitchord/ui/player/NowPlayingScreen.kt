@@ -1114,6 +1114,8 @@ fun NowPlayingScreen(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenArtistCredit: (String, String?) -> Unit,
+    /** Return from the expanded player to the compact player. */
+    onDismissPlayer: () -> Unit = {},
     onSelectLyricsProvider: (LyricsSource) -> Unit = {},
     onOpenLyricsSearch: () -> Unit = {},
     instantStatusBarReveal: Boolean = false,
@@ -1148,6 +1150,8 @@ fun NowPlayingScreen(
     onExternalPanelRequestHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val playerGesturesEnabled by AppSettings.playerGesturesEnabled.collectAsStateWithLifecycle()
+    val playerSwipeUpAction by AppSettings.playerSwipeUpAction.collectAsStateWithLifecycle()
     val showVideoAudioVersionButton by AppSettings.showVideoAudioVersionButton.collectAsStateWithLifecycle()
     val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
     val sponsorBlockSeekbarColors by AppSettings.sponsorBlockSeekbarColors.collectAsStateWithLifecycle()
@@ -2566,7 +2570,14 @@ fun NowPlayingScreen(
                     // half second lying across a list the finger was already
                     // scrolling.
                     .onGloballyPositioned { dismissBandSpace = it }
-                    .pointerInput(Unit) {
+                    .pointerInput(
+                        playerGesturesEnabled,
+                        playerSwipeUpAction,
+                        lyricsOpen,
+                        queueOpen,
+                        audioOutputSheetOpen,
+                        audioPipelineSheetOpen,
+                    ) {
                         awaitEachGesture {
                             // Unconsumed on purpose, as the blanket version was:
                             // the collapsed sleeve's own clickable — the way back
@@ -2616,10 +2627,30 @@ fun NowPlayingScreen(
                             // callbacks: cross the slop, then hold the gesture
                             // to the end so nothing downstream of the first
                             // event reaches the sheet either.
-                            val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ ->
+                            var verticalDistance = 0f
+                            val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                                verticalDistance = overSlop
                                 change.consume()
                             }
-                            if (drag != null) verticalDrag(drag.id) { it.consume() }
+                            if (drag != null) {
+                                verticalDrag(drag.id) {
+                                    verticalDistance += it.positionChange().y
+                                    it.consume()
+                                }
+                                val panelNowOpen = queueOpen || lyricsOpen || queueSlide.floatValue > 0.01f
+                                val outputNowOpen = audioOutputSheetOpen || audioPipelineSheetOpen
+                                if (playerGesturesEnabled && !panelNowOpen && !outputNowOpen) {
+                                    val threshold = 64.dp.toPx()
+                                    if (verticalDistance <= -threshold) {
+                                        when (playerSwipeUpAction) {
+                                            "LYRICS" -> openLyricsPanel()
+                                            "QUEUE" -> openQueuePanel()
+                                        }
+                                    } else if (verticalDistance >= threshold) {
+                                        onDismissPlayer()
+                                    }
+                                }
+                            }
                         }
                     }
                     .padding(horizontal = PLAYER_GUTTER),

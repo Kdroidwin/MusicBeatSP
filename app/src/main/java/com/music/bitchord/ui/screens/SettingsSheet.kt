@@ -2689,6 +2689,8 @@ fun SettingsScreen(
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val diracAudioEnabled by AppSettings.diracAudioEnabled.collectAsStateWithLifecycle()
     val doubleTapToSeek by AppSettings.doubleTapToSeek.collectAsStateWithLifecycle()
+    val playerGesturesEnabled by AppSettings.playerGesturesEnabled.collectAsStateWithLifecycle()
+    val playerSwipeUpAction by AppSettings.playerSwipeUpAction.collectAsStateWithLifecycle()
     val seekIntervalSeconds by AppSettings.seekIntervalSeconds.collectAsStateWithLifecycle()
     val recentlyPlayedThresholdSeconds by AppSettings.recentlyPlayedThresholdSeconds.collectAsStateWithLifecycle()
     val seekButtonMode by AppSettings.seekButtonMode.collectAsStateWithLifecycle()
@@ -3442,6 +3444,25 @@ fun SettingsScreen(
             activate = { showEqualizerSheet = true },
         ),
         SettingsSearchEntry(stringResource(R.string.double_tap_to_seek), stringResource(R.string.double_tap_to_seek_subtitle), listOf("seek", "double tap", "シーク", "ダブルタップ"), doubleTapToSeek) { AppSettings.setDoubleTapToSeek(!doubleTapToSeek) },
+        SettingsSearchEntry(stringResource(R.string.player_gestures_enabled), stringResource(R.string.player_gestures_enabled_subtitle), listOf("player", "gesture", "swipe", "down", "up", "プレイヤー", "ジェスチャー", "スワイプ", "上", "下"), playerGesturesEnabled) { AppSettings.setPlayerGesturesEnabled(!playerGesturesEnabled) },
+        SettingsSearchEntry(
+            title = stringResource(R.string.player_swipe_up_action),
+            subtitle = stringResource(R.string.player_swipe_up_action_subtitle),
+            keywords = listOf("player", "swipe", "lyrics", "queue", "none", "上スワイプ", "歌詞", "キュー", "何もしない"),
+            valueLabel = stringResource(when (playerSwipeUpAction) {
+                "QUEUE" -> R.string.player_swipe_up_queue
+                "NONE" -> R.string.player_swipe_up_none
+                else -> R.string.player_swipe_up_lyrics
+            }),
+            activate = {
+                val next = when (AppSettings.playerSwipeUpAction.value) {
+                    "LYRICS" -> "QUEUE"
+                    "QUEUE" -> "NONE"
+                    else -> "LYRICS"
+                }
+                AppSettings.setPlayerSwipeUpAction(next)
+            },
+        ),
         SettingsSearchEntry(
             title = stringResource(R.string.seek_interval),
             subtitle = stringResource(R.string.seek_interval_subtitle),
@@ -5926,6 +5947,44 @@ fun SettingsScreen(
                 },
                 onClick = { AppSettings.setDoubleTapToSeek(!doubleTapToSeek) },
             )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.ArrowDownward,
+                title = stringResource(R.string.player_gestures_enabled),
+                subtitle = stringResource(R.string.player_gestures_enabled_subtitle),
+                trailing = {
+                    Switch(
+                        checked = playerGesturesEnabled,
+                        onCheckedChange = AppSettings::setPlayerGesturesEnabled,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = { AppSettings.setPlayerGesturesEnabled(!playerGesturesEnabled) },
+            )
+            if (playerGesturesEnabled) {
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.ArrowDownward,
+                    title = stringResource(R.string.player_swipe_up_action),
+                    subtitle = stringResource(R.string.player_swipe_up_action_subtitle),
+                    value = stringResource(when (playerSwipeUpAction) {
+                        "QUEUE" -> R.string.player_swipe_up_queue
+                        "NONE" -> R.string.player_swipe_up_none
+                        else -> R.string.player_swipe_up_lyrics
+                    }),
+                    onClick = {
+                        val next = when (playerSwipeUpAction) {
+                            "LYRICS" -> "QUEUE"
+                            "QUEUE" -> "NONE"
+                            else -> "LYRICS"
+                        }
+                        AppSettings.setPlayerSwipeUpAction(next)
+                    },
+                )
+            }
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.FastForward,
@@ -12746,10 +12805,24 @@ private fun CustomFontSettingsRows(onPickFont: () -> Unit) {
 @Composable
 private fun WidgetFontSettingsRows() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val liquidGlass by AppSettings.widgetLiquidGlass.collectAsStateWithLifecycle()
     val enabled by AppSettings.widgetCustomFontEnabled.collectAsStateWithLifecycle()
     val family by AppSettings.widgetFontFamily.collectAsStateWithLifecycle()
     val textColorHex by AppSettings.widgetTextColorHex.collectAsStateWithLifecycle()
     var showTextColorDialog by rememberSaveable { mutableStateOf(false) }
+    SettingsRow(
+        icon = Icons.Rounded.BlurOn,
+        title = stringResource(R.string.widget_liquid_glass),
+        subtitle = stringResource(R.string.widget_liquid_glass_subtitle),
+        trailing = {
+            Switch(
+                checked = liquidGlass,
+                onCheckedChange = AppSettings::setWidgetLiquidGlass,
+            )
+        },
+        onClick = { AppSettings.setWidgetLiquidGlass(!liquidGlass) },
+    )
+    RowDivider()
     SettingsRow(
         icon = Icons.Rounded.Language,
         title = stringResource(R.string.widget_custom_font),

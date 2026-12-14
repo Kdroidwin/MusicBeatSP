@@ -3023,6 +3023,7 @@ private fun BitChordApp(
                     Toast.makeText(context, "No artist information", Toast.LENGTH_SHORT).show()
                 }
             },
+            onDismissPlayer = { dismissNowPlaying() },
             lyrics = lyrics,
             lyricsSource = lyricsSource,
             lyricsProviderStates = lyricsProviderStates,
