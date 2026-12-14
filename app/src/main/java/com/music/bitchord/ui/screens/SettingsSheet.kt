@@ -2286,27 +2286,6 @@ private fun PlayerActionButtonStyleRow(
     )
 }
 
-@Composable
-private fun PrivateMediaControlModeSettingsRow() {
-    val enabled by AppSettings.privateMediaControlMode.collectAsStateWithLifecycle()
-    SettingsRow(
-        icon = Icons.Rounded.Notifications,
-        title = stringResource(R.string.private_media_control_mode),
-        subtitle = stringResource(R.string.private_media_control_mode_subtitle),
-        trailing = {
-            Switch(
-                checked = enabled,
-                onCheckedChange = AppSettings::setPrivateMediaControlMode,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
-        },
-        onClick = { AppSettings.setPrivateMediaControlMode(!enabled) },
-    )
-}
-
 private fun sponsorBlockCategoryTitleRes(category: SponsorBlockCategory): Int = when (category) {
     SponsorBlockCategory.SPONSOR -> R.string.sponsorblock_category_sponsor
     SponsorBlockCategory.SELF_PROMOTION -> R.string.sponsorblock_category_self_promotion
@@ -2417,10 +2396,9 @@ private fun MainNavigationLucideIconSettingsRows() {
 }
 
 @Composable
-private fun privateMediaAndSponsorBlockSearchEntries(): List<SettingsSearchEntry> {
+private fun sponsorBlockSearchEntries(): List<SettingsSearchEntry> {
     val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
     val sponsorBlockCategories by AppSettings.sponsorBlockCategories.collectAsStateWithLifecycle()
-    val privateMediaControlMode by AppSettings.privateMediaControlMode.collectAsStateWithLifecycle()
     return buildList {
         add(SettingsSearchEntry(
             stringResource(R.string.sponsorblock_enabled),
@@ -2449,12 +2427,6 @@ private fun privateMediaAndSponsorBlockSearchEntries(): List<SettingsSearchEntry
                 ),
             )
         }
-        add(SettingsSearchEntry(
-            stringResource(R.string.private_media_control_mode),
-            stringResource(R.string.private_media_control_mode_subtitle),
-            listOf("private media", "media control", "notification", "media notification", "プライベート", "メディアコントロール", "通知"),
-            privateMediaControlMode,
-        ) { AppSettings.setPrivateMediaControlMode(!privateMediaControlMode) })
     }
 }
 
@@ -4173,7 +4145,7 @@ fun SettingsScreen(
     fun buildSettingsSearchEntries(): List<SettingsSearchEntry> =
         buildPlayerSurfaceSearchEntries() +
         buildSettingsSearchEntriesPart1() +
-        privateMediaAndSponsorBlockSearchEntries() +
+        sponsorBlockSearchEntries() +
         buildSettingsSearchEntriesPart2() +
         buildSettingsSearchEntriesPart3() +
         buildSettingsSearchEntriesPart4() +
@@ -5397,8 +5369,6 @@ fun SettingsScreen(
                     else setExternalMediaControlWithPermission(true)
                 },
             )
-            RowDivider()
-            PrivateMediaControlModeSettingsRow()
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.MusicNote,

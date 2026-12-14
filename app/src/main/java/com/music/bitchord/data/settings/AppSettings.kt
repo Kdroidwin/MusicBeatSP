@@ -1138,8 +1138,6 @@ object AppSettings {
     val hidePlayerControlHighlightCircles = MutableStateFlow(false)
     /** Integrates other apps' media sessions only after the user enables it. */
     val externalMediaControlEnabled = MutableStateFlow(false)
-    /** Replaces exposed system media metadata with a fixed classical identity. */
-    val privateMediaControlMode = MutableStateFlow(false)
     /** Spotify Web API and official-app playback integration is opt-in. */
     val spotifyIntegrationEnabled = MutableStateFlow(false)
     /** UCRT-inspired DAR PCM upsampling; excluded from bit-perfect output. */
@@ -2365,7 +2363,6 @@ object AppSettings {
         instantStatusBarOnPlayerClose.value = prefs.getBoolean(KEY_INSTANT_STATUS_BAR_ON_PLAYER_CLOSE, true)
         showNavigationBar.value = prefs.getBoolean(KEY_SHOW_NAVIGATION_BAR, true)
         musicOnlyDeviceMode.value = prefs.getBoolean(KEY_MUSIC_ONLY_DEVICE_MODE, false)
-        privateMediaControlMode.value = prefs.getBoolean(KEY_PRIVATE_MEDIA_CONTROL_MODE, false)
         keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
         keepScreenOnDuringLyrics.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON_DURING_LYRICS, true)
         screenOrientationMode.value = runCatching {
@@ -4381,11 +4378,6 @@ object AppSettings {
     fun setMusicOnlyDeviceMode(value: Boolean) {
         musicOnlyDeviceMode.value = value
         prefs.edit().putBoolean(KEY_MUSIC_ONLY_DEVICE_MODE, value).apply()
-    }
-
-    fun setPrivateMediaControlMode(value: Boolean) {
-        privateMediaControlMode.value = value
-        prefs.edit().putBoolean(KEY_PRIVATE_MEDIA_CONTROL_MODE, value).apply()
     }
 
     fun setKeepScreenOn(value: Boolean) {
@@ -6857,7 +6849,6 @@ object AppSettings {
     private const val KEY_SHOW_PLAYER_STATUS_BAR = "show_player_status_bar"
     private const val KEY_INSTANT_STATUS_BAR_ON_PLAYER_CLOSE = "instant_status_bar_on_player_close"
     private const val KEY_SHOW_NAVIGATION_BAR = "show_navigation_bar"
-    private const val KEY_PRIVATE_MEDIA_CONTROL_MODE = "private_media_control_mode"
     private const val KEY_MUSIC_ONLY_DEVICE_MODE = "music_only_device_mode"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     private const val KEY_KEEP_SCREEN_ON_DURING_LYRICS = "keep_screen_on_during_lyrics"

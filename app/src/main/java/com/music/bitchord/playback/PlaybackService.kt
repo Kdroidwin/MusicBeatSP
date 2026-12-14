@@ -66,7 +66,6 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaLibraryService.LibraryParams
-import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommands
@@ -1532,29 +1531,7 @@ class PlaybackService : MediaLibraryService() {
                 .setChannelName(R.string.playback_channel_name)
                 .build()
                 .apply { setSmallIcon(R.drawable.ic_notification_logo) }
-        setMediaNotificationProvider(object : MediaNotification.Provider {
-            override fun createNotification(
-                mediaSession: MediaSession,
-                customLayout: ImmutableList<CommandButton>,
-                actionFactory: MediaNotification.ActionFactory,
-                onNotificationChangedCallback: MediaNotification.Provider.Callback,
-            ): MediaNotification {
-                // SessionPlayer substitutes a fixed classical identity in private
-                // mode, so the normal notification can keep its playback controls.
-                return defaultMediaNotificationProvider.createNotification(
-                    mediaSession,
-                    customLayout,
-                    actionFactory,
-                    onNotificationChangedCallback,
-                )
-            }
-
-            override fun handleCustomCommand(mediaSession: MediaSession, action: String, extras: Bundle): Boolean =
-                defaultMediaNotificationProvider.handleCustomCommand(mediaSession, action, extras)
-
-            override fun getNotificationChannelInfo(): MediaNotification.Provider.NotificationChannelInfo =
-                defaultMediaNotificationProvider.notificationChannelInfo
-        })
+        setMediaNotificationProvider(defaultMediaNotificationProvider)
 
         // The player screen toggles QueueShuffle directly on its MediaController.
         // Observe the shared state here so the notification's Shuffle icon and
@@ -1913,15 +1890,6 @@ class PlaybackService : MediaLibraryService() {
             .setBitmapLoader(CoilBitmapLoader(this, scope))
             .build()
         mediaSession?.setCustomLayout(notificationButtons())
-        scope.launch {
-            AppSettings.privateMediaControlMode.collectLatest {
-                // Refresh all active system media surfaces when the displayed
-                // identity changes; audio and the in-app song metadata stay real.
-                (mediaSession?.player as? SessionPlayer)?.refreshDisplayedMetadata()
-                triggerNotificationUpdate()
-                publishWidgetState()
-            }
-        }
         observeSponsorBlock()
         crossfade = createCrossfadeController().also { it.start() }
         CastController.ensureStarted(this)
@@ -1949,9 +1917,10 @@ class PlaybackService : MediaLibraryService() {
 
                 coroutineScope {
                     var observedItemId: String? = null
-                    var lookup: kotlinx.coroutines.Deferred<List<SponsorBlockSegments.Segment>>? = null
+                    var lookup: kotlinx.coroutines.Deferred<List<SponsorBlockSegments.Segment>?>? = null
                     var segments: List<SponsorBlockSegments.Segment> = emptyList()
                     var skippedSegmentKey: String? = null
+                    var retryLookupAtMs = 0L
                     while (isActive) {
                         if (AppSettings.offlineMode.value ||
                             BuildConfig.APPLICATION_ID.endsWith(".nointernet")
@@ -1961,6 +1930,7 @@ class PlaybackService : MediaLibraryService() {
                             observedItemId = null
                             segments = emptyList()
                             skippedSegmentKey = null
+                            retryLookupAtMs = 0L
                             delay(750L)
                             continue
                         }
@@ -1969,50 +1939,55 @@ class PlaybackService : MediaLibraryService() {
                         val item = active?.currentMediaItem
                         val videoId = item?.let(SponsorBlockSegments::youtubeVideoId)
                         val mediaId = item?.mediaId
-                        val itemUri = item?.localConfiguration?.uri
                         if (active == null || item == null || videoId == null || mediaId == null) {
                             lookup?.cancel()
                             lookup = null
                             observedItemId = null
                             segments = emptyList()
                             skippedSegmentKey = null
+                            retryLookupAtMs = 0L
                             delay(750L)
                             continue
                         }
 
                         if (observedItemId != mediaId) {
                             lookup?.cancel()
+                            lookup = null
                             observedItemId = mediaId
                             skippedSegmentKey = null
                             segments = emptyList()
-                            // Fetch as soon as the YouTube item enters the player,
-                            // while it is buffering. Waiting for isPlaying here
-                            // used to miss short intro segments before the API reply.
-                            lookup = async(Dispatchers.IO) {
-                                SponsorBlockSegments.segments(videoId, categories)
-                            }
+                            retryLookupAtMs = 0L
                         }
 
+                        // Start while the item buffers, and retry only failed
+                        // requests. A successful empty result means this video
+                        // has no selected segments and must not be polled again.
+                        if (lookup == null && SystemClock.elapsedRealtime() >= retryLookupAtMs) {
+                            lookup = async(Dispatchers.IO) { SponsorBlockSegments.segments(videoId, categories) }
+                        }
                         lookup?.takeIf { it.isCompleted }?.let { completed ->
-                            segments = try {
+                            val result = try {
                                 completed.await()
                             } catch (cancelled: CancellationException) {
-                                throw cancelled
+                                if (!isActive) throw cancelled
+                                null
                             } catch (failure: Exception) {
                                 Log.w("BitChord", "SponsorBlock segment lookup failed", failure)
-                                emptyList()
+                                null
+                            }
+                            if (result == null) {
+                                retryLookupAtMs = SystemClock.elapsedRealtime() + 20_000L
+                            } else {
+                                segments = result
+                                retryLookupAtMs = Long.MAX_VALUE
                             }
                             lookup = null
                         }
 
-                        // A YouTube-origin item can be served by a preferred
-                        // source or a quality upgrade. Fetching is harmless, but
-                        // apply timestamps only to the original YouTube stream.
-                        val youtubeStreamSelected = itemUri != null &&
-                            StreamChoice.of(videoId) != null &&
-                            !StreamChoice.isSubstitute(videoId) &&
-                            QualityUpgrade.forcedStream(itemUri) == null
-                        if (youtubeStreamSelected && segments.isNotEmpty() &&
+                        // The queue item's canonical YouTube ID remains valid
+                        // when its bytes are served from the disk cache, a
+                        // preferred source, or a quality-upgraded stream.
+                        if (segments.isNotEmpty() &&
                             active.isPlaying && player === active &&
                             active.currentMediaItem?.mediaId == mediaId
                         ) {
@@ -2458,7 +2433,6 @@ class PlaybackService : MediaLibraryService() {
     private fun newSessionPlayer(target: ExoPlayer) = SessionPlayer(
         target,
         { lastPublishedSubtitle },
-        ::privateClassicalMetadata,
         ::canStartPlaybackAtCurrentVolume,
         ::prepareReplayGainBeforePlayback,
         { savePlaybackState(target) },
@@ -2467,16 +2441,6 @@ class PlaybackService : MediaLibraryService() {
         ::closeLocalCastServers,
         onBeforeManualNavigation = { crossfade?.cancelTransition() },
     )
-
-    private fun privateClassicalMetadata(): MediaMetadata = MediaMetadata.Builder()
-        .setTitle(getString(R.string.private_media_classical_title))
-        .setArtist(getString(R.string.private_media_classical_artist))
-        .setAlbumTitle(getString(R.string.private_media_classical_album))
-        .setArtworkUri(Uri.parse("android.resource://$packageName/${R.drawable.private_classical_art}"))
-        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-        .setIsPlayable(true)
-        .setIsBrowsable(false)
-        .build()
 
     /** Configure the silent peer before it starts rendering the incoming file. */
     private fun prepareCrossfadeIncoming(item: MediaItem) {
@@ -5065,12 +5029,11 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return
         val song = exoPlayer.currentMediaItem?.toSong() ?: return
         val reported: Player = mediaSession?.player ?: exoPlayer
-        val privateMetadata = if (AppSettings.privateMediaControlMode.value) privateClassicalMetadata() else null
         val snapshot = MediaWidgetSnapshot(
                 mediaId = song.videoId,
-                title = privateMetadata?.title?.toString() ?: song.title,
-                artist = privateMetadata?.artist?.toString() ?: song.artist,
-                artworkUrl = privateMetadata?.artworkUri?.toString() ?: song.thumbnailUrl,
+                title = song.title,
+                artist = song.artist,
+                artworkUrl = song.thumbnailUrl,
                 // playWhenReady, not isPlaying — see MediaWidgetSnapshot.isPlaying.
                 isPlaying = playing ?: reported.playWhenReady,
                 hasPrevious = exoPlayer.hasPreviousMediaItem(),
@@ -7079,7 +7042,6 @@ class PlaybackService : MediaLibraryService() {
     private class SessionPlayer(
         private val localPlayer: ExoPlayer,
         private val getSubtitle: () -> String?,
-        private val getPrivateClassicalMetadata: () -> MediaMetadata,
         private val canStartPlayback: () -> Boolean,
         private val preparePlaybackWithReplayGain: (ExoPlayer) -> Boolean,
         private val beforeStop: () -> Unit,
@@ -7221,25 +7183,12 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun getMediaMetadata(): MediaMetadata {
-            if (AppSettings.privateMediaControlMode.value) return getPrivateClassicalMetadata()
             val base = wrappedPlayer.mediaMetadata
             val subtitle = getSubtitle()
             return if (!subtitle.isNullOrBlank()) {
                 base.buildUpon().setSubtitle(subtitle).build()
             } else {
                 base
-            }
-        }
-
-        /** Pushes a metadata-only change when private display is toggled mid-track. */
-        fun refreshDisplayedMetadata() {
-            val metadata = mediaMetadata
-            listeners.forEach { it.onMediaMetadataChanged(metadata) }
-            listeners.forEach {
-                it.onEvents(
-                    this,
-                    Player.Events(FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build()),
-                )
             }
         }
 

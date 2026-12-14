@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.MediaItem
 import com.music.bitchord.data.settings.SponsorBlockCategory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -20,7 +21,7 @@ internal object SponsorBlockSegments {
     private const val MAX_RESPONSE_BYTES = 128 * 1024L
 
     data class Segment(val startMs: Long, val endMs: Long)
-    private data class Cached(val savedAtMs: Long, val ttlMs: Long, val segments: List<Segment>)
+    private data class Cached(val savedAtMs: Long, val ttlMs: Long, val segments: List<Segment>?)
 
     private val cache = object : LinkedHashMap<String, Cached>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Cached>?): Boolean = size > 256
@@ -28,9 +29,9 @@ internal object SponsorBlockSegments {
 
     // This client has no app cookies, source credentials, interceptors, or device-derived headers.
     private val client = OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(3, TimeUnit.SECONDS)
-        .callTimeout(4, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .build()
 
@@ -43,7 +44,7 @@ internal object SponsorBlockSegments {
         return id.takeIf { item.mediaId == it }
     }
 
-    suspend fun segments(videoId: String, selectedCategories: Set<String>): List<Segment> = withContext(Dispatchers.IO) {
+    suspend fun segments(videoId: String, selectedCategories: Set<String>): List<Segment>? = withContext(Dispatchers.IO) {
         val id = videoId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return@withContext emptyList()
         val categories = selectedCategories
             .filter { it in SponsorBlockCategory.apiValues }
@@ -53,9 +54,9 @@ internal object SponsorBlockSegments {
         val cacheKey = "$id:${categories.joinToString(",")}"
         val now = SystemClock.elapsedRealtime()
         val cached = synchronized(cache) {
-            cache[cacheKey]?.takeIf { now - it.savedAtMs < it.ttlMs }?.segments
+            cache[cacheKey]?.takeIf { now - it.savedAtMs < it.ttlMs }
         }
-        if (cached != null) return@withContext cached
+        if (cached != null) return@withContext cached.segments
 
         val categoryParameter = JSONArray().apply { categories.forEach { put(it) } }.toString()
         val url = Uri.parse("https://sponsor.ajay.app/api/skipSegments")
@@ -64,7 +65,7 @@ internal object SponsorBlockSegments {
             .appendQueryParameter("categories", categoryParameter)
             .build()
             .toString()
-        val parsed = runCatching {
+        val segments = try {
             client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
                 when {
                     response.code == 404 -> emptyList()
@@ -88,15 +89,16 @@ internal object SponsorBlockSegments {
                     }
                 }
             }
-        }
-        val segments = parsed.getOrDefault(emptyList())
-        parsed.exceptionOrNull()?.let { failure ->
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
             Log.w("BitChord", "SponsorBlock segment lookup failed", failure)
+            null
         }
         synchronized(cache) {
             cache[cacheKey] = Cached(
                 savedAtMs = SystemClock.elapsedRealtime(),
-                ttlMs = if (parsed.isSuccess) CACHE_TTL_MS else ERROR_TTL_MS,
+                ttlMs = if (segments != null) CACHE_TTL_MS else ERROR_TTL_MS,
                 segments = segments,
             )
         }

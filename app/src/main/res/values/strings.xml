@@ -2103,9 +2103,6 @@
     <string name="sponsorblock_category_music_off_topic">Non-music sections</string>
     <string name="sponsorblock_category_filler">Filler</string>
     <string name="sponsorblock_category_search_title">SponsorBlock: %1$s</string>
-    <string name="private_media_classical_title">Nocturne in E-flat Major, Op. 9 No. 2</string>
-    <string name="private_media_classical_artist">Frédéric Chopin</string>
-    <string name="private_media_classical_album">Piano Classics</string>
     <string name="in_app_video_playback">Play videos in the app</string>
     <string name="in_app_video_playback_subtitle">Show YouTube video frames and local videos opened from another app in the player. YouTube video playback uses extra network data. Off by default.</string>
     <string name="show_video_audio_version_button">Show the YouTube video/audio switch</string>
@@ -2508,8 +2505,6 @@
     <string name="external_media_control_subtitle">Allow notification access to show and control another app’s active media session. Off by default.</string>
     <string name="external_media_description">Show the current track from another music app and use its previous, play/pause, next, and open-app controls. Audio continues through that app’s normal output.</string>
     <string name="external_media_listener_label">MusicBeatSP media controls</string>
-    <string name="private_media_control_mode">Private Media Control Mode</string>
-    <string name="private_media_control_mode_subtitle">Show a fixed classical track name, artist, and cover in system media controls instead of the real song. Playback controls remain usable; the audio itself is unchanged.</string>
     <string name="notification_access_settings">Notification access</string>
     <string name="notification_access_grant">Grant access</string>
     <string name="notification_access_granted">Notification access is allowed.</string>
