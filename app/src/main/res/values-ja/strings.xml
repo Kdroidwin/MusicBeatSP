@@ -1986,7 +1986,7 @@
     <string name="youtube_music_include_videos">YouTube Music検索に動画を含める</string>
     <string name="youtube_music_include_videos_subtitle">音楽の検索結果に通常のYouTube動画も表示します。初期設定はオンです。</string>
     <string name="sponsorblock_settings_title">SponsorBlock</string>
-    <string name="sponsorblock_settings_footer">スキップする区間を選べます。有効かつオンラインのとき、YouTube動画IDを sponsor.ajay.app に送信します。ローカル音源や無関係な音源は送信しません。</string>
+    <string name="sponsorblock_settings_footer">スキップする区間を選べます。有効かつオンラインのとき、YouTube由来の曲IDを sponsor.ajay.app に送信します。YouTube由来でないローカル音源や他ソースは送信しません。</string>
     <string name="sponsorblock_enabled">YouTube再生にSponsorBlockを使用</string>
     <string name="sponsorblock_enabled_subtitle">YouTube曲の再生中に選択した区間をスキップします。初期設定はオフです。</string>
     <string name="sponsorblock_category_sponsor">スポンサー紹介</string>

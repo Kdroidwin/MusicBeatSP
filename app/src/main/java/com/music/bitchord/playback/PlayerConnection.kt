@@ -606,11 +606,9 @@ fun Song.toMediaItem(): MediaItem {
         else -> "bitchord://watch?v=$videoId${matchQuery()}"
     }
     // SponsorBlock follows the queue item's YouTube identity, not the bytes
-    // currently selected for it. Keep this marker through URI substitutions
-    // and MediaItem round trips; local-only files and other catalogues never
-    // receive it.
-    val sponsorBlockYoutubeOrigin = offlineUri == null &&
-        sourceTrack == null && remoteFileUri == null &&
+    // currently selected for it. A saved YouTube track keeps its original ID;
+    // local-only files and other catalogues never receive this marker.
+    val sponsorBlockYoutubeOrigin = sourceTrack == null && remoteFileUri == null &&
         !isExternalPreview && !isHeadphoneBurnIn && !isLiveRadio && !isOnsenAudio && !isRssAudio &&
         radioStreamUrl.isNullOrBlank() &&
         SPONSORBLOCK_YOUTUBE_ID_PATTERN.matches(videoId)

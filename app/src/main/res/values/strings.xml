@@ -2091,7 +2091,7 @@
     <string name="youtube_music_include_videos">Include video uploads in YouTube Music search</string>
     <string name="youtube_music_include_videos_subtitle">Show ordinary YouTube videos alongside music results. On by default.</string>
     <string name="sponsorblock_settings_title">SponsorBlock</string>
-    <string name="sponsorblock_settings_footer">Choose which SponsorBlock segments to skip. When enabled and online, YouTube video IDs are sent to sponsor.ajay.app; local files and unrelated sources are never submitted.</string>
+    <string name="sponsorblock_settings_footer">Choose which SponsorBlock segments to skip. When enabled and online, YouTube-origin track IDs are sent to sponsor.ajay.app; local-only files and other sources are never submitted.</string>
     <string name="sponsorblock_enabled">Use SponsorBlock for YouTube playback</string>
     <string name="sponsorblock_enabled_subtitle">Skip selected categories while YouTube tracks play. Off by default.</string>
     <string name="sponsorblock_category_sponsor">Sponsored content</string>
