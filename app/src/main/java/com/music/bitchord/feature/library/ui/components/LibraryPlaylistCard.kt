@@ -196,7 +196,11 @@ fun LibraryPlaylistCard(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
                             modifier = if (frostedOverflowMenu) {
-                                Modifier.iosMenuPanel(translucent = true, hazeState = hazeState)
+                                Modifier.iosMenuPanel(
+                                    translucent = true,
+                                    hazeState = hazeState,
+                                    rimOverride = Color.Transparent,
+                                )
                             } else Modifier,
                             shape = if (frostedOverflowMenu) IosMenuShape else RoundedCornerShape(16.dp),
                             containerColor = if (frostedOverflowMenu) Color.Transparent

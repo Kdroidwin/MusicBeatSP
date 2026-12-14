@@ -67,7 +67,11 @@ fun LibraryFavoritesActionsMenu(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = if (frosted) Modifier.iosMenuPanel(translucent = true, hazeState = hazeState) else Modifier,
+                modifier = if (frosted) Modifier.iosMenuPanel(
+                    translucent = true,
+                    hazeState = hazeState,
+                    rimOverride = Color.Transparent,
+                ) else Modifier,
                 shape = if (frosted) IosMenuShape else RoundedCornerShape(16.dp),
                 containerColor = if (frosted) Color.Transparent
                 else menuPalette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
