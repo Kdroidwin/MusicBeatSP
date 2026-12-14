@@ -10,7 +10,13 @@
 [![Hardware audio](https://img.shields.io/badge/Dolby%20Atmos-OnePlus%20%2F%20OPPO-FF0055?style=for-the-badge&labelColor=0d1117)](#oneplus--oppo-hardware-audio)
 [![Forked from BitChord](https://img.shields.io/badge/Forked%20from-BitChord-007ACC?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117)](https://github.com/kushagrasinghx/BitChord)
 [![License](https://img.shields.io/github/license/Kdroidwin/MusicBeatSP?style=for-the-badge&color=22c55e&labelColor=0d1117)](LICENSE)
-
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Kdroidwin/MusicBeatSP">
+    <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"
+         alt="Get it on Obtainium"
+         height="55">
+  </a>
+</p>
 <br/>
 
 [**Features**](#features) · [**Download**](#download) · [**Build from source**](#build-from-source) · [**Credits**](#credits-and-attribution)
