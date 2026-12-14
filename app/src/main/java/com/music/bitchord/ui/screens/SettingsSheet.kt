@@ -81,6 +81,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MotionPhotosOff
@@ -937,6 +938,7 @@ private fun supplementalSettingsSearchEntries(
 private enum class SettingsSearchCategory(val titleRes: Int, val icon: ImageVector) {
     PLAYBACK(R.string.settings_category_playback, Icons.Rounded.Headphones),
     PLAYER(R.string.settings_category_player, Icons.Rounded.PlayArrow),
+    MODELS(R.string.model_sources, Icons.Rounded.Memory),
     LYRICS(R.string.settings_category_lyrics, Icons.AutoMirrored.Rounded.Notes),
     LIBRARY(R.string.settings_category_library, Icons.Rounded.LibraryMusic),
     RADIO(R.string.settings_category_radio, Icons.Rounded.Radio),
@@ -959,6 +961,74 @@ private fun settingsSearchCategory(text: String): SettingsSearchCategory {
         listOf("status bar", "navigation bar", "system", "backup", "import", "export", "storage", "language", "performance", "screen", "settings", "app", "ステータスバー", "ナビゲーションバー", "バックアップ", "インポート", "エクスポート", "ストレージ", "言語", "パフォーマンス", "画面", "設定", "アプリ").any(value::contains) -> SettingsSearchCategory.SYSTEM
         else -> SettingsSearchCategory.OTHER
     }
+}
+
+@Composable
+private fun SettingsCategoryNavigationPage(
+    selectedCategory: SettingsSearchCategory?,
+    entries: List<SettingsSearchEntry>,
+    bitChordStyle: Boolean,
+    onSelectCategory: (String?) -> Unit,
+) {
+    if (selectedCategory == null) {
+        val availableCategories = SettingsSearchCategory.entries.filter { category ->
+            category == SettingsSearchCategory.MODELS || entries.any { it.category == category }
+        }
+        if (bitChordStyle) {
+            SettingsGroup {
+                availableCategories.forEachIndexed { index, category ->
+                    if (index > 0) RowDivider()
+                    SettingsRow(
+                        icon = category.icon,
+                        title = stringResource(category.titleRes),
+                        trailing = { Chevron() },
+                        onClick = { onSelectCategory(category.name) },
+                    )
+                }
+            }
+        } else {
+            SettingsGroup(header = stringResource(R.string.settings_categories)) {
+                availableCategories.forEachIndexed { index, category ->
+                    if (index > 0) RowDivider()
+                    SettingsRow(
+                        icon = Icons.Rounded.Tune,
+                        title = stringResource(category.titleRes),
+                        subtitle = stringResource(R.string.settings_category_entry_count, entries.count { it.category == category }),
+                        trailing = { Chevron() },
+                        onClick = { onSelectCategory(category.name) },
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    val categoryEntries = entries.filter { it.category == selectedCategory }
+    if (bitChordStyle) {
+        SettingsGroup {
+            SettingsRow(
+                icon = Icons.Rounded.Settings,
+                title = stringResource(R.string.settings_all_categories),
+                trailing = { Chevron() },
+                onClick = { onSelectCategory(null) },
+            )
+            if (categoryEntries.isNotEmpty()) RowDivider()
+            SettingsSearchEntryRows(categoryEntries)
+        }
+    } else {
+        SettingsGroup(header = stringResource(R.string.settings_categories)) {
+            SettingsRow(
+                icon = Icons.Rounded.Settings,
+                title = stringResource(R.string.settings_all_categories),
+                trailing = { Chevron() },
+                onClick = { onSelectCategory(null) },
+            )
+        }
+        SettingsGroup(header = stringResource(selectedCategory.titleRes)) {
+            SettingsSearchEntryRows(categoryEntries)
+        }
+    }
+    if (selectedCategory == SettingsSearchCategory.MODELS) ModelSourcesSettingsGroup()
 }
 
 /** Normalize labels and aliases so spacing, punctuation, and full-width text do not hide settings. */
@@ -5264,64 +5334,12 @@ fun SettingsScreen(
                 }
             }
         } else if (settingsHierarchicalNavigation) {
-            val selectedCategory = selectedCategoryPage
-            if (selectedCategory == null) {
-                val availableCategories = SettingsSearchCategory.entries.filter { category ->
-                    allSettingsSearchEntries.any { it.category == category }
-                }
-                if (settingsBitChordCategoryStyle) {
-                    SettingsGroup {
-                        availableCategories.forEachIndexed { index, category ->
-                            if (index > 0) RowDivider()
-                            SettingsRow(
-                                icon = category.icon,
-                                title = stringResource(category.titleRes),
-                                trailing = { Chevron() },
-                                onClick = { selectedSettingsCategory = category.name },
-                            )
-                        }
-                    }
-                } else {
-                    SettingsGroup(header = stringResource(R.string.settings_categories)) {
-                        availableCategories.forEachIndexed { index, category ->
-                            if (index > 0) RowDivider()
-                            SettingsRow(
-                                icon = Icons.Rounded.Tune,
-                                title = stringResource(category.titleRes),
-                                subtitle = stringResource(R.string.settings_category_entry_count, allSettingsSearchEntries.count { it.category == category }),
-                                trailing = { Chevron() },
-                                onClick = { selectedSettingsCategory = category.name },
-                            )
-                        }
-                    }
-                }
-            } else {
-                val categoryEntries = allSettingsSearchEntries.filter { it.category == selectedCategory }
-                if (settingsBitChordCategoryStyle) {
-                    SettingsGroup {
-                        SettingsRow(
-                            icon = Icons.Rounded.Settings,
-                            title = stringResource(R.string.settings_all_categories),
-                            trailing = { Chevron() },
-                            onClick = { selectedSettingsCategory = null },
-                        )
-                        if (categoryEntries.isNotEmpty()) RowDivider()
-                        SettingsSearchEntryRows(categoryEntries)
-                    }
-                } else {
-                    SettingsGroup(header = stringResource(R.string.settings_categories)) {
-                        SettingsRow(
-                            icon = Icons.Rounded.Settings,
-                            title = stringResource(R.string.settings_all_categories),
-                            trailing = { Chevron() },
-                            onClick = { selectedSettingsCategory = null },
-                        )
-                    }
-                    SettingsGroup(header = stringResource(selectedCategory.titleRes)) {
-                        SettingsSearchEntryRows(categoryEntries)
-                    }
-                }
-            }
+            SettingsCategoryNavigationPage(
+                selectedCategory = selectedCategoryPage,
+                entries = allSettingsSearchEntries,
+                bitChordStyle = settingsBitChordCategoryStyle,
+                onSelectCategory = { selectedSettingsCategory = it },
+            )
         } else {
         val originalDeveloperLabel = stringResource(R.string.original_developer)
 
