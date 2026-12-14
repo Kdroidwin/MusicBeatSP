@@ -11,6 +11,7 @@ import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonException
 import com.music.bitchord.data.sources.addon.DetectedFormat
 import com.music.bitchord.data.sources.addon.SourceFormats
+import com.music.bitchord.data.sources.lossless.LosslessMusicSource
 import com.music.bitchord.data.settings.AudioQuality
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -52,6 +53,8 @@ data class SourceConfig(
     /** Whether this has enough filled in to be worth contacting at all. */
     val isComplete: Boolean
         get() = when {
+            kind.isZarzProvider -> com.music.bitchord.data.sources.lossless.ZarzSession.sessionFor(kind)
+                ?.verified?.value == true
             !kind.needsServer -> true
             baseUrl.isBlank() -> false
             kind.isRemoteMusicServer -> RemoteServerCredentialsStore.read(id, baseUrl)
@@ -111,6 +114,10 @@ object SourceRegistry {
             TrackLog.w(TAG, "Encrypted source storage unavailable; custom sources are unavailable")
         }.getOrNull()
         prefs = securePrefs
+        // Zarz sessions are loaded only after encrypted preferences are ready; lossless media
+        // manifests are transient cache files and are deliberately discarded on process startup.
+        com.music.bitchord.data.sources.lossless.LosslessProvider.reloadAll()
+        com.music.bitchord.data.sources.lossless.LosslessMusicSource.init(context.applicationContext)
         if (securePrefs != null) {
             migrateLegacyPlainSources(context.applicationContext, securePrefs)
         } else {
@@ -123,7 +130,7 @@ object SourceRegistry {
         // adds a new built-in kind picks it up for existing installs too.
         val seeded = stored + BUILT_IN_KINDS
             .filter { kind -> stored.none { it.kind == kind } }
-            .map { SourceConfig(kind = it, enabled = it != SourceKind.KHINSIDER) }
+            .map { SourceConfig(kind = it, enabled = it !in setOf(SourceKind.KHINSIDER, SourceKind.TIDAL, SourceKind.QOBUZ)) }
 
         // The built-in module index is gone. It was never the user's to
         // configure — it arrived from a build secret, was named on their behalf
@@ -229,6 +236,12 @@ object SourceRegistry {
     fun instance(configId: String): MusicSource? = instances[configId]
 
     fun config(configId: String): SourceConfig? = configs.value.firstOrNull { it.id == configId }
+
+    /** Zarz session records share the encrypted source store but are kept outside the exportable source list. */
+    internal fun readProtectedValue(key: String): String? = prefs?.getString("protected_$key", null)
+
+    internal fun writeProtectedValue(key: String, value: String): Boolean =
+        prefs?.edit()?.putString("protected_$key", value)?.commit() == true
 
     fun serverCredentials(configId: String): RemoteServerCredentials? =
         config(configId)?.let { RemoteServerCredentialsStore.read(configId, it.baseUrl) }
@@ -595,6 +608,7 @@ object SourceRegistry {
             credentials ?: RemoteServerCredentialsStore.read(config.id, config.baseUrl)
         }
         SourceKind.KHINSIDER -> KhinsiderSource(config)
+        SourceKind.TIDAL, SourceKind.QOBUZ -> LosslessMusicSource(config)
         SourceKind.YOUTUBE -> YouTubeSource(config)
     }
 
@@ -644,7 +658,7 @@ object SourceRegistry {
             .build()
             .toString()
 
-    private val BUILT_IN_KINDS = listOf(SourceKind.KHINSIDER, SourceKind.YOUTUBE)
+    private val BUILT_IN_KINDS = listOf(SourceKind.KHINSIDER, SourceKind.TIDAL, SourceKind.QOBUZ, SourceKind.YOUTUBE)
 
     private const val KEY_SOURCES = "sources"
     private const val PREFIX = "src:"

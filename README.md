@@ -151,6 +151,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - YouTube Music video browsing, selectable YouTube Podcasts in the Radio tab, local audio, and optional in-app video playback. In-app video playback is off by default.
 - radiko and 音泉（onsen.ag） radio services and podcast streams.
 - Khinsider soundtrack listings, compatible user-configured ADDON APIs, and retained legacy modules.
+- Tidal and Qobuz track search with verified lossless streaming through the Zarz broker.
 - Jellyfin, Navidrome/OpenSubsonic, pCloud through regional WebDAV, generic WebDAV, and SMB remote libraries.
 - Imported local playlists, audio CDs on compatible USB drives, and supported podcast feeds.
 
@@ -242,6 +243,8 @@ The Linux edition is a dedicated offline fork of BitChord's Compose Desktop app,
 - **[Tinque](https://github.com/nanbeimerco/Tinque)** — Developed by [nanbeimerco](https://github.com/nanbeimerco). Forked from MusicBeatSP, Tinque builds on its foundation with independent left/right parametric EQ, channel swapping, folder browsing, and updated animations.
 - **[Auris](https://github.com/OreoMuncher45/Auris)** — Developed by [OreoMuncher45](https://github.com/OreoMuncher45). A community fork of BitChord, Auris is a lossless-first Android music player for local music and YouTube Music, with a redesigned interface, offline downloads, lyrics, and optional lossless audio add-ons. 
 - **[SimpMusic](https://github.com/maxrave-dev/SimpMusic)** — Reference for lyric and online music metadata provider integrations.
+- **[Laya](https://github.com/impin2rex/Laya)** — Reference for the Tidal/Qobuz catalogue and Zarz session integration, adapted under GPL-3.0.
+- **[Mornye](https://github.com/mornyeapp/Mornye)** and **[Mornye-Extension](https://github.com/mornyeapp/Mornye-Extension)** — References for Zarz signed-session and Tidal/Qobuz stream broker protocols (LGPL-3.0).
 - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** — Community-maintained segment database and API used for optional YouTube-only segment skipping; see [sponsor.ajay.app](https://sponsor.ajay.app/).
 - **[Booming Music](https://github.com/mardous/BoomingMusic)** — Reference for the fast-scroller design and tag-editor workflow.
 - **[TagLib](https://github.com/kyant0/taglib)** — Audio metadata parsing and writing.

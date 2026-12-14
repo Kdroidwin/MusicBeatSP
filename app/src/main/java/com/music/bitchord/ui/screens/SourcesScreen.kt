@@ -1,12 +1,21 @@
 package com.music.bitchord.ui.screens
 
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,10 +33,13 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -51,6 +63,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
@@ -62,11 +77,14 @@ import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceHealth
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
+import com.music.bitchord.data.sources.lossless.LosslessProvider
+import com.music.bitchord.data.sources.lossless.ZarzSession
 import com.music.bitchord.ui.components.AddonEditorAlert
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Where the app is allowed to get audio from.
@@ -114,6 +132,7 @@ fun SourcesScreen(
     val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
     val smbUsername by AppSettings.smbUsername.collectAsStateWithLifecycle()
     val smbPassword by AppSettings.smbPassword.collectAsStateWithLifecycle()
+    var pendingVerification by remember { mutableStateOf<Pair<String, SourceKind>?>(null) }
 
     /** Last known reachability per source, filled in as the probes come back. */
     val health = remember { mutableStateMapOf<String, SourceHealth>() }
@@ -123,10 +142,11 @@ fun SourcesScreen(
     // was any good, and the only place a manifest that fails validation gets to
     // say why. Except an addon waiting on a lossless output: it is not to be
     // contacted at all until one is connected, and connecting one re-runs this.
-    val probeKey = configs.filter { it.kind.needsServer }
+    val probeKey = configs.filter { it.kind.needsServer || it.kind.isZarzProvider }
         .joinToString { "${it.id}@${it.baseUrl}" }
     LaunchedEffect(probeKey) {
-        configs.filter { it.kind.needsServer && it.isComplete }.forEach { config ->
+        configs.filter { it.kind.needsServer || it.kind.isZarzProvider }.forEach { config ->
+            if (config.kind.needsServer && !config.isComplete) return@forEach
             val source = SourceRegistry.instance(config.id) ?: return@forEach
             health[config.id] = withContext(Dispatchers.IO) {
                 runCatching { source.health() }
@@ -197,7 +217,17 @@ fun SourcesScreen(
                         onToggle = if (config.kind == SourceKind.YOUTUBE) {
                             null
                         } else {
-                            ({ enabled -> SourceRegistry.setEnabled(config.id, enabled) })
+                            ({ enabled ->
+                                if (!enabled) {
+                                    SourceRegistry.setEnabled(config.id, false)
+                                } else if (config.kind.isZarzProvider &&
+                                    ZarzSession.sessionFor(config.kind)?.verified?.value != true
+                                ) {
+                                    pendingVerification = config.id to config.kind
+                                } else {
+                                    SourceRegistry.setEnabled(config.id, true)
+                                }
+                            })
                         },
                         handle = handle,
                     )
@@ -300,6 +330,21 @@ fun SourcesScreen(
         )
 
         Spacer(Modifier.height(32.dp))
+
+        pendingVerification?.let { (configId, kind) ->
+            val provider = LosslessProvider.forKind(kind)
+            if (provider != null) {
+                ZarzVerificationDialog(
+                    provider = provider,
+                    onDone = { verified ->
+                        if (verified && SourceRegistry.config(configId) != null) {
+                            SourceRegistry.setEnabled(configId, true)
+                        }
+                        pendingVerification = null
+                    },
+                )
+            }
+        }
     }
 
 }
@@ -373,7 +418,120 @@ private fun RemoteLibrarySection(
             )
         }
     }
+
 }
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun ZarzVerificationDialog(
+    provider: LosslessProvider,
+    onDone: (verified: Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var challengeUrl by remember(provider) { mutableStateOf<String?>(null) }
+    var finishing by remember(provider) { mutableStateOf(false) }
+
+    fun fail(message: String?) {
+        if (message != null) Toast.makeText(context, "${provider.kind.label}: $message", Toast.LENGTH_LONG).show()
+        onDone(false)
+    }
+
+    LaunchedEffect(provider) {
+        runCatching { provider.session.verificationUrl() }
+            .onSuccess { url -> if (url.isBlank()) onDone(true) else challengeUrl = url }
+            .onFailure { fail(it.message ?: context.getString(R.string.lossless_verify_failed)) }
+    }
+
+    fun intercept(target: String): Boolean {
+        val grant = ZarzSession.grantFrom(target)
+        if (grant != null) {
+            if (!finishing) {
+                finishing = true
+                scope.launch {
+                    runCatching { provider.session.completeGrant(grant) }
+                        .onSuccess {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.lossless_verified_toast, provider.kind.label),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            onDone(true)
+                        }
+                        .onFailure { fail(it.message ?: context.getString(R.string.lossless_verify_failed)) }
+                }
+            }
+            return true
+        }
+        // The only top-level page the broker may open is its own HTTPS challenge.
+        // This keeps the verification WebView from becoming an arbitrary browser.
+        val parsed = target.toHttpUrlOrNull()
+        return parsed == null || !parsed.isHttps ||
+            (parsed.host != "zarz.moe" && !parsed.host.endsWith(".zarz.moe"))
+    }
+
+    Dialog(
+        onDismissRequest = { if (!finishing) onDone(false) },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.lossless_verify_title, provider.kind.label),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { if (!finishing) onDone(false) }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+                val currentUrl = challengeUrl
+                if (currentUrl == null || finishing) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { viewContext ->
+                            WebView(viewContext).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                )
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                settings.safeBrowsingEnabled = true
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                                        intercept(request.url.toString())
+
+                                    @Suppress("DEPRECATION")
+                                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+                                        intercept(url)
+
+                                    override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                                        if (intercept(url)) view.stopLoading()
+                                    }
+                                }
+                                loadUrl(currentUrl)
+                            }
+                        },
+                        onRelease = { webView -> webView.destroy() },
+                    )
+                }
+            }
+        }
+    }
+}
+
 /**
  * The addon rows, draggable by their handles to set which is asked first.
  *
@@ -631,6 +789,7 @@ private fun SourceRow(
                 SourceKind.MODULE -> Icons.Rounded.Extension
                 SourceKind.JELLYFIN, SourceKind.NAVIDROME -> Icons.Rounded.Cloud
                 SourceKind.KHINSIDER -> Icons.Rounded.PlayCircle
+                SourceKind.TIDAL, SourceKind.QOBUZ -> Icons.Rounded.PlayCircle
                 SourceKind.YOUTUBE -> Icons.Rounded.PlayCircle
             },
             contentDescription = null,
@@ -690,7 +849,10 @@ private fun SourceRow(
 /** The second line of a row: what this source is, or what is wrong with it. */
 @Composable
 private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
+    kind.isZarzProvider && ZarzSession.sessionFor(kind)?.verified?.value != true ->
+        stringResource(R.string.lossless_verify_required, kind.label)
     !isComplete -> stringResource(R.string.source_setup_required)
+    kind.isZarzProvider -> listOf(stringResource(R.string.connected), kind.labels.joinToString(" · ")).joinToString(" · ")
     health is SourceHealth.Ok -> listOfNotNull(
         health.detail,
         kind.labels.take(3).joinToString(" · "),

@@ -2462,6 +2462,10 @@
     <string name="widget_custom_font_subtitle">ウィジェットの文字だけに書体を適用します。初期設定はオフです。</string>
     <string name="widget_liquid_glass">ウィジェットをLiquid Glass風にする</string>
     <string name="widget_liquid_glass_subtitle">対応ウィジェットの背景をApple風の半透明な表面にします。初期設定はオフです。</string>
+    <string name="lossless_verify_required">検索とロスレス再生を使うには%1$sの認証が必要です。</string>
+    <string name="lossless_verify_title">%1$sを認証</string>
+    <string name="lossless_verify_failed">認証を完了できませんでした。</string>
+    <string name="lossless_verified_toast">%1$sを認証しました。</string>
     <string name="widget_font_family">ウィジェットのフォント</string>
     <string name="widget_font_family_subtitle">タップするたびにサンセリフ、セリフ、等幅、AndroidシステムのNoto Sans JPを切り替えます。</string>
     <string name="widget_font_sans">サンセリフ</string>

@@ -386,6 +386,10 @@
     <string name="double_tap_to_seek_subtitle">Double tap sides of album art to skip 5 seconds</string>
     <string name="player_gestures_enabled">Player swipe gestures</string>
     <string name="player_gestures_enabled_subtitle">On by default. Swipe down on the main player to return to the mini-player. Swipe up to open the selected panel.</string>
+    <string name="lossless_verify_required">Verify %1$s to enable search and lossless playback.</string>
+    <string name="lossless_verify_title">Verify %1$s</string>
+    <string name="lossless_verify_failed">Could not complete verification.</string>
+    <string name="lossless_verified_toast">%1$s is verified.</string>
     <string name="player_swipe_up_action">Swipe up opens</string>
     <string name="player_swipe_up_action_subtitle">Choose what an upward swipe does on the main player.</string>
     <string name="player_swipe_up_lyrics">Lyrics</string>

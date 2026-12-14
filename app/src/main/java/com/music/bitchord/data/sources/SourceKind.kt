@@ -5,8 +5,8 @@ package com.music.bitchord.data.sources
  *
  * Fixed and small on purpose. **[rank] is the order sources are tried** — see
  * `SourceRegistry.active()`, which sorts on it — so the sources a user added
- * come first, then the legacy built-in module kind, then JioSaavn, then
- * YouTube Music. Adding a source means adding a [MusicSource]
+ * come first, then the legacy built-in module kind, then public catalogues
+ * and YouTube Music. Adding a source means adding a [MusicSource]
  * implementation and an entry here, which is the point — every protocol the
  * app speaks is one someone can read in this repo, and a source can't teach
  * the app a new way to behave after it ships.
@@ -157,10 +157,30 @@ enum class SourceKind(
         rank = 2,
     ),
 
+    /** Tidal's public catalogue with lossless streams returned by Zarz. */
+    TIDAL(
+        label = "Tidal",
+        detail = "Search Tidal tracks and play lossless audio after one-time Zarz verification.",
+        labels = listOf("Lossless", "FLAC", "Hi-Res"),
+        needsServer = false,
+        canServeLossless = true,
+        rank = 2,
+    ),
+
+    /** Qobuz's public catalogue with lossless streams returned by Zarz. */
+    QOBUZ(
+        label = "Qobuz",
+        detail = "Search Qobuz tracks and play lossless audio after one-time Zarz verification.",
+        labels = listOf("Lossless", "FLAC", "Hi-Res"),
+        needsServer = false,
+        canServeLossless = true,
+        rank = 2,
+    ),
+
 
     /**
      * The source the app was built on, listed here so it always has a fixed
-     * place after the public lossless catalogue. It cannot be removed — see
+     * place after public catalogues and lossless providers. It cannot be removed — see
      * [SourceRegistry]. Nothing else in the app can supply a home feed, a
      * radio station or a related-tracks queue.
      */
@@ -179,6 +199,8 @@ enum class SourceKind(
     val isUserAdded: Boolean get() = this == ADDON || this == CUSTOM_MODULE
 
     val isRemoteMusicServer: Boolean get() = this == JELLYFIN || this == NAVIDROME
+
+    val isZarzProvider: Boolean get() = this == TIDAL || this == QOBUZ
 
     companion object {
         /**
