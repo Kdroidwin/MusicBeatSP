@@ -2,7 +2,6 @@ package com.music.bitchord.data.lyrics
 
 import android.content.Context
 import com.music.bitchord.data.Http
-import com.music.bitchord.data.ModelFileAccess
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -26,9 +25,8 @@ import kotlin.coroutines.resumeWithException
 internal object CtcModelStore {
     const val MODEL_BYTES = 1_262_408_964L
     const val LICENSE = "CC-BY-NC-4.0"
-    const val DIRECT_DOWNLOAD_URL = "https://huggingface.co/romara-labs/mms-300m-1130-forced-aligner-ONNX/resolve/main/model.fp32.onnx?download=true"
     private const val SHA256 = "26b2c0ba8f11ed045424ae1a70bc0b76f080952fb62fab5a37b3b39d82f08391"
-    private const val MODEL_URL = DIRECT_DOWNLOAD_URL
+    private const val MODEL_URL = "https://huggingface.co/romara-labs/mms-300m-1130-forced-aligner-ONNX/resolve/main/model.fp32.onnx?download=true"
     private val modelMutex = Mutex()
 
     fun file(context: Context): File = File(
@@ -46,26 +44,15 @@ internal object CtcModelStore {
         model.length() == MODEL_BYTES && sha256(model) == SHA256
     }
 
-    /** Keeps a downloaded or SAF-selected seekable model available for the full inference. */
+    /** Keeps the model available for the full inference so Settings cannot delete it mid-run. */
     suspend fun <T> withModel(
         context: Context,
         progress: (Int) -> Unit,
-        action: suspend (ModelFileAccess) -> T,
+        action: suspend (File) -> T,
     ): T {
         modelMutex.lock()
         try {
-            val selectedUri = AppSettings.ctcModelUri.value
-            val localFile = if (selectedUri.isNullOrBlank()) ensureUnlocked(context, progress) else file(context)
-            val access = withContext(Dispatchers.IO) {
-                ModelFileAccess.open(context, selectedUri, localFile).also {
-                    require(it.sizeBytes == MODEL_BYTES) { "選択したCTCモデルのサイズが対応形式と一致しません。" }
-                }
-            }
-            try {
-                return action(access)
-            } finally {
-                access.close()
-            }
+            return action(ensureUnlocked(context, progress))
         } finally {
             modelMutex.unlock()
         }

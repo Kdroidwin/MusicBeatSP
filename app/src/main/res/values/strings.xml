@@ -2712,28 +2712,4 @@
     <string name="downmix_channel_in_contrib">In %1$s  ·  Mix %2$s</string>
     <string name="downmix_reset_ms">Reset M/S</string>
     <string name="downmix_inactive_channel">Not in current stream</string>
-
-    <string name="widget_ios_controls_label">iOS media controls (6×3)</string>
-    <string name="widget_ios_controls_description">A separate translucent iOS-style player with artwork, waveform, progress, and balanced playback controls.</string>
-    <string name="model_file_selected">External model selected</string>
-    <string name="model_file_not_selected">No external model selected</string>
-    <string name="model_in_app_ready">Downloaded in app</string>
-    <string name="model_not_installed">Not downloaded yet</string>
-    <string name="model_select_external">Choose model file</string>
-    <string name="model_use_app_managed">Use app-managed model</string>
-    <string name="model_open_browser">Open direct download in browser</string>
-    <string name="model_download_app">Download model in app</string>
-    <string name="automix_beats_model_title">Automix beat model</string>
-    <string name="automix_beats_model_subtitle">Beat This! ONNX model · 4.5 MB. Select an existing file or download it into app storage.</string>
-    <string name="automix_vocals_model_title">Automix vocals model</string>
-    <string name="automix_vocals_model_subtitle">Open-Unmix ONNX model · 9.1 MB. Select an existing file or download it into app storage.</string>
-    <string name="model_download_progress">Downloading · %1$d%%</string>
-    <string name="model_download_failed">Model download failed: %1$s</string>
-    <string name="model_selected_toast">Model file selected</string>
-    <string name="model_selection_cleared">Using the app-managed model</string>
-    <string name="model_open_browser_failed">Could not open a browser.</string>
-    <string name="model_external_description">Select a seekable model file from device storage. Cloud-only files may not work.</string>
-
-    <string name="model_file_permission_failed">Could not keep access to the selected model file. Select it again from device storage.</string>
-
 </resources>

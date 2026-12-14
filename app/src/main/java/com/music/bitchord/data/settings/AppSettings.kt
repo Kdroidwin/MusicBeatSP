@@ -1281,11 +1281,6 @@ object AppSettings {
     val youtubeMusicSearchDefault = MutableStateFlow(false)
     /** Include ordinary YouTube video uploads among YouTube Music search results. */
     val includeYoutubeMusicVideosInSearch = MutableStateFlow(true)
-    /** Persisted SAF locations for large optional model files; the files remain user-owned. */
-    val automixBeatModelUri = MutableStateFlow<String?>(null)
-    val automixVocalModelUri = MutableStateFlow<String?>(null)
-    val ctcModelUri = MutableStateFlow<String?>(null)
-    val plamoModelUri = MutableStateFlow<String?>(null)
     /** Requests SponsorBlock segments only for YouTube-origin tracks. */
     val sponsorBlockEnabled = MutableStateFlow(false)
     /** Paint returned SponsorBlock ranges on the player seekbar; independent of skipping. */
@@ -2465,10 +2460,6 @@ object AppSettings {
         youtubeMusicEnabled.value = prefs.getBoolean(KEY_YOUTUBE_MUSIC_ENABLED, false)
         youtubeMusicSearchDefault.value = prefs.getBoolean(KEY_YOUTUBE_MUSIC_SEARCH_DEFAULT, false)
         includeYoutubeMusicVideosInSearch.value = prefs.getBoolean(KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH, true)
-        automixBeatModelUri.value = prefs.getString(KEY_AUTOMIX_BEAT_MODEL_URI, null)
-        automixVocalModelUri.value = prefs.getString(KEY_AUTOMIX_VOCAL_MODEL_URI, null)
-        ctcModelUri.value = prefs.getString(KEY_CTC_MODEL_URI, null)
-        plamoModelUri.value = prefs.getString(KEY_PLAMO_MODEL_URI, null)
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
         sponsorBlockSeekbarColors.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_SEEKBAR_COLORS, true)
         sponsorBlockCategories.value = prefs.getStringSet(KEY_SPONSOR_BLOCK_CATEGORIES, null)
@@ -4899,28 +4890,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH, value).apply()
     }
 
-    fun setAutomixBeatModelUri(value: String?) = setModelUri(KEY_AUTOMIX_BEAT_MODEL_URI, automixBeatModelUri, value)
-
-    fun setAutomixVocalModelUri(value: String?) = setModelUri(KEY_AUTOMIX_VOCAL_MODEL_URI, automixVocalModelUri, value)
-
-    fun setCtcModelUri(value: String?) = setModelUri(KEY_CTC_MODEL_URI, ctcModelUri, value)
-
-    fun setPlamoModelUri(value: String?) = setModelUri(KEY_PLAMO_MODEL_URI, plamoModelUri, value)
-
-    private fun setModelUri(key: String, state: MutableStateFlow<String?>, value: String?) {
-        val previous = state.value
-        if (!previous.isNullOrBlank() && previous != value) {
-            runCatching {
-                appContext.contentResolver.releasePersistableUriPermission(
-                    android.net.Uri.parse(previous),
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            }
-        }
-        state.value = value
-        prefs.edit().putString(key, value).apply()
-    }
-
     fun setSponsorBlockEnabled(value: Boolean) {
         sponsorBlockEnabled.value = value
         prefs.edit().putBoolean(KEY_SPONSOR_BLOCK_ENABLED, value).apply()
@@ -6953,10 +6922,6 @@ object AppSettings {
     private const val KEY_YOUTUBE_MUSIC_ENABLED = "youtube_music_enabled"
     private const val KEY_YOUTUBE_MUSIC_SEARCH_DEFAULT = "youtube_music_search_default"
     private const val KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH = "include_youtube_music_videos_in_search"
-    private const val KEY_AUTOMIX_BEAT_MODEL_URI = "automix_beat_model_uri"
-    private const val KEY_AUTOMIX_VOCAL_MODEL_URI = "automix_vocal_model_uri"
-    private const val KEY_CTC_MODEL_URI = "ctc_model_uri"
-    private const val KEY_PLAMO_MODEL_URI = "plamo_model_uri"
     private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
     private const val KEY_SPONSOR_BLOCK_SEEKBAR_COLORS = "sponsor_block_seekbar_colors"
     private const val KEY_SPONSOR_BLOCK_CATEGORIES = "sponsor_block_categories"

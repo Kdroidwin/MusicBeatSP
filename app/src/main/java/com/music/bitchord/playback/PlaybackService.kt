@@ -132,7 +132,6 @@ import com.music.bitchord.data.webdav.WebDavConfig
 import com.music.bitchord.data.smb.SmbConfig
 import com.music.bitchord.widget.MediaWidget
 import com.music.bitchord.widget.MediaWidgetLockMini
-import com.music.bitchord.widget.MediaWidgetIosControls
 import com.music.bitchord.widget.MediaWidgetSnapshot
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
@@ -5213,11 +5212,6 @@ class PlaybackService : MediaLibraryService() {
                 }
                 if (player != null && player.isPlaying) {
                     MediaWidgetLockMini.refreshProgress(
-                        this@PlaybackService,
-                        player.currentPosition.coerceAtLeast(0L),
-                        player.duration.coerceAtLeast(0L),
-                    )
-                    MediaWidgetIosControls.refreshProgress(
                         this@PlaybackService,
                         player.currentPosition.coerceAtLeast(0L),
                         player.duration.coerceAtLeast(0L),

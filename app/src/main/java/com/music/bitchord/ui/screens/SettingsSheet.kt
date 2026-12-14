@@ -239,7 +239,6 @@ import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.canvas.ArtistSignatureRepository
 import com.music.bitchord.data.settings.LyricsTextAlignment
 import com.music.bitchord.data.lyrics.CtcModelStore
-import com.music.bitchord.playback.smart.AutomixModelStore
 import com.music.bitchord.feature.lyrics.PlamoLyricsTranslation
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.PioneerMsrNative
@@ -2464,218 +2463,6 @@ private fun sponsorBlockSearchEntries(): List<SettingsSearchEntry> {
  * title. Anything with more than two choices opens a sheet rather than pushing
  * a row of chips into the layout.
  */
-private enum class ModelPickerTarget { AUTOMIX_BEATS, AUTOMIX_VOCALS, CTC, PLAMO }
-
-/** Owns model-specific state and actions so the already-large settings screen stays JVM-size safe. */
-private class ModelSettingsController(initialCtcFilesPresent: Boolean) {
-    var ctcModelUri by mutableStateOf<String?>(null)
-    var plamoModelUri by mutableStateOf<String?>(null)
-    var automixBeatModelUri by mutableStateOf<String?>(null)
-    var automixVocalModelUri by mutableStateOf<String?>(null)
-    var ctcModelFilesPresent by mutableStateOf(initialCtcFilesPresent)
-    var plamoModelPresent by mutableStateOf(false)
-    var plamoPartialBytes by mutableStateOf(0L)
-    var plamoDownloadPercent by mutableStateOf(-1)
-    var showPlamoModelDialog by mutableStateOf(false)
-    var deletingPlamoModel by mutableStateOf(false)
-    var showDeleteCtcModelDialog by mutableStateOf(false)
-    var deletingCtcModel by mutableStateOf(false)
-    var automixBeatModelPresent by mutableStateOf(false)
-    var automixVocalModelPresent by mutableStateOf(false)
-    var automixBeatDownloadPercent by mutableStateOf(-1)
-    var automixVocalDownloadPercent by mutableStateOf(-1)
-    var modelPickerTarget: ModelPickerTarget? = null
-    var plamoDownloadCanceled = false
-    var requestModelFile: (ModelPickerTarget) -> Unit = {}
-    var openModelDownloadPage: (String) -> Unit = {}
-    var startAutomixModelDownload: (AutomixModelStore.Model) -> Unit = {}
-    var startPlamoModelDownload: () -> Unit = {}
-    var cancelPlamoModelDownload: () -> Unit = {}
-    var deletePlamoModelData: () -> Unit = {}
-    var deleteCtcModelData: () -> Unit = {}
-}
-
-@Composable
-private fun rememberModelSettingsController(context: android.content.Context): ModelSettingsController {
-    val controller = remember(context) {
-        ModelSettingsController(CtcModelStore.hasAnyFiles(context))
-    }
-    val ctcUri by AppSettings.ctcModelUri.collectAsStateWithLifecycle()
-    val plamoUri by AppSettings.plamoModelUri.collectAsStateWithLifecycle()
-    val beatsUri by AppSettings.automixBeatModelUri.collectAsStateWithLifecycle()
-    val vocalsUri by AppSettings.automixVocalModelUri.collectAsStateWithLifecycle()
-    controller.ctcModelUri = ctcUri
-    controller.plamoModelUri = plamoUri
-    controller.automixBeatModelUri = beatsUri
-    controller.automixVocalModelUri = vocalsUri
-
-    LaunchedEffect(context, plamoUri) {
-        val modelState = withContext(Dispatchers.IO) {
-            PlamoLyricsTranslation.hasDownloadedModel(context) to PlamoLyricsTranslation.downloadPartialBytes(context)
-        }
-        controller.plamoModelPresent = modelState.first
-        controller.plamoPartialBytes = modelState.second
-    }
-    LaunchedEffect(context, beatsUri, vocalsUri) {
-        val models = withContext(Dispatchers.IO) {
-            AutomixModelStore.hasModel(context, AutomixModelStore.Model.BEATS) to
-                AutomixModelStore.hasModel(context, AutomixModelStore.Model.VOCALS)
-        }
-        controller.automixBeatModelPresent = models.first
-        controller.automixVocalModelPresent = models.second
-    }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { selected ->
-        val target = controller.modelPickerTarget
-        controller.modelPickerTarget = null
-        if (selected == null || target == null) return@rememberLauncherForActivityResult
-        val retained = runCatching {
-            context.contentResolver.takePersistableUriPermission(selected, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }.isSuccess
-        if (!retained) {
-            Toast.makeText(context, R.string.model_file_permission_failed, Toast.LENGTH_LONG).show()
-            return@rememberLauncherForActivityResult
-        }
-        when (target) {
-            ModelPickerTarget.AUTOMIX_BEATS -> AppSettings.setAutomixBeatModelUri(selected.toString())
-            ModelPickerTarget.AUTOMIX_VOCALS -> AppSettings.setAutomixVocalModelUri(selected.toString())
-            ModelPickerTarget.CTC -> AppSettings.setCtcModelUri(selected.toString())
-            ModelPickerTarget.PLAMO -> AppSettings.setPlamoModelUri(selected.toString())
-        }
-        Toast.makeText(context, R.string.model_selected_toast, Toast.LENGTH_SHORT).show()
-    }
-    controller.requestModelFile = { target ->
-        controller.modelPickerTarget = target
-        picker.launch(arrayOf("*/*"))
-    }
-    controller.openModelDownloadPage = { url ->
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            .onFailure { Toast.makeText(context, R.string.model_open_browser_failed, Toast.LENGTH_SHORT).show() }
-    }
-
-    val scope = rememberCoroutineScope()
-    controller.startAutomixModelDownload = { model ->
-        if (!AutomixModelStore.canDownload(context)) {
-            Toast.makeText(context, R.string.lyrics_translation_plamo_model_requires_network, Toast.LENGTH_LONG).show()
-        } else {
-            fun setProgress(value: Int) {
-                when (model) {
-                    AutomixModelStore.Model.BEATS -> controller.automixBeatDownloadPercent = value
-                    AutomixModelStore.Model.VOCALS -> controller.automixVocalDownloadPercent = value
-                }
-            }
-            setProgress(0)
-            scope.launch {
-                try {
-                    AutomixModelStore.download(context, model, ::setProgress)
-                    when (model) {
-                        AutomixModelStore.Model.BEATS -> controller.automixBeatModelPresent = true
-                        AutomixModelStore.Model.VOCALS -> controller.automixVocalModelPresent = true
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.model_download_failed, failure.localizedMessage.orEmpty()),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                } finally {
-                    setProgress(-1)
-                }
-            }
-        }
-    }
-    controller.startPlamoModelDownload = {
-        controller.plamoDownloadCanceled = false
-        controller.plamoDownloadPercent = 0
-        scope.launch {
-            try {
-                PlamoLyricsTranslation.download(context) { received, total ->
-                    controller.plamoDownloadPercent = if (total > 0L) {
-                        (received * 100L / total).toInt().coerceIn(0, 100)
-                    } else 0
-                }
-                controller.plamoModelPresent = PlamoLyricsTranslation.hasDownloadedModel(context)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (!controller.plamoDownloadCanceled) {
-                    Toast.makeText(context, R.string.lyrics_translation_plamo_download_failed, Toast.LENGTH_LONG).show()
-                }
-            } finally {
-                controller.plamoModelPresent = PlamoLyricsTranslation.hasDownloadedModel(context)
-                controller.plamoPartialBytes = PlamoLyricsTranslation.downloadPartialBytes(context)
-                controller.plamoDownloadPercent = -1
-                controller.plamoDownloadCanceled = false
-            }
-        }
-    }
-    controller.cancelPlamoModelDownload = {
-        controller.plamoDownloadCanceled = true
-        PlamoLyricsTranslation.cancelDownload()
-    }
-    controller.deletePlamoModelData = {
-        controller.deletingPlamoModel = true
-        scope.launch {
-            try {
-                PlamoLyricsTranslation.deleteModel(context)
-                controller.plamoModelPresent = false
-                controller.plamoPartialBytes = 0L
-                controller.showPlamoModelDialog = false
-                Toast.makeText(context, R.string.lyrics_translation_plamo_delete_success, Toast.LENGTH_SHORT).show()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                Toast.makeText(context, R.string.lyrics_translation_plamo_delete_failed, Toast.LENGTH_LONG).show()
-            } finally {
-                controller.deletingPlamoModel = false
-            }
-        }
-    }
-    controller.deleteCtcModelData = {
-        controller.deletingCtcModel = true
-        scope.launch {
-            try {
-                CtcModelStore.deleteModel(context)
-                controller.ctcModelFilesPresent = CtcModelStore.hasAnyFiles(context)
-                controller.showDeleteCtcModelDialog = false
-                Toast.makeText(context, R.string.lyrics_ctc_model_delete_success, Toast.LENGTH_SHORT).show()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                controller.ctcModelFilesPresent = CtcModelStore.hasAnyFiles(context)
-                Toast.makeText(context, R.string.lyrics_ctc_model_delete_failed, Toast.LENGTH_SHORT).show()
-            } finally {
-                controller.deletingCtcModel = false
-            }
-        }
-    }
-    return controller
-}
-
-@Composable
-private fun ModelSettingsDialogs(controller: ModelSettingsController) {
-    PlamoModelDialog(
-        visible = controller.showPlamoModelDialog,
-        deleting = controller.deletingPlamoModel,
-        downloadPercent = controller.plamoDownloadPercent,
-        downloaded = controller.plamoModelPresent,
-        partialBytes = controller.plamoPartialBytes,
-        canDownload = PlamoLyricsTranslation.canDownload(LocalContext.current),
-        onDismiss = { controller.showPlamoModelDialog = false },
-        onCancelDownload = controller.cancelPlamoModelDownload,
-        onDelete = controller.deletePlamoModelData,
-        onStartDownload = controller.startPlamoModelDownload,
-    )
-    CtcModelDeleteDialog(
-        visible = controller.showDeleteCtcModelDialog,
-        deleting = controller.deletingCtcModel,
-        onDismiss = { controller.showDeleteCtcModelDialog = false },
-        onDelete = controller.deleteCtcModelData,
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -3062,19 +2849,22 @@ fun SettingsScreen(
     val autoShowLyricsOnPlayback by AppSettings.autoShowLyricsOnPlayback.collectAsStateWithLifecycle()
     val autoFetchLyricsOnYoutubePlayback by AppSettings.autoFetchLyricsOnYoutubePlayback.collectAsStateWithLifecycle()
     val lyricsWebSearchQuery by AppSettings.lyricsWebSearchQuery.collectAsStateWithLifecycle()
-    val modelSettings = rememberModelSettingsController(context)
-    val automixBeatModelUri = modelSettings.automixBeatModelUri
-    val automixVocalModelUri = modelSettings.automixVocalModelUri
-    val ctcModelUri = modelSettings.ctcModelUri
-    val plamoModelUri = modelSettings.plamoModelUri
-    val ctcModelFilesPresent = modelSettings.ctcModelFilesPresent
-    val plamoModelPresent = modelSettings.plamoModelPresent
-    val plamoPartialBytes = modelSettings.plamoPartialBytes
-    val plamoDownloadPercent = modelSettings.plamoDownloadPercent
-    val automixBeatModelPresent = modelSettings.automixBeatModelPresent
-    val automixVocalModelPresent = modelSettings.automixVocalModelPresent
-    val automixBeatDownloadPercent = modelSettings.automixBeatDownloadPercent
-    val automixVocalDownloadPercent = modelSettings.automixVocalDownloadPercent
+    var ctcModelFilesPresent by remember(context) { mutableStateOf(CtcModelStore.hasAnyFiles(context)) }
+    var showDeleteCtcModelDialog by remember { mutableStateOf(false) }
+    var deletingCtcModel by remember { mutableStateOf(false) }
+    var plamoModelPresent by remember(context) { mutableStateOf(false) }
+    var plamoPartialBytes by remember(context) { mutableStateOf(0L) }
+    var plamoDownloadPercent by remember(context) { mutableStateOf(-1) }
+    var plamoDownloadCanceled by remember(context) { mutableStateOf(false) }
+    var showPlamoModelDialog by remember { mutableStateOf(false) }
+    var deletingPlamoModel by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        val modelState = withContext(Dispatchers.IO) {
+            PlamoLyricsTranslation.hasModel(context) to PlamoLyricsTranslation.downloadPartialBytes(context)
+        }
+        plamoModelPresent = modelState.first
+        plamoPartialBytes = modelState.second
+    }
     var showLyricsWebSearchQueryDialog by remember { mutableStateOf(false) }
     var showArtistSlashSeparatorExceptionsDialog by remember { mutableStateOf(false) }
     var lyricsWebSearchQueryDraft by remember(lyricsWebSearchQuery) { mutableStateOf(lyricsWebSearchQuery) }
@@ -5026,6 +4816,51 @@ fun SettingsScreen(
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
     val settingsScope = rememberCoroutineScope()
+    val startPlamoModelDownload: () -> Unit = {
+        plamoDownloadCanceled = false
+        plamoDownloadPercent = 0
+        settingsScope.launch {
+            try {
+                PlamoLyricsTranslation.download(context) { received, total ->
+                    plamoDownloadPercent = if (total > 0L) (received * 100L / total).toInt().coerceIn(0, 100) else 0
+                }
+                plamoModelPresent = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (!plamoDownloadCanceled) {
+                    Toast.makeText(context, R.string.lyrics_translation_plamo_download_failed, Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                plamoModelPresent = PlamoLyricsTranslation.hasModel(context)
+                plamoPartialBytes = PlamoLyricsTranslation.downloadPartialBytes(context)
+                plamoDownloadPercent = -1
+                plamoDownloadCanceled = false
+            }
+        }
+    }
+    val cancelPlamoModelDownload: () -> Unit = {
+        plamoDownloadCanceled = true
+        PlamoLyricsTranslation.cancelDownload()
+    }
+    val deletePlamoModelData: () -> Unit = {
+        deletingPlamoModel = true
+        settingsScope.launch {
+            try {
+                PlamoLyricsTranslation.deleteModel(context)
+                plamoModelPresent = false
+                plamoPartialBytes = 0L
+                showPlamoModelDialog = false
+                Toast.makeText(context, R.string.lyrics_translation_plamo_delete_success, Toast.LENGTH_SHORT).show()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.lyrics_translation_plamo_delete_failed, Toast.LENGTH_LONG).show()
+            } finally {
+                deletingPlamoModel = false
+            }
+        }
+    }
 
     val version = remember(context) {
         runCatching {
@@ -5064,7 +4899,7 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.lyrics_ctc_model_delete_subtitle),
             keywords = stringResource(R.string.lyrics_ctc_model_search_keywords).split(' '),
             enabled = ctcModelFilesPresent,
-            activate = { modelSettings.showDeleteCtcModelDialog = true },
+            activate = { showDeleteCtcModelDialog = true },
         ),
         SettingsSearchEntry(
             title = stringResource(R.string.lyrics_translation_plamo_model),
@@ -5078,7 +4913,7 @@ fun SettingsScreen(
             },
             keywords = stringResource(R.string.lyrics_translation_plamo_search_keywords).split(' '),
             enabled = plamoModelPresent || plamoPartialBytes > 0L || PlamoLyricsTranslation.canDownload(context) || plamoDownloadPercent >= 0,
-            activate = { modelSettings.showPlamoModelDialog = true },
+            activate = { showPlamoModelDialog = true },
         ),
         SettingsSearchEntry(
             title = stringResource(R.string.import_musicolet_backup),
@@ -5840,30 +5675,6 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.automix_performance_subtitle),
                 value = automixPerformance.localizedLabel(),
                 onClick = { showAutomixPerformanceSheet = true },
-            )
-            RowDivider()
-            AutomixModelSourceRows(
-                model = AutomixModelStore.Model.BEATS,
-                externalSelected = !automixBeatModelUri.isNullOrBlank(),
-                inAppReady = automixBeatModelPresent,
-                downloadPercent = automixBeatDownloadPercent,
-                canDownload = AutomixModelStore.canDownload(context),
-                onSelectFile = { modelSettings.requestModelFile(ModelPickerTarget.AUTOMIX_BEATS) },
-                onDownload = { modelSettings.startAutomixModelDownload(AutomixModelStore.Model.BEATS) },
-                onUseAppManaged = { AppSettings.setAutomixBeatModelUri(null) },
-                onOpenBrowser = { modelSettings.openModelDownloadPage(AutomixModelStore.directUrl(AutomixModelStore.Model.BEATS)) },
-            )
-            RowDivider()
-            AutomixModelSourceRows(
-                model = AutomixModelStore.Model.VOCALS,
-                externalSelected = !automixVocalModelUri.isNullOrBlank(),
-                inAppReady = automixVocalModelPresent,
-                downloadPercent = automixVocalDownloadPercent,
-                canDownload = AutomixModelStore.canDownload(context),
-                onSelectFile = { modelSettings.requestModelFile(ModelPickerTarget.AUTOMIX_VOCALS) },
-                onDownload = { modelSettings.startAutomixModelDownload(AutomixModelStore.Model.VOCALS) },
-                onUseAppManaged = { AppSettings.setAutomixVocalModelUri(null) },
-                onOpenBrowser = { modelSettings.openModelDownloadPage(AutomixModelStore.directUrl(AutomixModelStore.Model.VOCALS)) },
             )
             if (!smartFade) {
                 RowDivider()
@@ -7202,15 +7013,7 @@ fun SettingsScreen(
                 partialBytes = plamoPartialBytes,
                 progressPercent = plamoDownloadPercent,
                 canDownload = PlamoLyricsTranslation.canDownload(context),
-                onClick = { modelSettings.showPlamoModelDialog = true },
-            )
-            RowDivider()
-            ExternalModelSourceRows(
-                externalSelected = !plamoModelUri.isNullOrBlank(),
-                inAppReady = plamoModelPresent,
-                onSelectFile = { modelSettings.requestModelFile(ModelPickerTarget.PLAMO) },
-                onOpenBrowser = { modelSettings.openModelDownloadPage(PlamoLyricsTranslation.DIRECT_DOWNLOAD_URL) },
-                onUseAppManaged = { AppSettings.setPlamoModelUri(null) },
+                onClick = { showPlamoModelDialog = true },
             )
             RowDivider()
             SettingsRow(
@@ -7253,20 +7056,12 @@ fun SettingsScreen(
                 },
             )
             RowDivider()
-            ExternalModelSourceRows(
-                externalSelected = !ctcModelUri.isNullOrBlank(),
-                inAppReady = ctcModelFilesPresent,
-                onSelectFile = { modelSettings.requestModelFile(ModelPickerTarget.CTC) },
-                onOpenBrowser = { modelSettings.openModelDownloadPage(CtcModelStore.DIRECT_DOWNLOAD_URL) },
-                onUseAppManaged = { AppSettings.setCtcModelUri(null) },
-            )
-            RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.DeleteSweep,
                 title = stringResource(R.string.lyrics_ctc_model_delete),
                 subtitle = stringResource(R.string.lyrics_ctc_model_delete_subtitle),
                 enabled = ctcModelFilesPresent,
-                onClick = { modelSettings.showDeleteCtcModelDialog = true },
+                onClick = { showDeleteCtcModelDialog = true },
             )
         }
 
@@ -8550,15 +8345,7 @@ fun SettingsScreen(
                 partialBytes = plamoPartialBytes,
                 progressPercent = plamoDownloadPercent,
                 canDownload = PlamoLyricsTranslation.canDownload(context),
-                onClick = { modelSettings.showPlamoModelDialog = true },
-            )
-            RowDivider()
-            ExternalModelSourceRows(
-                externalSelected = !plamoModelUri.isNullOrBlank(),
-                inAppReady = plamoModelPresent,
-                onSelectFile = { modelSettings.requestModelFile(ModelPickerTarget.PLAMO) },
-                onOpenBrowser = { modelSettings.openModelDownloadPage(PlamoLyricsTranslation.DIRECT_DOWNLOAD_URL) },
-                onUseAppManaged = { AppSettings.setPlamoModelUri(null) },
+                onClick = { showPlamoModelDialog = true },
             )
             RowDivider()
             SettingsRow(
@@ -11244,7 +11031,119 @@ fun SettingsScreen(
         )
     }
 
-    ModelSettingsDialogs(modelSettings)
+    if (showPlamoModelDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!deletingPlamoModel) showPlamoModelDialog = false },
+            title = { Text(stringResource(R.string.lyrics_translation_plamo_model)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(when {
+                        plamoDownloadPercent >= 0 -> stringResource(
+                            R.string.lyrics_translation_plamo_downloading,
+                            plamoDownloadPercent,
+                        )
+                        plamoModelPresent -> stringResource(R.string.lyrics_translation_plamo_delete_message)
+                        plamoPartialBytes > 0L -> stringResource(
+                            R.string.lyrics_translation_plamo_partial_message,
+                            android.text.format.Formatter.formatShortFileSize(context, plamoPartialBytes),
+                        )
+                        else -> stringResource(R.string.lyrics_translation_plamo_model_subtitle)
+                    })
+                    if (plamoDownloadPercent >= 0) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { plamoDownloadPercent / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !deletingPlamoModel && (plamoDownloadPercent >= 0 || plamoModelPresent ||
+                        plamoPartialBytes == 0L || PlamoLyricsTranslation.canDownload(context)),
+                    onClick = {
+                        when {
+                            plamoDownloadPercent >= 0 -> {
+                                cancelPlamoModelDownload()
+                                showPlamoModelDialog = false
+                            }
+                            plamoModelPresent -> deletePlamoModelData()
+                            PlamoLyricsTranslation.canDownload(context) -> startPlamoModelDownload()
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            when {
+                                deletingPlamoModel -> R.string.lyrics_ctc_model_deleting
+                                plamoDownloadPercent >= 0 -> R.string.cancel
+                                plamoModelPresent -> R.string.delete
+                                plamoPartialBytes > 0L -> R.string.lyrics_translation_plamo_resume
+                                else -> R.string.lyrics_translation_plamo_download
+                            },
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                if (!plamoModelPresent && plamoPartialBytes > 0L && plamoDownloadPercent < 0) {
+                    TextButton(
+                        enabled = !deletingPlamoModel,
+                        onClick = deletePlamoModelData,
+                    ) { Text(stringResource(R.string.lyrics_translation_plamo_delete_partial)) }
+                } else {
+                    TextButton(
+                        enabled = !deletingPlamoModel,
+                        onClick = { showPlamoModelDialog = false },
+                    ) { Text(stringResource(R.string.close)) }
+                }
+            },
+        )
+    }
+
+    if (showDeleteCtcModelDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!deletingCtcModel) showDeleteCtcModelDialog = false },
+            title = { Text(stringResource(R.string.lyrics_ctc_model_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.lyrics_ctc_model_delete_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !deletingCtcModel,
+                    onClick = {
+                        deletingCtcModel = true
+                        settingsScope.launch {
+                            try {
+                                CtcModelStore.deleteModel(context)
+                                ctcModelFilesPresent = CtcModelStore.hasAnyFiles(context)
+                                showDeleteCtcModelDialog = false
+                                Toast.makeText(context, R.string.lyrics_ctc_model_delete_success, Toast.LENGTH_SHORT).show()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                ctcModelFilesPresent = CtcModelStore.hasAnyFiles(context)
+                                Toast.makeText(context, R.string.lyrics_ctc_model_delete_failed, Toast.LENGTH_SHORT).show()
+                            } finally {
+                                deletingCtcModel = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (deletingCtcModel) R.string.lyrics_ctc_model_deleting
+                            else R.string.delete,
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !deletingCtcModel,
+                    onClick = { showDeleteCtcModelDialog = false },
+                ) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
 
     if (showLyricsWebSearchQueryDialog) {
         AlertDialog(
@@ -13360,209 +13259,6 @@ private fun PlamoModelSettingsRow(
                         ),
                     )
                 }
-            }
-        },
-    )
-}
-
-@Composable
-private fun AutomixModelSourceRows(
-    model: AutomixModelStore.Model,
-    externalSelected: Boolean,
-    inAppReady: Boolean,
-    downloadPercent: Int,
-    canDownload: Boolean,
-    onSelectFile: () -> Unit,
-    onDownload: () -> Unit,
-    onUseAppManaged: () -> Unit,
-    onOpenBrowser: () -> Unit,
-) {
-    val title = when (model) {
-        AutomixModelStore.Model.BEATS -> R.string.automix_beats_model_title
-        AutomixModelStore.Model.VOCALS -> R.string.automix_vocals_model_title
-    }
-    val subtitle = when (model) {
-        AutomixModelStore.Model.BEATS -> R.string.automix_beats_model_subtitle
-        AutomixModelStore.Model.VOCALS -> R.string.automix_vocals_model_subtitle
-    }
-    SettingsRow(
-        icon = Icons.Rounded.AutoAwesome,
-        title = stringResource(title),
-        subtitle = stringResource(subtitle) + " · " + stringResource(
-            when {
-                externalSelected -> R.string.model_file_selected
-                inAppReady -> R.string.model_in_app_ready
-                else -> R.string.model_not_installed
-            },
-        ),
-        onClick = onSelectFile,
-    )
-    if (downloadPercent >= 0) {
-        SettingsRow(
-            icon = Icons.Rounded.FileDownload,
-            title = stringResource(R.string.model_download_app),
-            subtitle = stringResource(R.string.model_download_progress, downloadPercent),
-            trailing = { CircularProgressIndicator(modifier = Modifier.size(20.dp)) },
-        )
-    } else {
-        SettingsRow(
-            icon = Icons.Rounded.FileDownload,
-            title = stringResource(R.string.model_download_app),
-            subtitle = stringResource(subtitle),
-            enabled = canDownload,
-            onClick = onDownload,
-        )
-    }
-    RowDivider()
-    SettingsRow(
-        icon = Icons.Rounded.Share,
-        title = stringResource(R.string.model_open_browser),
-        subtitle = stringResource(R.string.model_external_description),
-        onClick = onOpenBrowser,
-    )
-    if (externalSelected) {
-        RowDivider()
-        SettingsRow(
-            icon = Icons.Rounded.Refresh,
-            title = stringResource(R.string.model_use_app_managed),
-            subtitle = stringResource(R.string.model_in_app_ready),
-            onClick = onUseAppManaged,
-        )
-    }
-}
-
-@Composable
-private fun ExternalModelSourceRows(
-    externalSelected: Boolean,
-    inAppReady: Boolean,
-    onSelectFile: () -> Unit,
-    onOpenBrowser: () -> Unit,
-    onUseAppManaged: () -> Unit,
-) {
-    SettingsRow(
-        icon = Icons.Rounded.Folder,
-        title = stringResource(R.string.model_select_external),
-        subtitle = stringResource(
-            if (externalSelected) R.string.model_file_selected else R.string.model_file_not_selected,
-        ) + " · " + stringResource(R.string.model_external_description),
-        onClick = onSelectFile,
-    )
-    RowDivider()
-    SettingsRow(
-        icon = Icons.Rounded.Share,
-        title = stringResource(R.string.model_open_browser),
-        subtitle = stringResource(R.string.model_external_description),
-        onClick = onOpenBrowser,
-    )
-    if (externalSelected) {
-        RowDivider()
-        SettingsRow(
-            icon = Icons.Rounded.Refresh,
-            title = stringResource(R.string.model_use_app_managed),
-            subtitle = stringResource(if (inAppReady) R.string.model_in_app_ready else R.string.model_not_installed),
-            onClick = onUseAppManaged,
-        )
-    }
-}
-
-@Composable
-private fun PlamoModelDialog(
-    visible: Boolean,
-    deleting: Boolean,
-    downloadPercent: Int,
-    downloaded: Boolean,
-    partialBytes: Long,
-    canDownload: Boolean,
-    onDismiss: () -> Unit,
-    onCancelDownload: () -> Unit,
-    onDelete: () -> Unit,
-    onStartDownload: () -> Unit,
-) {
-    if (!visible) return
-    AlertDialog(
-        onDismissRequest = { if (!deleting) onDismiss() },
-        title = { Text(stringResource(R.string.lyrics_translation_plamo_model)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(when {
-                    downloadPercent >= 0 -> stringResource(R.string.lyrics_translation_plamo_downloading, downloadPercent)
-                    downloaded -> stringResource(R.string.lyrics_translation_plamo_delete_message)
-                    partialBytes > 0L -> stringResource(
-                        R.string.lyrics_translation_plamo_partial_message,
-                        android.text.format.Formatter.formatShortFileSize(LocalContext.current, partialBytes),
-                    )
-                    else -> stringResource(R.string.lyrics_translation_plamo_model_subtitle)
-                })
-                if (downloadPercent >= 0) {
-                    androidx.compose.material3.LinearProgressIndicator(
-                        progress = { downloadPercent / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !deleting && (downloadPercent >= 0 || downloaded ||
-                    partialBytes == 0L || canDownload),
-                onClick = {
-                    when {
-                        downloadPercent >= 0 -> {
-                            onCancelDownload()
-                            onDismiss()
-                        }
-                        downloaded -> onDelete()
-                        canDownload -> onStartDownload()
-                    }
-                },
-            ) {
-                Text(
-                    stringResource(
-                        when {
-                            deleting -> R.string.lyrics_ctc_model_deleting
-                            downloadPercent >= 0 -> R.string.cancel
-                            downloaded -> R.string.delete
-                            partialBytes > 0L -> R.string.lyrics_translation_plamo_resume
-                            else -> R.string.lyrics_translation_plamo_download
-                        },
-                    ),
-                )
-            }
-        },
-        dismissButton = {
-            if (!downloaded && partialBytes > 0L && downloadPercent < 0) {
-                TextButton(enabled = !deleting, onClick = onDelete) {
-                    Text(stringResource(R.string.lyrics_translation_plamo_delete_partial))
-                }
-            } else {
-                TextButton(enabled = !deleting, onClick = onDismiss) {
-                    Text(stringResource(R.string.close))
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun CtcModelDeleteDialog(
-    visible: Boolean,
-    deleting: Boolean,
-    onDismiss: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    if (!visible) return
-    AlertDialog(
-        onDismissRequest = { if (!deleting) onDismiss() },
-        title = { Text(stringResource(R.string.lyrics_ctc_model_delete_confirm_title)) },
-        text = { Text(stringResource(R.string.lyrics_ctc_model_delete_confirm_message)) },
-        confirmButton = {
-            TextButton(enabled = !deleting, onClick = onDelete) {
-                Text(stringResource(if (deleting) R.string.lyrics_ctc_model_deleting else R.string.delete))
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !deleting, onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
             }
         },
     )
