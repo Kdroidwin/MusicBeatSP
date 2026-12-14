@@ -195,7 +195,14 @@ private object NowPlayingWidgetRenderer {
         body: Bitmap?,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, style.layoutId)
-        cover?.let { views.setImageViewBitmap(style.artworkId, it) }
+        if (cover != null) {
+            views.setImageViewBitmap(style.artworkId, cover)
+        } else {
+            // The XML's sample artwork is only for launcher preview rendering.
+            // Clear it from live widgets so the real placeholder is shown when
+            // there is no current artwork.
+            views.setImageViewResource(style.artworkId, 0)
+        }
         body?.let {
             views.setImageViewBitmap(
                 style.panelBackgroundId,
