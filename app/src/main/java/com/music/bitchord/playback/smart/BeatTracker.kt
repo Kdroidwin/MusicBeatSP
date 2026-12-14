@@ -24,7 +24,7 @@ package com.music.bitchord.playback.smart
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import java.io.File
+import com.music.bitchord.data.ModelFileAccess
 import java.nio.FloatBuffer
 import kotlin.math.abs
 import kotlin.math.exp
@@ -39,23 +39,21 @@ import kotlin.math.roundToInt
  * but nothing in an autocorrelation says which of four beats is beat one, and a mix that enters on
  * beat three sounds wrong even when every beat lines up.
  *
- * Beat This! is the one that can be shipped: both its code and its trained weights are MIT. Most
+ * Beat This! is the one that can be used here: both its code and its trained weights are MIT. Most
  * published MIR weights, Essentia's included, are CC BY-NC-SA.
  *
  * Everything here is optional. A missing model, an unreadable graph, a rate mismatch, too few
  * peaks, all resolve to null, and the caller keeps whatever it had. A missing beat tracker
  * degrades transitions; a throwing one would break playback.
  */
-class BeatTracker(
+internal class BeatTracker(
     /**
      * Where the model lives, resolved lazily.
      *
-     * A path rather than a [Context]: this is the only thing the tracker ever
-     * wanted the platform for, and each application already knows how to put
-     * its own copy of the weights somewhere readable — unpacked from assets on
-     * Android, from the jar's resources on the desktop.
+     * An openable seekable file rather than a [Context]: app storage and user-selected
+     * Storage Access Framework documents share the same inference path.
      */
-    private val modelPath: () -> String,
+    private val modelAccess: () -> ModelFileAccess,
     /** How many threads inference may use; the beat and downbeat pass is the expensive one. */
     private val inferenceThreads: () -> Int,
 ) {
@@ -72,18 +70,28 @@ class BeatTracker(
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var sessionThreads = 0
+    @Volatile private var sessionModelIdentity: String? = null
+    private var sessionModelAccess: ModelFileAccess? = null
+    private var sessionOptions: OrtSession.SessionOptions? = null
     private val lock = Any()
 
     /** Parsing the graph is far too expensive to repeat per track, so one session is kept. */
     private fun session(): OrtSession? {
         val threads = inferenceThreads()
-        session?.takeIf { sessionThreads == threads }?.let { return it }
+        val model = runCatching { modelAccess() }
+            .onFailure { AnalysisLog.warn("Beat model unavailable; falling back to no grid", it) }
+            .getOrNull() ?: return null
+        session?.takeIf { sessionThreads == threads && sessionModelIdentity == model.identity }?.let {
+            model.close()
+            return it
+        }
         synchronized(lock) {
-            session?.takeIf { sessionThreads == threads }?.let { return it }
-            runCatching { session?.close() }
-            session = null
+            session?.takeIf { sessionThreads == threads && sessionModelIdentity == model.identity }?.let {
+                model.close()
+                return it
+            }
+            closeSession()
             return runCatching {
-                val file = File(modelPath())
                 val options = OrtSession.SessionOptions().apply {
                     setIntraOpNumThreads(threads)
                     setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
@@ -95,12 +103,23 @@ class BeatTracker(
                     setCPUArenaAllocator(false)
                     setMemoryPatternOptimization(false)
                 }
-                OrtEnvironment.getEnvironment().createSession(file.absolutePath, options)
+                try {
+                    OrtEnvironment.getEnvironment().createSession(model.path, options)
+                } catch (failure: Throwable) {
+                    options.close()
+                    throw failure
+                }
                     .also {
                         session = it
                         sessionThreads = threads
+                        sessionModelIdentity = model.identity
+                        sessionModelAccess = model
+                        sessionOptions = options
                     }
-            }.onFailure { AnalysisLog.warn("Beat model unavailable; falling back to no grid", it) }
+            }.onFailure {
+                if (sessionModelAccess !== model) runCatching { model.close() }
+                AnalysisLog.warn("Beat model unavailable; falling back to no grid", it)
+            }
                 .getOrNull()
         }
     }
@@ -208,15 +227,24 @@ class BeatTracker(
 
     fun release() {
         synchronized(lock) {
-            runCatching { session?.close() }
-            session = null
-            sessionThreads = 0
+            closeSession()
         }
+    }
+
+    private fun closeSession() {
+        runCatching { session?.close() }
+        session = null
+        sessionThreads = 0
+        sessionModelIdentity = null
+        runCatching { sessionModelAccess?.close() }
+        sessionModelAccess = null
+        runCatching { sessionOptions?.close() }
+        sessionOptions = null
     }
 
     companion object {
         private const val TAG = "BitChordBeatTracker"
-        /** The weights this tracker needs, named once for every build that ships them. */
+        /** The model file name expected by this tracker. */
         const val MODEL_ASSET = "beat_this_int8.onnx"
         /** The window the model was trained on, and the margin discarded from each chunk's edges. */
         const val CHUNK_FRAMES = 1500

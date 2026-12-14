@@ -61,31 +61,17 @@ import java.util.Locale
 class TrackAnalyzer(private val context: Context, private val cache: AudioCache) {
 
     private val tracker = BeatTracker(
-        modelPath = { unpackedAsset(BeatTracker.MODEL_ASSET) },
+        modelAccess = {
+            AutomixModelStore.open(context, AutomixModelStore.Model.BEATS, AppSettings.automixBeatModelUri.value)
+        },
         inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
     )
     private val vocals = VocalTracker(
-        modelPath = { unpackedAsset(VocalTracker.MODEL_ASSET) },
+        modelAccess = {
+            AutomixModelStore.open(context, AutomixModelStore.Model.VOCALS, AppSettings.automixVocalModelUri.value)
+        },
         inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
     )
-
-    /**
-     * A model's weights on disk, unpacked from assets the first time they are
-     * asked for.
-     *
-     * ONNX Runtime wants a file it can memory-map, and an asset inside the APK
-     * is not one. This used to live inside each tracker; it moved out when they
-     * became shared with the desktop build, which unpacks from the jar instead.
-     */
-    private fun unpackedAsset(name: String): String {
-        val file = java.io.File(context.filesDir, name)
-        if (!file.exists() || file.length() == 0L) {
-            context.assets.open(name).use { input ->
-                file.outputStream().use { output -> input.copyTo(output) }
-            }
-        }
-        return file.absolutePath
-    }
 
     /**
      * Whether analysis is switched off entirely right now.

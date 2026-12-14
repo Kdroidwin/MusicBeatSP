@@ -148,6 +148,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                 MediaWidgetVinyl.refresh(app)
                 MediaWidgetMini.refresh(app)
                 MediaWidgetLockMini.refresh(app)
+                MediaWidgetIosControls.refresh(app)
                 MediaWidgetPill.refresh(app)
                 MediaWidgetNowPlaying.refresh(app)
             }

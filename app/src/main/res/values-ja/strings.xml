@@ -2685,4 +2685,28 @@
     <string name="downmix_channel_in_contrib">入力 %1$s  ·  寄与 %2$s</string>
     <string name="downmix_reset_ms">M/S 解除</string>
     <string name="downmix_inactive_channel">現在のストリームに無し</string>
+
+    <string name="widget_ios_controls_label">iOSメディアコントロール風（6×3）</string>
+    <string name="widget_ios_controls_description">アートワーク、音波、再生位置、均等に配置した操作ボタンを半透明カードに表示します。</string>
+    <string name="model_file_selected">外部モデルを選択中</string>
+    <string name="model_file_not_selected">外部モデル未選択</string>
+    <string name="model_in_app_ready">アプリ内にダウンロード済み</string>
+    <string name="model_not_installed">未ダウンロード</string>
+    <string name="model_select_external">モデルファイルを選択</string>
+    <string name="model_use_app_managed">アプリ内モデルを使用</string>
+    <string name="model_open_browser">ブラウザで直接ダウンロード</string>
+    <string name="model_download_app">アプリ内にモデルをダウンロード</string>
+    <string name="automix_beats_model_title">Automix ビートモデル</string>
+    <string name="automix_beats_model_subtitle">Beat This! ONNXモデル · 4.5 MB。端末内のファイルを選ぶか、アプリ内にダウンロードします。</string>
+    <string name="automix_vocals_model_title">Automix ボーカルモデル</string>
+    <string name="automix_vocals_model_subtitle">Open-Unmix ONNXモデル · 9.1 MB。端末内のファイルを選ぶか、アプリ内にダウンロードします。</string>
+    <string name="model_download_progress">ダウンロード中 · %1$d%%</string>
+    <string name="model_download_failed">モデルをダウンロードできませんでした: %1$s</string>
+    <string name="model_selected_toast">モデルファイルを選択しました</string>
+    <string name="model_selection_cleared">アプリ内モデルを使用します</string>
+    <string name="model_open_browser_failed">ブラウザを開けませんでした。</string>
+    <string name="model_external_description">端末ストレージ内のシーク可能なモデルファイルを選択してください。クラウド上だけのファイルは読み込めない場合があります。</string>
+
+    <string name="model_file_permission_failed">選択したモデルファイルへのアクセスを保持できませんでした。端末ストレージからもう一度選択してください。</string>
+
 </resources>

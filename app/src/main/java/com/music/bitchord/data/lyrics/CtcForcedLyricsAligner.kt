@@ -214,13 +214,18 @@ internal object CtcForcedLyricsAligner {
         }
     }
 
-    private suspend fun infer(model: File, waveform: FloatArray): Array<FloatArray> = withContext(Dispatchers.Default) {
+    private suspend fun infer(model: com.music.bitchord.data.ModelFileAccess, waveform: FloatArray): Array<FloatArray> = withContext(Dispatchers.Default) {
         val environment = OrtEnvironment.getEnvironment()
         val options = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(2)
             setInterOpNumThreads(1)
         }
-        val session = environment.createSession(model.absolutePath, options)
+        val session = try {
+            environment.createSession(model.path, options)
+        } catch (failure: Throwable) {
+            options.close()
+            throw failure
+        }
         try {
             val emissions = ArrayList<FloatArray>()
             if (waveform.size < WINDOW_SAMPLES) {

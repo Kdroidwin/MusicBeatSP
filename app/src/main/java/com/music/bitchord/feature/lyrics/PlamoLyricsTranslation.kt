@@ -2,6 +2,7 @@ package com.music.bitchord.feature.lyrics
 
 import android.content.Context
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.ModelFileAccess
 import com.music.bitchord.data.lyrics.LrcParser
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.settings.AppSettings
@@ -33,25 +34,63 @@ internal object PlamoLyricsTranslation {
     // Exact size of the official Q4_K_M artifact at the pinned Hugging Face revision.
     const val MODEL_BYTES = 573_126_848L
     private const val MODEL_NAME = "plamo-3-translate-0.8b-Q4_K_M.gguf"
-    private const val MODEL_URL =
+    const val DIRECT_DOWNLOAD_URL =
         "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/1cf96ae02133958a20074bfdfab76517bb737d00/$MODEL_NAME?download=true"
+    private const val MODEL_URL = DIRECT_DOWNLOAD_URL
     private const val MODEL_VERSION = "plamo3-translate-0.8b-q4km-b11960-v2"
     private const val MAX_RESPONSE_BYTES = 256 * 1024
 
     private val operationMutex = Mutex()
     private val activeCall = AtomicReference<Call?>(null)
+    private data class NativeModel(val access: ModelFileAccess, val handle: Long)
 
     fun modelFile(context: Context): File = File(modelDirectory(context), MODEL_NAME)
 
     fun hasModel(context: Context): Boolean {
+        return runCatching { openModel(context).use { true } }.getOrDefault(false)
+    }
+
+    fun hasDownloadedModel(context: Context): Boolean {
         val model = modelFile(context)
-        if (!model.isFile || model.length() != MODEL_BYTES) return false
-        return runCatching {
-            model.inputStream().use { input ->
-                val magic = ByteArray(4)
-                input.read(magic) == 4 && magic.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+        return model.isFile && model.length() == MODEL_BYTES && hasGgufMagic(model)
+    }
+
+    private fun openModel(context: Context): ModelFileAccess {
+        val access = ModelFileAccess.open(context, AppSettings.plamoModelUri.value, modelFile(context))
+        val valid = try {
+            if (access.sizeBytes != MODEL_BYTES) false
+            else if (AppSettings.plamoModelUri.value.isNullOrBlank()) {
+                File(access.path).inputStream().use(::hasGgufMagic)
+            } else {
+                context.contentResolver.openInputStream(android.net.Uri.parse(AppSettings.plamoModelUri.value!!))
+                    ?.use(::hasGgufMagic) == true
             }
-        }.getOrDefault(false)
+        } catch (_: Exception) {
+            false
+        }
+        if (!valid) {
+            access.close()
+            throw IOException("選択したPLaMoモデルのサイズまたはGGUF形式が正しくありません。")
+        }
+        return access
+    }
+
+    private suspend fun createNativeModel(context: Context): NativeModel = withContext(Dispatchers.IO) {
+        val access = openModel(context)
+        try {
+            ensureNativeLoaded()
+            val handle = PlamoNativeBridge.nativeCreateModel(
+                access.path,
+                Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
+            )
+            if (handle == 0L) {
+                throw IOException("PLaMoモデルを読み込めませんでした。端末の空きメモリを確認してください。")
+            }
+            NativeModel(access, handle)
+        } catch (failure: Throwable) {
+            access.close()
+            throw failure
+        }
     }
 
     fun canDownload(context: Context): Boolean =
@@ -68,7 +107,7 @@ internal object PlamoLyricsTranslation {
                 val directory = modelDirectory(context)
                 directory.mkdirs()
                 val model = modelFile(context)
-                if (hasModel(context)) {
+                if (hasDownloadedModel(context)) {
                     onProgress(MODEL_BYTES, MODEL_BYTES)
                     return@withContext
                 }
@@ -135,16 +174,9 @@ internal object PlamoLyricsTranslation {
             return@withLock cached.takeIf { units.all { unit -> it.containsKey(unit.cacheKey) } }.orEmpty()
         }
 
-        val model = modelFile(context)
-        check(hasModel(context)) { "PLaMoモデルがありません。設定からダウンロードしてください。" }
-        val handle = withContext(Dispatchers.IO) {
-            ensureNativeLoaded()
-            PlamoNativeBridge.nativeCreateModel(
-                model.absolutePath,
-                Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
-            )
-        }
-        if (handle == 0L) throw IOException("PLaMoモデルを読み込めませんでした。端末の空きメモリを確認してください。")
+        check(hasModel(context)) { "PLaMoモデルがありません。設定からダウンロードするか、外部モデルファイルを選択してください。" }
+        val modelSession = createNativeModel(context)
+        val handle = modelSession.handle
 
         try {
             val total = units.size
@@ -167,7 +199,11 @@ internal object PlamoLyricsTranslation {
             cached.takeIf { units.all { unit -> it.containsKey(unit.cacheKey) } }.orEmpty()
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
-                PlamoNativeBridge.nativeReleaseModel(handle)
+                try {
+                    PlamoNativeBridge.nativeReleaseModel(handle)
+                } finally {
+                    modelSession.access.close()
+                }
             }
         }
     }
@@ -194,14 +230,9 @@ internal object PlamoLyricsTranslation {
         val pending = units.filterNot { cached.containsKey(it.id) }
 
         if (pending.isNotEmpty()) {
-            val handle = withContext(Dispatchers.IO) {
-                ensureNativeLoaded()
-                PlamoNativeBridge.nativeCreateModel(
-                    modelFile(context).absolutePath,
-                    Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
-                )
-            }
-            if (handle == 0L) throw IOException("PLaMoモデルを読み込めませんでした。端末の空きメモリを確認してください。")
+            check(hasModel(context)) { "PLaMoモデルがありません。設定からダウンロードするか、外部モデルファイルを選択してください。" }
+            val modelSession = createNativeModel(context)
+            val handle = modelSession.handle
             try {
                 var completed = cached.size
                 onProgress(completed, units.size)
@@ -218,7 +249,11 @@ internal object PlamoLyricsTranslation {
                 }
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) {
-                    PlamoNativeBridge.nativeReleaseModel(handle)
+                    try {
+                        PlamoNativeBridge.nativeReleaseModel(handle)
+                    } finally {
+                        modelSession.access.close()
+                    }
                 }
             }
         } else {
@@ -376,10 +411,14 @@ internal object PlamoLyricsTranslation {
 
     private fun hasGgufMagic(file: File): Boolean = runCatching {
         file.inputStream().use { input ->
-            val magic = ByteArray(4)
-            input.read(magic) == 4 && magic.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+            hasGgufMagic(input)
         }
     }.getOrDefault(false)
+
+    private fun hasGgufMagic(input: java.io.InputStream): Boolean {
+        val magic = ByteArray(4)
+        return input.read(magic) == 4 && magic.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+    }
 
     private suspend fun awaitDownload(
         client: OkHttpClient,

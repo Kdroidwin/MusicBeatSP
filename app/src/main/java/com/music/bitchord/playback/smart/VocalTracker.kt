@@ -24,7 +24,7 @@ package com.music.bitchord.playback.smart
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import java.io.File
+import com.music.bitchord.data.ModelFileAccess
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -89,33 +89,41 @@ object VocalSpectrogram {
  * Only the vocals target is used. open-unmix trains four independent checkpoints; BitChord needs to
  * know how much vocal content is present at an instant, not to reconstruct four stems.
  */
-class VocalTracker(
+internal class VocalTracker(
     /**
      * Where the model lives, resolved lazily.
      *
-     * A path rather than a [Context]: this is the only thing the tracker ever
-     * wanted the platform for, and each application already knows how to put
-     * its own copy of the weights somewhere readable — unpacked from assets on
-     * Android, from the jar's resources on the desktop.
+     * An openable seekable file rather than a [Context]: app storage and user-selected
+     * Storage Access Framework documents share the same inference path.
      */
-    private val modelPath: () -> String,
+    private val modelAccess: () -> ModelFileAccess,
     /** How many threads inference may use; the vocal-activity pass is the expensive one. */
     private val inferenceThreads: () -> Int,
 ) {
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var sessionThreads = 0
+    @Volatile private var sessionModelIdentity: String? = null
+    private var sessionModelAccess: ModelFileAccess? = null
+    private var sessionOptions: OrtSession.SessionOptions? = null
     private val lock = Any()
 
     private fun session(): OrtSession? {
         val threads = inferenceThreads()
-        session?.takeIf { sessionThreads == threads }?.let { return it }
+        val model = runCatching { modelAccess() }
+            .onFailure { AnalysisLog.warn("Vocal model unavailable; no mask will be produced", it) }
+            .getOrNull() ?: return null
+        session?.takeIf { sessionThreads == threads && sessionModelIdentity == model.identity }?.let {
+            model.close()
+            return it
+        }
         synchronized(lock) {
-            session?.takeIf { sessionThreads == threads }?.let { return it }
-            runCatching { session?.close() }
-            session = null
+            session?.takeIf { sessionThreads == threads && sessionModelIdentity == model.identity }?.let {
+                model.close()
+                return it
+            }
+            closeSession()
             return runCatching {
-                val file = File(modelPath())
                 val options = OrtSession.SessionOptions().apply {
                     setIntraOpNumThreads(threads)
                     setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
@@ -124,12 +132,23 @@ class VocalTracker(
                     setCPUArenaAllocator(false)
                     setMemoryPatternOptimization(false)
                 }
-                OrtEnvironment.getEnvironment().createSession(file.absolutePath, options)
+                try {
+                    OrtEnvironment.getEnvironment().createSession(model.path, options)
+                } catch (failure: Throwable) {
+                    options.close()
+                    throw failure
+                }
                     .also {
                         session = it
                         sessionThreads = threads
+                        sessionModelIdentity = model.identity
+                        sessionModelAccess = model
+                        sessionOptions = options
                     }
-            }.onFailure { AnalysisLog.warn("Vocal model unavailable; no mask will be produced", it) }
+            }.onFailure {
+                if (sessionModelAccess !== model) runCatching { model.close() }
+                AnalysisLog.warn("Vocal model unavailable; no mask will be produced", it)
+            }
                 .getOrNull()
         }
     }
@@ -260,15 +279,24 @@ class VocalTracker(
 
     fun release() {
         synchronized(lock) {
-            runCatching { session?.close() }
-            session = null
-            sessionThreads = 0
+            closeSession()
         }
+    }
+
+    private fun closeSession() {
+        runCatching { session?.close() }
+        session = null
+        sessionThreads = 0
+        sessionModelIdentity = null
+        runCatching { sessionModelAccess?.close() }
+        sessionModelAccess = null
+        runCatching { sessionOptions?.close() }
+        sessionOptions = null
     }
 
     companion object {
         private const val TAG = "BitChordVocalTracker"
-        /** The weights this tracker needs, named once for every build that ships them. */
+        /** The model file name expected by this tracker. */
         const val MODEL_ASSET = "vocals_umxhq_int8.onnx"
         /** The model's fixed input width, ~22.8 s, chosen upstream to cover a transition overlap. */
         const val FIXED_FRAMES = 960
