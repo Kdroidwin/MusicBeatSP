@@ -953,7 +953,7 @@ private fun settingsSearchCategory(text: String): SettingsSearchCategory {
     return when {
         listOf("lyrics", "歌詞", "lrc", "歌詞ソース").any(value::contains) -> SettingsSearchCategory.LYRICS
         listOf("radio", "radiko", "onsen", "音泉", "ラジオ", "録音").any(value::contains) -> SettingsSearchCategory.RADIO
-        listOf("appearance", "theme", "color", "colour", "font", "artwork", "blur", "icon", "animation", "外観", "テーマ", "色", "フォント", "アートワーク", "ぼかし", "アイコン").any(value::contains) -> SettingsSearchCategory.APPEARANCE
+        listOf("appearance", "theme", "color", "colour", "font", "artwork", "blur", "icon", "animation", "widget", "ウィジェット", "外観", "テーマ", "色", "フォント", "アートワーク", "ぼかし", "アイコン").any(value::contains) -> SettingsSearchCategory.APPEARANCE
         listOf("library", "folder", "playlist", "album", "artist", "collection", "download", "history", "replay", "tab", "local", "grid", "columns", "ライブラリ", "フォルダ", "プレイリスト", "アルバム", "アーティスト", "コレクション", "ダウンロード", "履歴", "再生まとめ", "タブ", "ローカル", "グリッド", "列").any(value::contains) -> SettingsSearchCategory.LIBRARY
         listOf("server", "youtube", "spotify", "canvas", "deezer", "source", "online", "network", "webdav", "smb", "last.fm", "listenbrainz", "discord", "signature", "サーバー", "音源", "ソース", "オンライン", "通信", "署名").any(value::contains) -> SettingsSearchCategory.CONNECTIONS
         listOf("playback", "audio", "sound", "volume", "quality", "equalizer", "dac", "crossfade", "reverb", "spatial", "seek", "speed", "pitch", "再生", "音質", "音量", "イコライザー", "音声", "速度", "ピッチ", "シーク").any(value::contains) -> SettingsSearchCategory.PLAYBACK
@@ -2691,6 +2691,7 @@ fun SettingsScreen(
     val doubleTapToSeek by AppSettings.doubleTapToSeek.collectAsStateWithLifecycle()
     val playerGesturesEnabled by AppSettings.playerGesturesEnabled.collectAsStateWithLifecycle()
     val playerSwipeUpAction by AppSettings.playerSwipeUpAction.collectAsStateWithLifecycle()
+    val widgetLiquidGlass by AppSettings.widgetLiquidGlass.collectAsStateWithLifecycle()
     val seekIntervalSeconds by AppSettings.seekIntervalSeconds.collectAsStateWithLifecycle()
     val recentlyPlayedThresholdSeconds by AppSettings.recentlyPlayedThresholdSeconds.collectAsStateWithLifecycle()
     val seekButtonMode by AppSettings.seekButtonMode.collectAsStateWithLifecycle()
@@ -3445,6 +3446,7 @@ fun SettingsScreen(
         ),
         SettingsSearchEntry(stringResource(R.string.double_tap_to_seek), stringResource(R.string.double_tap_to_seek_subtitle), listOf("seek", "double tap", "シーク", "ダブルタップ"), doubleTapToSeek) { AppSettings.setDoubleTapToSeek(!doubleTapToSeek) },
         SettingsSearchEntry(stringResource(R.string.player_gestures_enabled), stringResource(R.string.player_gestures_enabled_subtitle), listOf("player", "gesture", "swipe", "down", "up", "プレイヤー", "ジェスチャー", "スワイプ", "上", "下"), playerGesturesEnabled) { AppSettings.setPlayerGesturesEnabled(!playerGesturesEnabled) },
+        SettingsSearchEntry(stringResource(R.string.widget_liquid_glass), stringResource(R.string.widget_liquid_glass_subtitle), listOf("widget", "liquid glass", "translucent", "ウィジェット", "すりガラス", "半透明"), widgetLiquidGlass) { AppSettings.setWidgetLiquidGlass(!widgetLiquidGlass) },
         SettingsSearchEntry(
             title = stringResource(R.string.player_swipe_up_action),
             subtitle = stringResource(R.string.player_swipe_up_action_subtitle),
