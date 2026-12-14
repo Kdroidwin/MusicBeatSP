@@ -15,6 +15,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.music.bitchord.playback.ACTION_TOGGLE_FAVORITE
 import com.music.bitchord.playback.PlaybackService
+import com.music.bitchord.playback.QueueShuffle
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -100,7 +101,14 @@ class MediaWidgetActions : BroadcastReceiver() {
                 seekToPreviousMediaItem()
                 prepareIfIdle()
             }
-            ACTION_SHUFFLE -> shuffleModeEnabled = !shuffleModeEnabled
+            ACTION_SHUFFLE -> {
+                // The app's shuffle edits the visible queue; ExoPlayer's
+                // shuffle flag randomizes a second, hidden order. Clear a stale
+                // native flag left by older widget versions before toggling the
+                // same queue-shuffle state used by the player UI.
+                if (shuffleModeEnabled) shuffleModeEnabled = false
+                QueueShuffle.toggle(this)
+            }
         }
     }
 

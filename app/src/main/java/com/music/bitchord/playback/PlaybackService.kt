@@ -1556,6 +1556,7 @@ class PlaybackService : MediaLibraryService() {
             QueueShuffle.enabled
                 .collectLatest {
                     mediaSession?.setCustomLayout(notificationButtons())
+                    publishWidgetState()
                 }
         }
         scope.launch {
@@ -5038,7 +5039,7 @@ class PlaybackService : MediaLibraryService() {
                 isPlaying = playing ?: reported.playWhenReady,
                 hasPrevious = exoPlayer.hasPreviousMediaItem(),
                 hasNext = exoPlayer.hasNextMediaItem(),
-                shuffleEnabled = exoPlayer.shuffleModeEnabled,
+                shuffleEnabled = QueueShuffle.enabled.value,
                 isLiked = LikeState.overrides.value[song.videoId] == LikeStatus.LIKE,
                 canLike = song.localUri == null && com.music.bitchord.data.innertube.Innertube.cookie != null,
                 positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),

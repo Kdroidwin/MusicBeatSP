@@ -47,6 +47,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
+private val SPONSORBLOCK_YOUTUBE_ID_PATTERN = Regex("[A-Za-z0-9_-]{11}")
+
 /**
  * The playhead, deliberately kept out of [PlayerState].
  *
@@ -447,6 +449,7 @@ private const val EXTRA_DURATION = "bitchord.durationText"
 private const val EXTRA_EXPLICIT = "bitchord.explicit"
 private const val EXTRA_IS_VIDEO = "bitchord.isVideo"
 private const val EXTRA_VIDEO_ORIGIN = "bitchord.isVideoOrigin"
+internal const val EXTRA_SPONSORBLOCK_YOUTUBE_ORIGIN = "bitchord.sponsorBlockYoutubeOrigin"
 
 /** Set only on the replacement item produced by [QualityUpgrade]. */
 const val EXTRA_QUALITY_UPGRADED = "bitchord.qualityUpgraded"
@@ -602,6 +605,15 @@ fun Song.toMediaItem(): MediaItem {
         // reach.
         else -> "bitchord://watch?v=$videoId${matchQuery()}"
     }
+    // SponsorBlock follows the queue item's YouTube identity, not the bytes
+    // currently selected for it. Keep this marker through URI substitutions
+    // and MediaItem round trips; local-only files and other catalogues never
+    // receive it.
+    val sponsorBlockYoutubeOrigin = offlineUri == null &&
+        sourceTrack == null && remoteFileUri == null &&
+        !isExternalPreview && !isHeadphoneBurnIn && !isLiveRadio && !isOnsenAudio && !isRssAudio &&
+        radioStreamUrl.isNullOrBlank() &&
+        SPONSORBLOCK_YOUTUBE_ID_PATTERN.matches(videoId)
     val clipping = if (localStartMs != null && localStartMs >= 0L &&
         (localEndMs == null || localEndMs > localStartMs)
     ) {
@@ -690,7 +702,7 @@ fun Song.toMediaItem(): MediaItem {
                 if (fromAutoplay || offlineUri != null || durationText != null || isExternalPreview || isHeadphoneBurnIn ||
                     artistId != null || albumId != null || setVideoId != null || isLiveRadio || isOnsenAudio || isRssAudio ||
                     radioAudioMimeType != null || isExplicit != null || isVideo || isVideoOrigin || radioName != null ||
-                    localFolderPath != null ||
+                    localFolderPath != null || sponsorBlockYoutubeOrigin ||
                     thumbnailUrl != null || playbackPlaylistId != null || playbackAlbumId != null
                 ) {
                     setExtras(
@@ -712,6 +724,7 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_EXPLICIT to isExplicit,
                             EXTRA_IS_VIDEO to isVideo,
                             EXTRA_VIDEO_ORIGIN to isVideoOrigin,
+                            EXTRA_SPONSORBLOCK_YOUTUBE_ORIGIN to sponsorBlockYoutubeOrigin,
                             EXTRA_EXTERNAL_PREVIEW to isExternalPreview,
                             EXTRA_LIVE_RADIO to isLiveRadio,
                             EXTRA_RADIO_STREAM_URL to radioStreamUrl,

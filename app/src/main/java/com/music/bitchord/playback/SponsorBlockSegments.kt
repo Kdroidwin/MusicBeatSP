@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 
 /** Narrow YouTube-only SponsorBlock lookup. Other sources never reach this client. */
 internal object SponsorBlockSegments {
+    private val VIDEO_ID_PATTERN = Regex("[A-Za-z0-9_-]{11}")
     private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
     private const val ERROR_TTL_MS = 20_000L
     private const val MAX_RESPONSE_BYTES = 128 * 1024L
@@ -35,17 +36,16 @@ internal object SponsorBlockSegments {
         .retryOnConnectionFailure(false)
         .build()
 
-    /** Accept only the app's canonical unresolved YouTube item, never local or other-source URIs. */
+    /** Accept only queue items explicitly marked as YouTube-origin, regardless of the active stream URI. */
     fun youtubeVideoId(item: MediaItem): String? {
-        val uri = item.localConfiguration?.uri ?: return null
-        if (uri.scheme != "bitchord" || uri.host != "watch") return null
-        val id = uri.getQueryParameter("v") ?: return null
-        if (!id.matches(Regex("[A-Za-z0-9_-]{11}"))) return null
-        return id.takeIf { item.mediaId == it }
+        if (item.mediaMetadata.extras?.getBoolean(EXTRA_SPONSORBLOCK_YOUTUBE_ORIGIN) != true) return null
+        val id = item.mediaId
+        if (!VIDEO_ID_PATTERN.matches(id)) return null
+        return id
     }
 
     suspend fun segments(videoId: String, selectedCategories: Set<String>): List<Segment>? = withContext(Dispatchers.IO) {
-        val id = videoId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return@withContext emptyList()
+        val id = videoId.takeIf(VIDEO_ID_PATTERN::matches) ?: return@withContext emptyList()
         val categories = selectedCategories
             .filter { it in SponsorBlockCategory.apiValues }
             .distinct()
