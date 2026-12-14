@@ -5,7 +5,7 @@
     android:minHeight="180dp"
     android:minWidth="110dp"
     android:previewImage="@drawable/widget_preview_square"
-    android:previewLayout="@layout/widget_media_album_square_preview"
+    android:previewLayout="@layout/widget_media_album_square"
     android:resizeMode="none"
     android:targetCellHeight="3"
     android:targetCellWidth="2"

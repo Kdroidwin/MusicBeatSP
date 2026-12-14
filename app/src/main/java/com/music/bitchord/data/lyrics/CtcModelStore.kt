@@ -2,6 +2,9 @@ package com.music.bitchord.data.lyrics
 
 import android.content.Context
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.model.ModelFileAccess
+import com.music.bitchord.data.model.ModelSelectionStore
+import com.music.bitchord.data.model.ModelSource
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -29,6 +32,10 @@ internal object CtcModelStore {
     private const val MODEL_URL = "https://huggingface.co/romara-labs/mms-300m-1130-forced-aligner-ONNX/resolve/main/model.fp32.onnx?download=true"
     private val modelMutex = Mutex()
 
+    fun directUrl(): String = MODEL_URL
+
+    fun hasDownloadedModel(context: Context): Boolean = file(context).let { it.isFile && it.length() == MODEL_BYTES }
+
     fun file(context: Context): File = File(
         File(context.filesDir, "models").apply { mkdirs() },
         "mms-300m-align-fp32.onnx",
@@ -52,7 +59,28 @@ internal object CtcModelStore {
     ): T {
         modelMutex.lock()
         try {
+            val selected = ModelSelectionStore.uri(context, ModelSource.CTC_ALIGNER)
+            if (!selected.isNullOrBlank()) {
+                val access = ModelFileAccess.open(context, ModelSource.CTC_ALIGNER, file(context))
+                try {
+                    require(access.sizeBytes == MODEL_BYTES) { "選択したCTCモデルのサイズが一致しません。" }
+                    progress(100)
+                    return action(File(access.path))
+                } finally {
+                    access.close()
+                }
+            }
             return action(ensureUnlocked(context, progress))
+        } finally {
+            modelMutex.unlock()
+        }
+    }
+
+    /** Downloads the app-managed CTC model from Settings, using the same resume and hash checks. */
+    suspend fun download(context: Context, progress: (Int) -> Unit): File {
+        modelMutex.lock()
+        try {
+            return ensureUnlocked(context, progress)
         } finally {
             modelMutex.unlock()
         }

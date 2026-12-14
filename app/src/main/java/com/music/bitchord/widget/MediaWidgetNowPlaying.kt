@@ -63,12 +63,25 @@ private enum class NowPlayingWidgetStyle(
     val provider: Class<out AppWidgetProvider>,
     val layoutId: Int,
     val roundedSquareCover: Boolean,
+    val panelRootId: Int,
+    val panelBackgroundId: Int,
+    val artworkId: Int,
 ) {
-    CIRCLE(MediaWidgetNowPlaying::class.java, R.layout.widget_media_now_playing, false),
+    CIRCLE(
+        MediaWidgetNowPlaying::class.java,
+        R.layout.widget_media_now_playing,
+        false,
+        R.id.widget_pill,
+        R.id.widget_pill_bg,
+        R.id.widget_art,
+    ),
     ROUNDED_SQUARE(
         MediaWidgetNowPlayingRounded::class.java,
         R.layout.widget_media_now_playing_rounded,
         true,
+        R.id.widget_now_playing_rounded_root,
+        R.id.widget_now_playing_rounded_bg,
+        R.id.widget_now_playing_rounded_art,
     ),
 }
 
@@ -182,19 +195,19 @@ private object NowPlayingWidgetRenderer {
         body: Bitmap?,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, style.layoutId)
-        cover?.let { views.setImageViewBitmap(R.id.widget_art, it) }
+        cover?.let { views.setImageViewBitmap(style.artworkId, it) }
         body?.let {
             views.setImageViewBitmap(
-                R.id.widget_pill_bg,
+                style.panelBackgroundId,
                 WidgetOpacity.backgroundBitmap(it, includeWholeWidgetOpacity = true),
             )
             // The fallback panel would show through the body's transparent corners.
-            views.setInt(R.id.widget_pill_bg, "setBackgroundResource", 0)
+            views.setInt(style.panelBackgroundId, "setBackgroundResource", 0)
         }
         if (body == null) {
             // Until cover art arrives, the layout's drawable is the capsule
             // surface. Apply both opacity controls to that fallback too.
-            views.setInt(R.id.widget_pill_bg, "setImageAlpha", WidgetOpacity.combinedBackgroundAlpha())
+            views.setInt(style.panelBackgroundId, "setImageAlpha", WidgetOpacity.combinedBackgroundAlpha())
         }
 
         views.setTextViewText(
@@ -234,7 +247,7 @@ private object NowPlayingWidgetRenderer {
         )
 
         val open = openPlayer(context)
-        views.setOnClickPendingIntent(R.id.widget_pill, open)
+        views.setOnClickPendingIntent(style.panelRootId, open)
         if (snapshot.hasTrack) {
             views.setImageAlpha(R.id.widget_toggle, ALPHA_ENABLED)
             views.setImageAlpha(R.id.widget_like, ALPHA_ENABLED)

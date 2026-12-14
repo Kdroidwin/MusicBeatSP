@@ -5,6 +5,7 @@
     android:minHeight="40dp"
     android:minResizeWidth="180dp"
     android:minWidth="250dp"
+    android:previewImage="@drawable/widget_preview_now_playing_circle"
     android:previewLayout="@layout/widget_media_now_playing"
     android:resizeMode="horizontal"
     android:targetCellHeight="1"

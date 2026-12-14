@@ -2860,7 +2860,7 @@ fun SettingsScreen(
     var deletingPlamoModel by remember { mutableStateOf(false) }
     LaunchedEffect(context) {
         val modelState = withContext(Dispatchers.IO) {
-            PlamoLyricsTranslation.hasModel(context) to PlamoLyricsTranslation.downloadPartialBytes(context)
+            PlamoLyricsTranslation.hasDownloadedModel(context) to PlamoLyricsTranslation.downloadPartialBytes(context)
         }
         plamoModelPresent = modelState.first
         plamoPartialBytes = modelState.second
@@ -4832,7 +4832,7 @@ fun SettingsScreen(
                     Toast.makeText(context, R.string.lyrics_translation_plamo_download_failed, Toast.LENGTH_LONG).show()
                 }
             } finally {
-                plamoModelPresent = PlamoLyricsTranslation.hasModel(context)
+                plamoModelPresent = PlamoLyricsTranslation.hasDownloadedModel(context)
                 plamoPartialBytes = PlamoLyricsTranslation.downloadPartialBytes(context)
                 plamoDownloadPercent = -1
                 plamoDownloadCanceled = false
@@ -7064,6 +7064,8 @@ fun SettingsScreen(
                 onClick = { showDeleteCtcModelDialog = true },
             )
         }
+
+        ModelSourcesSettingsGroup()
 
         SettingsGroup(header = stringResource(R.string.appearance)) {
             SettingsRow(

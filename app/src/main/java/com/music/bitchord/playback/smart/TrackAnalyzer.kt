@@ -30,6 +30,7 @@ import android.os.Process
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.model.ModelFileAccess
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.settings.AppSettings
@@ -61,31 +62,17 @@ import java.util.Locale
 class TrackAnalyzer(private val context: Context, private val cache: AudioCache) {
 
     private val tracker = BeatTracker(
-        modelPath = { unpackedAsset(BeatTracker.MODEL_ASSET) },
+        modelPath = { AutomixModelStore.managedFile(context, AutomixModelStore.Model.BEAT).absolutePath },
         inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
+        modelIdentity = { AutomixModelStore.identity(context, AutomixModelStore.Model.BEAT) },
+        modelAccessProvider = { AutomixModelStore.openAccess(context, AutomixModelStore.Model.BEAT) },
     )
     private val vocals = VocalTracker(
-        modelPath = { unpackedAsset(VocalTracker.MODEL_ASSET) },
+        modelPath = { AutomixModelStore.managedFile(context, AutomixModelStore.Model.VOCALS).absolutePath },
         inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
+        modelIdentity = { AutomixModelStore.identity(context, AutomixModelStore.Model.VOCALS) },
+        modelAccessProvider = { AutomixModelStore.openAccess(context, AutomixModelStore.Model.VOCALS) },
     )
-
-    /**
-     * A model's weights on disk, unpacked from assets the first time they are
-     * asked for.
-     *
-     * ONNX Runtime wants a file it can memory-map, and an asset inside the APK
-     * is not one. This used to live inside each tracker; it moved out when they
-     * became shared with the desktop build, which unpacks from the jar instead.
-     */
-    private fun unpackedAsset(name: String): String {
-        val file = java.io.File(context.filesDir, name)
-        if (!file.exists() || file.length() == 0L) {
-            context.assets.open(name).use { input ->
-                file.outputStream().use { output -> input.copyTo(output) }
-            }
-        }
-        return file.absolutePath
-    }
 
     /**
      * Whether analysis is switched off entirely right now.

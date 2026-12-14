@@ -45,6 +45,7 @@
                 android:fontFamily="@font/sf_pro_display_semibold"
                 android:includeFontPadding="false"
                 android:maxLines="1"
+                android:text="@string/widget_preview_title"
                 android:textColor="#FFFFFFFF"
                 android:textSize="14sp" />
 
@@ -56,6 +57,7 @@
                 android:fontFamily="@font/sf_pro_display_regular"
                 android:includeFontPadding="false"
                 android:maxLines="1"
+                android:text="@string/widget_preview_artist"
                 android:textColor="#CCFFFFFF"
                 android:textSize="12sp" />
         </LinearLayout>

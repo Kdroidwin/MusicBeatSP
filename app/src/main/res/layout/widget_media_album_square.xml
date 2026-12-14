@@ -32,6 +32,7 @@
             android:maxLines="1"
             android:paddingLeft="4dp"
             android:paddingRight="4dp"
+            android:text="@string/widget_preview_title"
             android:textColor="#FFFFFFFF"
             android:textSize="13sp" />
 
@@ -42,7 +43,8 @@
             android:background="@drawable/widget_mini_art_frame"
             android:clipToOutline="true"
             android:contentDescription="@string/widget_artwork"
-            android:scaleType="centerCrop" />
+            android:scaleType="centerCrop"
+            android:src="@drawable/widget_preview_art" />
 
         <LinearLayout
             android:layout_width="match_parent"

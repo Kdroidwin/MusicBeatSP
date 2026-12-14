@@ -24,6 +24,7 @@ package com.music.bitchord.playback.smart
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import com.music.bitchord.data.model.ModelFileAccess
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -101,21 +102,29 @@ class VocalTracker(
     private val modelPath: () -> String,
     /** How many threads inference may use; the vocal-activity pass is the expensive one. */
     private val inferenceThreads: () -> Int,
+    private val modelIdentity: () -> String = modelPath,
+    private val modelAccessProvider: (() -> ModelFileAccess?)? = null,
 ) {
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var sessionThreads = 0
+    @Volatile private var sessionModelIdentity = ""
+    @Volatile private var sessionModelAccess: ModelFileAccess? = null
     private val lock = Any()
 
     private fun session(): OrtSession? {
         val threads = inferenceThreads()
-        session?.takeIf { sessionThreads == threads }?.let { return it }
+        val identity = runCatching(modelIdentity).getOrDefault("")
+        session?.takeIf { sessionThreads == threads && sessionModelIdentity == identity }?.let { return it }
         synchronized(lock) {
-            session?.takeIf { sessionThreads == threads }?.let { return it }
+            session?.takeIf { sessionThreads == threads && sessionModelIdentity == identity }?.let { return it }
             runCatching { session?.close() }
             session = null
+            sessionModelAccess?.close()
+            sessionModelAccess = null
             return runCatching {
-                val file = File(modelPath())
+                val access = modelAccessProvider?.invoke()
+                val path = access?.path ?: File(modelPath()).absolutePath
                 val options = OrtSession.SessionOptions().apply {
                     setIntraOpNumThreads(threads)
                     setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
@@ -124,12 +133,18 @@ class VocalTracker(
                     setCPUArenaAllocator(false)
                     setMemoryPatternOptimization(false)
                 }
-                OrtEnvironment.getEnvironment().createSession(file.absolutePath, options)
+                OrtEnvironment.getEnvironment().createSession(path, options)
                     .also {
                         session = it
                         sessionThreads = threads
+                        sessionModelIdentity = identity
+                        sessionModelAccess = access
                     }
-            }.onFailure { AnalysisLog.warn("Vocal model unavailable; no mask will be produced", it) }
+            }.onFailure {
+                sessionModelAccess?.close()
+                sessionModelAccess = null
+                AnalysisLog.warn("Vocal model unavailable; no mask will be produced", it)
+            }
                 .getOrNull()
         }
     }
