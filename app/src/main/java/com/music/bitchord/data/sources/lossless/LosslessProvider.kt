@@ -203,7 +203,7 @@ internal sealed class LosslessProvider(
                 if (!manifest.trimStart().startsWith('{')) {
                     val local = LosslessMusicSource.saveDashManifest("tidal-$trackId", manifest) ?: return null
                     StreamContainer.declare(local, "dash")
-                    return SourceStream(local, format, publicInternetOnly = true)
+                    return SourceStream(local, format, localDashManifest = true)
                 }
                 val manifestJson = runCatching { JSONObject(manifest) }.getOrNull() ?: return null
                 val url = manifestJson.optJSONArray("urls")?.optString(0).orEmpty()
@@ -262,6 +262,10 @@ internal sealed class LosslessProvider(
                     .flatMap { listOf("download_url", "url", "link").asSequence().map(it::optString) }
                     .firstOrNull(String::isNotBlank) ?: return null
                 val safeUrl = validatedStreamUrl(url) ?: return null
+                when (safeUrl.substringBefore('?').substringAfterLast('.').lowercase(Locale.ROOT)) {
+                    "mpd" -> StreamContainer.declare(safeUrl, "dash")
+                    "m3u8" -> StreamContainer.declare(safeUrl, "hls")
+                }
                 val rawRate = response.optDouble("sampling_rate", nested?.optDouble("sampling_rate") ?: Double.NaN)
                 val sampleRate = rawRate.takeIf { it.isFinite() && it > 0 }
                     ?.let { if (it < 1000) (it * 1000).toInt() else it.toInt() }

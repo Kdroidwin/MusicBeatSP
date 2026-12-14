@@ -91,6 +91,8 @@ data class SourceStream(
     val durationSec: Int? = null,
     /** Route module-provided streams through public-Internet-only DNS and a client without app credentials. */
     val publicInternetOnly: Boolean = false,
+    /** This URL is an app-created local DASH manifest, not a network stream. */
+    val localDashManifest: Boolean = false,
 )
 
 /**

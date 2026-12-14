@@ -1604,7 +1604,15 @@ class PlaybackService : MediaLibraryService() {
                 } ?: throw java.io.IOException("No enabled source could serve ${dataSpec.uri.getQueryParameter("n")}")
                 NerdStats.onSourceStream(dataSpec.uri.getQueryParameter("t"), stream.format)
                 val streamHeaders = stream.headers.toMutableMap().apply {
-                    if (stream.publicInternetOnly) {
+                    // Internal routing markers are owned by this resolver, not
+                    // by the provider's HTTP headers.
+                    keys.filter {
+                        it.equals(MODULE_STREAM_POLICY_HEADER, ignoreCase = true) ||
+                            it.equals(LOCAL_DASH_MANIFEST_POLICY_HEADER, ignoreCase = true)
+                    }.toList().forEach(::remove)
+                    if (stream.localDashManifest) {
+                        put(LOCAL_DASH_MANIFEST_POLICY_HEADER, "app-cache-file")
+                    } else if (stream.publicInternetOnly) {
                         put(MODULE_STREAM_POLICY_HEADER, "public-internet-only")
                     }
                 }

@@ -4,12 +4,15 @@ import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.TransferListener
 import java.io.IOException
 
 /** Internal request marker carried through Media3's resolving and cache layers. */
 internal const val MODULE_STREAM_POLICY_HEADER = "X-MusicBeatSP-Module-Stream"
+internal const val LOCAL_DASH_MANIFEST_POLICY_HEADER = "X-MusicBeatSP-Local-Dash-Manifest"
 private const val MODULE_STREAM_POLICY_VALUE = "public-internet-only"
+private const val LOCAL_DASH_MANIFEST_POLICY_VALUE = "app-cache-file"
 
 /**
  * Selects a credential-free public-Internet client for module-returned stream
@@ -24,7 +27,7 @@ internal class PolicyRoutingDataSource(
 ) : DataSource {
 
     private var upstream: DataSource? = null
-    private var modulePolicy: Boolean? = null
+    private var selectedRoute: Route? = null
     private val transferListeners = mutableListOf<TransferListener>()
 
     override fun addTransferListener(transferListener: TransferListener) {
@@ -34,21 +37,41 @@ internal class PolicyRoutingDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         val isModuleStream = dataSpec.httpRequestHeaders[MODULE_STREAM_POLICY_HEADER] == MODULE_STREAM_POLICY_VALUE
-        val selectedPolicy = modulePolicy
-        if (selectedPolicy != null && selectedPolicy != isModuleStream) {
+        val isLocalDashManifest = dataSpec.httpRequestHeaders[LOCAL_DASH_MANIFEST_POLICY_HEADER] == LOCAL_DASH_MANIFEST_POLICY_VALUE
+        if (isModuleStream && isLocalDashManifest) {
+            throw IOException("A stream cannot use two data-source routes")
+        }
+        if (isLocalDashManifest && dataSpec.uri.scheme != "file") {
+            throw IOException("A local DASH manifest must use an app file URI")
+        }
+        val requestedRoute = when {
+            isLocalDashManifest -> Route.LOCAL_DASH_MANIFEST
+            isModuleStream -> Route.PUBLIC_INTERNET
+            else -> Route.DEFAULT
+        }
+        val existingRoute = selectedRoute
+        if (existingRoute != null && existingRoute != requestedRoute) {
             throw IOException("A media data source cannot change its network policy")
         }
-        modulePolicy = isModuleStream
+        selectedRoute = requestedRoute
 
-        val source = upstream ?: (if (isModuleStream) moduleFactory else normalFactory)
-            .createDataSource()
+        val source = upstream ?: when (requestedRoute) {
+            Route.DEFAULT -> normalFactory.createDataSource()
+            Route.PUBLIC_INTERNET -> moduleFactory.createDataSource()
+            // Tidal returns a DASH document which is saved to the app cache so
+            // Media3 can select DashMediaSource before fetching any segments.
+            // It must be opened as a file; routing it through OkHttp was the
+            // reason Tidal tracks stayed in BUFFERING without ever starting.
+            Route.LOCAL_DASH_MANIFEST -> FileDataSource.Factory().createDataSource()
+        }
             .also { created ->
                 transferListeners.forEach(created::addTransferListener)
                 upstream = created
             }
-        val request = if (isModuleStream) {
+        val request = if (isModuleStream || isLocalDashManifest) {
             val headers = dataSpec.httpRequestHeaders.toMutableMap().apply {
                 remove(MODULE_STREAM_POLICY_HEADER)
+                remove(LOCAL_DASH_MANIFEST_POLICY_HEADER)
             }
             dataSpec.buildUpon().setHttpRequestHeaders(headers).build()
         } else {
@@ -69,8 +92,14 @@ internal class PolicyRoutingDataSource(
             upstream?.close()
         } finally {
             upstream = null
-            modulePolicy = null
+            selectedRoute = null
         }
+    }
+
+    private enum class Route {
+        DEFAULT,
+        PUBLIC_INTERNET,
+        LOCAL_DASH_MANIFEST,
     }
 
     class Factory(

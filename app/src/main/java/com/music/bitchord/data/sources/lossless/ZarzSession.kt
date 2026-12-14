@@ -47,6 +47,10 @@ internal class ZarzSession(
     private val appVersion: String,
 ) {
     private val client = Http.lyricsClient.newBuilder()
+        // A provider may keep a response body open while trickling bytes. The
+        // resolver has a coroutine deadline, but a call-level bound makes
+        // cancellation and the player loading state deterministic as well.
+        .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         // Zarz signatures and grants are credentials. The API does not need redirects, and
         // OkHttp must never forward those custom headers to a redirect target.
         .followRedirects(false)
