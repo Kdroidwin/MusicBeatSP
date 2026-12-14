@@ -1283,6 +1283,8 @@ object AppSettings {
     val includeYoutubeMusicVideosInSearch = MutableStateFlow(true)
     /** Requests SponsorBlock segments only for YouTube-origin tracks. */
     val sponsorBlockEnabled = MutableStateFlow(false)
+    /** Paint returned SponsorBlock ranges on the player seekbar; independent of skipping. */
+    val sponsorBlockSeekbarColors = MutableStateFlow(true)
     /** SponsorBlock segment categories selected for automatic skipping. */
     val sponsorBlockCategories = MutableStateFlow(SponsorBlockCategory.defaultSelection)
 
@@ -2459,6 +2461,7 @@ object AppSettings {
         youtubeMusicSearchDefault.value = prefs.getBoolean(KEY_YOUTUBE_MUSIC_SEARCH_DEFAULT, false)
         includeYoutubeMusicVideosInSearch.value = prefs.getBoolean(KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH, true)
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
+        sponsorBlockSeekbarColors.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_SEEKBAR_COLORS, true)
         sponsorBlockCategories.value = prefs.getStringSet(KEY_SPONSOR_BLOCK_CATEGORIES, null)
             ?.filterTo(linkedSetOf()) { it in SponsorBlockCategory.apiValues }
             ?: SponsorBlockCategory.defaultSelection.also { defaults ->
@@ -4892,6 +4895,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SPONSOR_BLOCK_ENABLED, value).apply()
     }
 
+    fun setSponsorBlockSeekbarColors(value: Boolean) {
+        sponsorBlockSeekbarColors.value = value
+        prefs.edit().putBoolean(KEY_SPONSOR_BLOCK_SEEKBAR_COLORS, value).apply()
+    }
+
     fun setSponsorBlockCategories(value: Set<String>) {
         val normalized = value.filterTo(linkedSetOf()) { it in SponsorBlockCategory.apiValues }
         sponsorBlockCategories.value = normalized
@@ -6915,6 +6923,7 @@ object AppSettings {
     private const val KEY_YOUTUBE_MUSIC_SEARCH_DEFAULT = "youtube_music_search_default"
     private const val KEY_INCLUDE_YOUTUBE_MUSIC_VIDEOS_IN_SEARCH = "include_youtube_music_videos_in_search"
     private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
+    private const val KEY_SPONSOR_BLOCK_SEEKBAR_COLORS = "sponsor_block_seekbar_colors"
     private const val KEY_SPONSOR_BLOCK_CATEGORIES = "sponsor_block_categories"
     private const val KEY_HIDE_LOSSLESS_LABEL = "hide_lossless_label"
     private const val KEY_SHOW_TRACK_DURATION_INSTEAD_OF_REMAINING = "show_track_duration_instead_of_remaining"

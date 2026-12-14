@@ -2094,6 +2094,8 @@
     <string name="sponsorblock_settings_footer">Choose which SponsorBlock segments to skip. When enabled and online, YouTube-origin track IDs are sent to sponsor.ajay.app; local-only files and other sources are never submitted.</string>
     <string name="sponsorblock_enabled">Use SponsorBlock for YouTube playback</string>
     <string name="sponsorblock_enabled_subtitle">Skip selected categories while YouTube tracks play. Off by default.</string>
+    <string name="sponsorblock_seekbar_colors">Color SponsorBlock segments on the seekbar</string>
+    <string name="sponsorblock_seekbar_colors_subtitle">Show the selected segment ranges in category colors. On by default; this does not change skipping.</string>
     <string name="sponsorblock_category_sponsor">Sponsored content</string>
     <string name="sponsorblock_category_self_promotion">Self-promotion</string>
     <string name="sponsorblock_category_interaction">Interaction reminders</string>

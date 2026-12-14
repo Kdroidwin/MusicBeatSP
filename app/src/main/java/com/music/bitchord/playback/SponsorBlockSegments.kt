@@ -7,6 +7,8 @@ import androidx.media3.common.MediaItem
 import com.music.bitchord.data.settings.SponsorBlockCategory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -21,7 +23,19 @@ internal object SponsorBlockSegments {
     private const val ERROR_TTL_MS = 20_000L
     private const val MAX_RESPONSE_BYTES = 128 * 1024L
 
-    data class Segment(val startMs: Long, val endMs: Long)
+    data class Segment(val startMs: Long, val endMs: Long, val category: String)
+    data class PlaybackState(val mediaId: String? = null, val segments: List<Segment> = emptyList())
+
+    private val _playbackState = MutableStateFlow(PlaybackState())
+    val playbackState = _playbackState.asStateFlow()
+
+    fun publish(mediaId: String, segments: List<Segment>) {
+        _playbackState.value = PlaybackState(mediaId, segments)
+    }
+
+    fun clear() {
+        _playbackState.value = PlaybackState()
+    }
     private data class Cached(val savedAtMs: Long, val ttlMs: Long, val segments: List<Segment>?)
 
     private val cache = object : LinkedHashMap<String, Cached>(32, 0.75f, true) {
@@ -83,7 +97,13 @@ internal object SponsorBlockSegments {
                                 val start = times.optDouble(0, Double.NaN)
                                 val end = times.optDouble(1, Double.NaN)
                                 if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) continue
-                                add(Segment((start * 1000.0).toLong(), (end * 1000.0).toLong()))
+                                add(
+                                    Segment(
+                                        startMs = (start * 1000.0).toLong(),
+                                        endMs = (end * 1000.0).toLong(),
+                                        category = row.optString("category"),
+                                    ),
+                                )
                             }
                         }.sortedBy(Segment::startMs)
                     }

@@ -1912,11 +1912,13 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.offlineMode,
             ) { enabled, categories, offline -> Triple(enabled, categories, offline) }
                 .collectLatest { (enabled, categories, offline) ->
-                if (!enabled || categories.isEmpty() || offline ||
-                    BuildConfig.APPLICATION_ID.endsWith(".nointernet")
-                ) return@collectLatest
+                SponsorBlockSegments.clear()
+                try {
+                    if (!enabled || categories.isEmpty() || offline ||
+                        BuildConfig.APPLICATION_ID.endsWith(".nointernet")
+                    ) return@collectLatest
 
-                coroutineScope {
+                    coroutineScope {
                     var observedItemId: String? = null
                     var lookup: kotlinx.coroutines.Deferred<List<SponsorBlockSegments.Segment>?>? = null
                     var segments: List<SponsorBlockSegments.Segment> = emptyList()
@@ -1932,6 +1934,7 @@ class PlaybackService : MediaLibraryService() {
                             segments = emptyList()
                             skippedSegmentKey = null
                             retryLookupAtMs = 0L
+                            SponsorBlockSegments.clear()
                             delay(750L)
                             continue
                         }
@@ -1947,6 +1950,7 @@ class PlaybackService : MediaLibraryService() {
                             segments = emptyList()
                             skippedSegmentKey = null
                             retryLookupAtMs = 0L
+                            SponsorBlockSegments.clear()
                             delay(750L)
                             continue
                         }
@@ -1958,6 +1962,7 @@ class PlaybackService : MediaLibraryService() {
                             skippedSegmentKey = null
                             segments = emptyList()
                             retryLookupAtMs = 0L
+                            SponsorBlockSegments.clear()
                         }
 
                         // Start while the item buffers, and retry only failed
@@ -1980,6 +1985,7 @@ class PlaybackService : MediaLibraryService() {
                                 retryLookupAtMs = SystemClock.elapsedRealtime() + 20_000L
                             } else {
                                 segments = result
+                                SponsorBlockSegments.publish(mediaId, result)
                                 retryLookupAtMs = Long.MAX_VALUE
                             }
                             lookup = null
@@ -2008,6 +2014,9 @@ class PlaybackService : MediaLibraryService() {
                         }
                         delay(if (active.isPlaying) 100L else 350L)
                     }
+                }
+                } finally {
+                    SponsorBlockSegments.clear()
                 }
             }
         }

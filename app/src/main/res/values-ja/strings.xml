@@ -1989,6 +1989,8 @@
     <string name="sponsorblock_settings_footer">スキップする区間を選べます。有効かつオンラインのとき、YouTube由来の曲IDを sponsor.ajay.app に送信します。YouTube由来でないローカル音源や他ソースは送信しません。</string>
     <string name="sponsorblock_enabled">YouTube再生にSponsorBlockを使用</string>
     <string name="sponsorblock_enabled_subtitle">YouTube曲の再生中に選択した区間をスキップします。初期設定はオフです。</string>
+    <string name="sponsorblock_seekbar_colors">シークバーにSponsorBlock区間の色を表示</string>
+    <string name="sponsorblock_seekbar_colors_subtitle">選択した区間をカテゴリ別の色で表示します。初期設定はオンです。スキップ動作には影響しません。</string>
     <string name="sponsorblock_category_sponsor">スポンサー紹介</string>
     <string name="sponsorblock_category_self_promotion">自己宣伝</string>
     <string name="sponsorblock_category_interaction">チャンネル登録などの呼びかけ</string>

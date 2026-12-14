@@ -5,6 +5,7 @@ import com.music.bitchord.playback.ABRepeatController
 import com.music.bitchord.playback.ABRepeatPhase
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.PlayerDeepLink
+import com.music.bitchord.playback.SponsorBlockSegments
 import com.music.bitchord.ui.components.ExplicitSongTitle
 
 import android.database.ContentObserver
@@ -398,6 +399,18 @@ private class CenteredPlayerButtonArrangement(private val gapDp: Float) : Arrang
 
 private fun playerButtonArrangement(gapDp: Float): Arrangement.Horizontal =
     if (gapDp <= 0f) Arrangement.SpaceEvenly else CenteredPlayerButtonArrangement(gapDp)
+
+private fun sponsorBlockSegmentColor(category: String): Color = when (category) {
+    "sponsor" -> Color(0xFFE53935)
+    "selfpromo" -> Color(0xFFFF8F00)
+    "interaction" -> Color(0xFFFDD835)
+    "intro" -> Color(0xFF42A5F5)
+    "outro" -> Color(0xFFAB47BC)
+    "preview" -> Color(0xFF26A69A)
+    "music_offtopic" -> Color(0xFF7E57C2)
+    "filler" -> Color(0xFFEC407A)
+    else -> Color(0xFFFF7043)
+}
 
 /** Samples a bounded set of distinct covers in queue order for the player-only backdrop. */
 @Composable
@@ -1136,6 +1149,9 @@ fun NowPlayingScreen(
 ) {
     val context = LocalContext.current
     val showVideoAudioVersionButton by AppSettings.showVideoAudioVersionButton.collectAsStateWithLifecycle()
+    val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
+    val sponsorBlockSeekbarColors by AppSettings.sponsorBlockSeekbarColors.collectAsStateWithLifecycle()
+    val sponsorBlockPlaybackState by SponsorBlockSegments.playbackState.collectAsStateWithLifecycle()
     val queueManagerUsesOriginalMenuColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
     val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
     val density = LocalDensity.current
@@ -1938,6 +1954,27 @@ fun NowPlayingScreen(
     val effectiveDurationMs = seekProgress.effectiveDurationMs
     val shown = seekProgress.shownFraction
     var pendingSeek by seekProgress.pendingSeek
+    val sponsorBlockMarkers = remember(
+        sponsorBlockEnabled,
+        sponsorBlockSeekbarColors,
+        sponsorBlockPlaybackState,
+        song.videoId,
+        effectiveDurationMs,
+    ) {
+        val activeSegments = sponsorBlockPlaybackState.segments.takeIf {
+            sponsorBlockEnabled && sponsorBlockSeekbarColors &&
+                sponsorBlockPlaybackState.mediaId == song.videoId && effectiveDurationMs > 0L
+        }.orEmpty()
+        activeSegments.mapNotNull { segment ->
+            val start = segment.startMs.coerceIn(0L, effectiveDurationMs)
+            val end = segment.endMs.coerceIn(0L, effectiveDurationMs)
+            if (end <= start) null else ThinSliderMarker(
+                startFraction = start.toFloat() / effectiveDurationMs,
+                endFraction = end.toFloat() / effectiveDurationMs,
+                color = sponsorBlockSegmentColor(segment.category),
+            )
+        }
+    }
 
     // Signature Apple Music touch: the sleeve shrinks back while paused.
     val artScale by animateFloatAsState(
@@ -3918,6 +3955,7 @@ fun NowPlayingScreen(
                     activeHeight = (playerSeekBarThicknessDp + 4).dp,
                     activeColor = LocalPlayerSeekVolumeInk.current.copy(alpha = 0.92f),
                     inactiveColor = LocalPlayerSeekVolumeInk.current.copy(alpha = 0.26f),
+                    markers = sponsorBlockMarkers,
                     modifier = Modifier.offset(y = playerSeekBarVerticalOffsetDp.dp),
                 )
             }

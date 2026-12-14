@@ -85,6 +85,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -2300,6 +2301,7 @@ private fun sponsorBlockCategoryTitleRes(category: SponsorBlockCategory): Int = 
 @Composable
 private fun SponsorBlockSettingsGroup() {
     val enabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
+    val colorSegments by AppSettings.sponsorBlockSeekbarColors.collectAsStateWithLifecycle()
     val selectedCategories by AppSettings.sponsorBlockCategories.collectAsStateWithLifecycle()
     SettingsGroup(
         header = stringResource(R.string.sponsorblock_settings_title),
@@ -2320,6 +2322,23 @@ private fun SponsorBlockSettingsGroup() {
                 )
             },
             onClick = { AppSettings.setSponsorBlockEnabled(!enabled) },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.Palette,
+            title = stringResource(R.string.sponsorblock_seekbar_colors),
+            subtitle = stringResource(R.string.sponsorblock_seekbar_colors_subtitle),
+            trailing = {
+                Switch(
+                    checked = colorSegments,
+                    onCheckedChange = AppSettings::setSponsorBlockSeekbarColors,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        checkedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+            },
+            onClick = { AppSettings.setSponsorBlockSeekbarColors(!colorSegments) },
         )
         SponsorBlockCategory.entries.forEach { category ->
             RowDivider()
@@ -2398,6 +2417,7 @@ private fun MainNavigationLucideIconSettingsRows() {
 @Composable
 private fun sponsorBlockSearchEntries(): List<SettingsSearchEntry> {
     val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
+    val colorSegments by AppSettings.sponsorBlockSeekbarColors.collectAsStateWithLifecycle()
     val sponsorBlockCategories by AppSettings.sponsorBlockCategories.collectAsStateWithLifecycle()
     return buildList {
         add(SettingsSearchEntry(
@@ -2406,6 +2426,12 @@ private fun sponsorBlockSearchEntries(): List<SettingsSearchEntry> {
             listOf("sponsorblock", "sponsor", "youtube sponsor", "skip sponsor", "広告", "スポンサー", "スキップ"),
             sponsorBlockEnabled,
         ) { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) })
+        add(SettingsSearchEntry(
+            stringResource(R.string.sponsorblock_seekbar_colors),
+            stringResource(R.string.sponsorblock_seekbar_colors_subtitle),
+            listOf("sponsorblock", "seekbar", "segments", "colors", "シークバー", "区間", "色", "カラー"),
+            colorSegments,
+        ) { AppSettings.setSponsorBlockSeekbarColors(!colorSegments) })
         SponsorBlockCategory.entries.forEach { category ->
             val categoryName = stringResource(sponsorBlockCategoryTitleRes(category))
             add(
