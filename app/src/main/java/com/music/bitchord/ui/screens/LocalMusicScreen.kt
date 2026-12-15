@@ -73,6 +73,8 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.DropdownMenu
@@ -220,6 +222,7 @@ import com.music.bitchord.feature.localsongactions.data.LocalSongMetadataRetriev
 import com.music.bitchord.feature.lyricseditor.ui.LyricsEditorScreen
 import com.music.bitchord.feature.tageditor.ui.TagEditorScreen
 import com.music.bitchord.feature.tageditor.data.TagLibWriter
+import com.music.bitchord.feature.tageditor.domain.model.TagField
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.music.bitchord.ui.haptics.Haptic
@@ -388,6 +391,7 @@ fun LocalMusicScreen(
     var activeMenuSong by remember { mutableStateOf<Song?>(null) }
     var detailsSong by remember { mutableStateOf<Song?>(null) }
     var tagEditorSong by remember { mutableStateOf<Song?>(null) }
+    var tagEditorBatchSongs by remember { mutableStateOf<List<Song>?>(null) }
     var lyricsEditorSong by remember { mutableStateOf<Song?>(null) }
     var deleteSong by remember { mutableStateOf<Song?>(null) }
     var showAlbumPlaybackSettings by remember { mutableStateOf(false) }
@@ -397,6 +401,126 @@ fun LocalMusicScreen(
     var bulkArtistName by remember { mutableStateOf("") }
     var pendingBulkArtistSongs by remember { mutableStateOf<List<Song>?>(null) }
     val bulkArtistEditScope = rememberCoroutineScope()
+    var pendingBulkArtworkWrite by remember { mutableStateOf<PendingLocalArtworkWrite?>(null) }
+    var artworkPermissionUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var approvedArtworkUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var bulkArtworkPickerTargets by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var selectedSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedAlbumKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var launchBulkArtworkPermission by remember {
+        mutableStateOf<((IntentSenderRequest) -> Unit)?>(null)
+    }
+
+    suspend fun applyBulkArtwork(targets: List<Song>, artwork: TagLibWriter.PreparedArtwork) {
+        val uniqueTargets = targets.distinctBy { it.localUri ?: it.localPath ?: it.videoId }
+        val updated = withContext(Dispatchers.IO) {
+            uniqueTargets.filter { song -> TagLibWriter.writeArtwork(context, song, artwork) }
+        }
+        Toast.makeText(
+            context,
+            context.getString(R.string.bulk_artwork_saved, updated.size, uniqueTargets.size),
+            Toast.LENGTH_LONG,
+        ).show()
+        if (updated.isNotEmpty()) onDeleteSong?.invoke(updated.first())
+        pendingBulkArtworkWrite = null
+        artworkPermissionUris = emptyList()
+        approvedArtworkUris = emptySet()
+        selectedSongIds = emptySet()
+        selectedAlbumKeys = emptySet()
+    }
+
+    val bulkArtworkPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val pending = pendingBulkArtworkWrite
+        val approved = artworkPermissionUris
+        artworkPermissionUris = emptyList()
+        if (result.resultCode == Activity.RESULT_OK && pending != null) {
+            approvedArtworkUris = approvedArtworkUris + approved.map(Uri::toString)
+            val remainingUris = pending.songs.mapNotNull { song ->
+                TagLibWriter.permissionUriForSong(context, song)
+                    ?.takeIf { it.scheme == "content" && it.authority == MediaStore.AUTHORITY }
+            }.distinct().filter { uri ->
+                uri.toString() !in approvedArtworkUris && context.checkUriPermission(
+                    uri,
+                    Process.myPid(),
+                    Process.myUid(),
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+            if (remainingUris.isNotEmpty()) {
+                val request = runCatching {
+                    MediaStore.createWriteRequest(context.contentResolver, remainingUris.take(2_000))
+                }.getOrNull()
+                if (request != null) {
+                    artworkPermissionUris = remainingUris.take(2_000)
+                    launchBulkArtworkPermission?.invoke(IntentSenderRequest.Builder(request.intentSender).build())
+                } else {
+                    pendingBulkArtworkWrite = null
+                    approvedArtworkUris = emptySet()
+                    Toast.makeText(context, R.string.bulk_artwork_permission_denied, Toast.LENGTH_LONG).show()
+                }
+            } else {
+                bulkArtistEditScope.launch { applyBulkArtwork(pending.songs, pending.artwork) }
+            }
+        } else if (pending != null) {
+            pendingBulkArtworkWrite = null
+            approvedArtworkUris = emptySet()
+            Toast.makeText(context, R.string.bulk_artwork_permission_denied, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    if (launchBulkArtworkPermission == null) {
+        launchBulkArtworkPermission = { request -> bulkArtworkPermission.launch(request) }
+    }
+
+    fun requestBulkArtworkPermission(targets: List<Song>, artwork: TagLibWriter.PreparedArtwork) {
+        val mediaUris = targets.mapNotNull { song ->
+            TagLibWriter.permissionUriForSong(context, song)
+                ?.takeIf { it.scheme == "content" && it.authority == MediaStore.AUTHORITY }
+        }.distinct()
+        val needsApproval = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            mediaUris.filter { uri ->
+                uri.toString() !in approvedArtworkUris && context.checkUriPermission(
+                    uri,
+                    Process.myPid(),
+                    Process.myUid(),
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+        } else emptyList()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && needsApproval.isNotEmpty()) {
+            val request = runCatching {
+                MediaStore.createWriteRequest(context.contentResolver, needsApproval.take(2_000))
+            }.getOrNull()
+            if (request != null) {
+                pendingBulkArtworkWrite = PendingLocalArtworkWrite(targets, artwork)
+                artworkPermissionUris = needsApproval.take(2_000)
+                bulkArtworkPermission.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            } else {
+                Toast.makeText(context, R.string.bulk_artwork_permission_denied, Toast.LENGTH_LONG).show()
+            }
+        } else {
+            bulkArtistEditScope.launch { applyBulkArtwork(targets, artwork) }
+        }
+    }
+
+    val bulkArtworkPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val targets = bulkArtworkPickerTargets
+        bulkArtworkPickerTargets = emptyList()
+        if (uri != null && targets.isNotEmpty()) {
+            bulkArtistEditScope.launch {
+                val artwork = TagLibWriter.prepareArtwork(context, uri)
+                if (artwork == null) {
+                    Toast.makeText(context, R.string.bulk_artwork_invalid, Toast.LENGTH_LONG).show()
+                } else {
+                    requestBulkArtworkPermission(targets, artwork)
+                }
+            }
+        }
+    }
 
     // Which top-level tab is selected.
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -682,11 +806,9 @@ fun LocalMusicScreen(
     } else {
         AppSettings.localDrillDownSongsViewType.collectAsStateWithLifecycle()
     }
-    var selectedSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     // Kept separately from the tracks selected for deletion: different albums
     // can share tracks, so inferring an album's selection from those track ids
     // made one held playlist appear to select unrelated albums.
-    var selectedAlbumKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     val scope = rememberCoroutineScope()
     val blacklistedFolders by AppSettings.blacklistedFolders.collectAsStateWithLifecycle()
     val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
@@ -870,6 +992,7 @@ fun LocalMusicScreen(
 
     // When non-null, we are showing a drill-down list for that artist or album.
     var drillDownPlaylistId by remember { mutableStateOf<String?>(null) }
+    var drillDownFolderPath by remember { mutableStateOf<String?>(null) }
     val drillDownIsSmartPlaylist = remember(localPlaylists, drillDownPlaylistId) {
         localPlaylists.firstOrNull { it.id == drillDownPlaylistId }?.smartDefinition != null
     }
@@ -950,6 +1073,7 @@ fun LocalMusicScreen(
         drillDownPlaylistId != null -> "local:playlist:${drillDownPlaylistId}"
         drillDownIsArtist -> "local:artist:${drillDownLabel}"
         drillDownFullScreenArtwork -> "local:album:${drillDownLabel}"
+        drillDownFolderPath != null -> "local:folder:${drillDownFolderPath}"
         else -> null
     }
     val selectedDrillDownSort = drillDownSortKey?.let(detailSongSorts::get) ?: SongSort.DEFAULT
@@ -989,6 +1113,7 @@ fun LocalMusicScreen(
     val leaveDrillDown: () -> Unit = {
         drillDownLabel = null
         drillDownPlaylistId = null
+        drillDownFolderPath = null
         drillDownSongs = emptyList()
         drillDownArt = null
         drillDownIsArtist = false
@@ -1032,6 +1157,7 @@ fun LocalMusicScreen(
         if (!initialDrillDownLabel.isNullOrBlank()) {
             val target = initialDrillDownLabel.trim()
             drillDownPlaylistId = null
+            drillDownFolderPath = null
             if (selectedTab == LOCAL_TAB_ARTISTS) {
                 drillDownLabel = target
                 drillDownSongs = songs.filter { ArtistSplitter.matchesArtist(it.artist, target) }
@@ -1093,6 +1219,7 @@ fun LocalMusicScreen(
                 { targetAlbum ->
                     activeMenuSong = null
                     drillDownPlaylistId = null
+                    drillDownFolderPath = null
                     drillDownLabel = targetAlbum
                     drillDownSongs = songs.filter { it.albumName == targetAlbum }.sortedByAlbumTrackOrder()
                     drillDownArt = songs.find { it.albumName == targetAlbum }?.thumbnailUrl
@@ -1106,6 +1233,7 @@ fun LocalMusicScreen(
                 { targetArtist ->
                     activeMenuSong = null
                     drillDownPlaylistId = null
+                    drillDownFolderPath = null
                     drillDownLabel = targetArtist
                     drillDownSongs = songs.filter { s -> ArtistSplitter.matchesArtist(s.artist, targetArtist) }
                     drillDownArt = null
@@ -1121,6 +1249,7 @@ fun LocalMusicScreen(
                 { targetFolder ->
                     activeMenuSong = null
                     drillDownPlaylistId = null
+                    drillDownFolderPath = targetFolder
                     drillDownLabel = targetFolder.substringAfterLast('/')
                     drillDownSongs = songs.filter { (it.localPath ?: "").substringBeforeLast('/') == targetFolder }
                     drillDownArt = null
@@ -1165,21 +1294,31 @@ fun LocalMusicScreen(
     Column(modifier = modifier.fillMaxSize()) {
         // ── Search ───────────────────────────────────────────────────────────
         if (selectingSongs) {
-            val selectableSongs = if (inDrillDown) drillDownSongs else sortedSongs
+            val selectableSongs = if (inDrillDown) sortedDrillDownSongs else sortedSongs
+            val selectedTracks = selectableSongs.filter { songSelectionKey(it) in selectedSongIds }
             DownloadSelectionBar(
                 count = selectedSongIds.size,
                 allSelected = selectableSongs.isNotEmpty() && selectedSongIds.containsAll(selectableSongs.map(::songSelectionKey)),
                 showDelete = isDownloads ||
                     (inDrillDown && drillDownPlaylistId != null && !drillDownIsSmartPlaylist),
-                onEditArtist = if (
-                    inDrillDown && !drillDownShowsAlbums &&
-                    (drillDownIsArtist || parentArtistAlbums != null)
-                ) {
-                    {
-                        bulkArtistName = ""
-                        showBulkArtistEdit = true
+                onEditTags = {
+                    if (selectedTracks.isNotEmpty()) tagEditorBatchSongs = selectedTracks
+                },
+                onChangeArtwork = {
+                    if (selectedTracks.isNotEmpty()) {
+                        bulkArtworkPickerTargets = selectedTracks
+                        bulkArtworkPicker.launch(
+                            androidx.activity.result.PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly,
+                            ),
+                        )
                     }
-                } else null,
+                },
+                onShare = {
+                    if (selectedTracks.isNotEmpty()) {
+                        LocalSongActionsHelper.shareSongs(context, selectedTracks)
+                    }
+                },
                 onAddToPlaylist = {
                     addToPlaylistSongs = selectableSongs.filter { songSelectionKey(it) in selectedSongIds }
                     selectedSongIds = emptySet()
@@ -1386,6 +1525,7 @@ fun LocalMusicScreen(
                                 else AppSettings.setLocalAlbumManualOrder(it)
                             },
                             viewType = albumsViewType,
+                            selectedKeys = selectedAlbumKeys,
                             keepArtworkAspectRatio = keepCollectionArtworkAspectRatio,
                             onViewTypeToggle = {
                                 val next = if (albumsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
@@ -1393,19 +1533,21 @@ fun LocalMusicScreen(
                                 else AppSettings.setLocalAlbumsViewType(next)
                             },
                             onAlbumClick = { entry ->
-                                parentArtistAlbums = artistAlbums
-                                parentArtistLabel = drillDownLabel
-                                drillDownLabel = entry.title
-                                drillDownSongs = entry.songs
-                                drillDownArt = entry.thumbnailUrl
-                                drillDownIsArtist = false
-                                drillDownShowsAlbums = false
-                                drillDownFullScreenArtwork = true
+                                if (selectingSongs) {
+                                    toggleAlbumSelection(entry)
+                                } else {
+                                    parentArtistAlbums = artistAlbums
+                                    parentArtistLabel = drillDownLabel
+                                    drillDownFolderPath = null
+                                    drillDownLabel = entry.title
+                                    drillDownSongs = entry.songs
+                                    drillDownArt = entry.thumbnailUrl
+                                    drillDownIsArtist = false
+                                    drillDownShowsAlbums = false
+                                    drillDownFullScreenArtwork = true
+                                }
                             },
-                            onAlbumLongPress = { entry ->
-                                if (isDownloads) toggleAlbumSelection(entry)
-                                else onCollectionLongPress?.invoke(entry.title, entry.songs)
-                            },
+                            onAlbumLongPress = ::toggleAlbumSelection,
                             contentPadding = bodyContentPadding,
                         )
                     } else {
@@ -1512,6 +1654,7 @@ fun LocalMusicScreen(
                         contentPadding = bodyContentPadding,
                         onGenreClick = { genre, tracks ->
                             drillDownPlaylistId = null
+                            drillDownFolderPath = null
                             drillDownLabel = genre
                             drillDownSongs = tracks
                             drillDownArt = tracks.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) }
@@ -1544,6 +1687,7 @@ fun LocalMusicScreen(
                         contentPadding = bodyContentPadding,
                         onGroupClick = { name, tracks ->
                             drillDownPlaylistId = null
+                            drillDownFolderPath = null
                             drillDownLabel = name
                             drillDownSongs = tracks.sortedByAlbumTrackOrder()
                             drillDownArt = tracks.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) }
@@ -1609,6 +1753,7 @@ fun LocalMusicScreen(
                             if (!isDownloads && onOpenArtistPage != null) {
                                 onOpenArtistPage(artist, artistSongs)
                             } else {
+                                drillDownFolderPath = null
                                 drillDownLabel = artist
                                 drillDownSongs = artistSongs
                                 drillDownArt = null
@@ -1672,6 +1817,7 @@ fun LocalMusicScreen(
                             else AppSettings.setLocalArtistSort(it)
                         },
                         onArtistClick = { artist, artistSongs ->
+                            drillDownFolderPath = null
                             drillDownLabel = artist
                             drillDownSongs = artistSongs
                             drillDownArt = null
@@ -1725,6 +1871,7 @@ fun LocalMusicScreen(
                             if (selectingSongs) {
                                 toggleAlbumSelection(entry)
                             } else {
+                                drillDownFolderPath = null
                                 drillDownLabel = entry.title
                                 drillDownSongs = entry.songs
                                 drillDownArt = entry.thumbnailUrl
@@ -1733,10 +1880,7 @@ fun LocalMusicScreen(
                             }
                         },
                         onAlbumLongPress = { entry ->
-                            if (isDownloads) {
-                                selectedSongIds = selectedSongIds + entry.songs.map(::songSelectionKey)
-                                selectedAlbumKeys = selectedAlbumKeys + entry.key
-                            } else onCollectionLongPress?.invoke(entry.title, entry.songs)
+                            if (entry.key !in selectedAlbumKeys) toggleAlbumSelection(entry)
                         },
                         contentPadding = bodyContentPadding,
                         quickSearch = quickSearchContent,
@@ -1751,6 +1895,7 @@ fun LocalMusicScreen(
                         folders = nonBlacklistedFolders,
                         onFolderClick = { folder ->
                             drillDownLabel = folder.displayName
+                            drillDownFolderPath = folder.path
                             drillDownSongs = songs.filter { song ->
                                 val songFolder = song.localFolderPath
                                     ?: song.localPath?.substringBeforeLast('/')
@@ -1780,6 +1925,7 @@ fun LocalMusicScreen(
                         },
                         onPlaylistClick = { playlist ->
                             drillDownPlaylistId = playlist.id
+                            drillDownFolderPath = null
                             drillDownLabel = playlist.name
                             selectedSongIds = emptySet()
                             selectedAlbumKeys = emptySet()
@@ -2017,6 +2163,67 @@ fun LocalMusicScreen(
                     onSongTagsOrLyricsSaved?.invoke(updatedSong, null)
                 },
             )
+        }
+    }
+
+    tagEditorBatchSongs?.let { targets ->
+        val uniqueTargets = remember(targets) {
+            targets.distinctBy { it.localUri ?: it.localPath ?: it.videoId }
+        }
+        val editorSong = uniqueTargets.firstOrNull()
+        if (editorSong != null) {
+            Dialog(
+                onDismissRequest = { tagEditorBatchSongs = null },
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false,
+                ),
+            ) {
+                TagEditorScreen(
+                    song = editorSong,
+                    batchSongs = uniqueTargets,
+                    batchSongsWithSubfolders = uniqueTargets,
+                    viewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+                        key = "local_music_bulk_tag_editor",
+                    ),
+                    onNavigateBack = { tagEditorBatchSongs = null },
+                    onBatchTagsSaved = { writtenSongs, tags, fields ->
+                        val writtenKeys = writtenSongs.mapTo(hashSetOf()) {
+                            it.localUri ?: it.localPath ?: it.videoId
+                        }
+                        val updated = uniqueTargets.filter {
+                            (it.localUri ?: it.localPath ?: it.videoId) in writtenKeys
+                        }.map { song ->
+                            song.copy(
+                                title = if (TagField.TITLE in fields) tags.title.trim().ifBlank { song.title } else song.title,
+                                artist = if (TagField.ARTIST in fields) tags.artist.trim().ifBlank { "Unknown Artist" } else song.artist,
+                                albumName = if (TagField.ALBUM in fields) tags.album.trim().takeIf(String::isNotBlank) else song.albumName,
+                                albumArtist = if (TagField.ALBUM_ARTIST in fields) tags.albumArtist.trim().takeIf(String::isNotBlank) else song.albumArtist,
+                                composer = if (TagField.COMPOSER in fields) tags.composer.trim().takeIf(String::isNotBlank) else song.composer,
+                                releaseYear = if (TagField.YEAR in fields) Regex("\\d{4}").find(tags.year)?.value?.toIntOrNull() else song.releaseYear,
+                                recordLabel = if (TagField.PUBLISHER in fields) tags.publisher.trim().takeIf(String::isNotBlank) else song.recordLabel,
+                            )
+                        }
+                        updated.forEach { song ->
+                            LocalPlaylistStore.updateEditedSongMetadata(
+                                song = song,
+                                title = song.title,
+                                artist = song.artist,
+                                albumName = song.albumName.orEmpty(),
+                                albumArtist = song.albumArtist.orEmpty(),
+                            )
+                            onSongMetadataUpdated?.invoke(song)
+                            if (TagField.LYRICS in fields) {
+                                onSongTagsOrLyricsSaved?.invoke(song, tags.lyrics)
+                            }
+                        }
+                        if (updated.isNotEmpty()) onDeleteSong?.invoke(updated.first())
+                        tagEditorBatchSongs = null
+                        selectedSongIds = emptySet()
+                        selectedAlbumKeys = emptySet()
+                    },
+                )
+            }
         }
     }
 
@@ -3905,12 +4112,20 @@ private fun CollectionSortControl(
 }
 
 /** Shared action bar for selected tracks and download selections. */
+private data class PendingLocalArtworkWrite(
+    val songs: List<Song>,
+    val artwork: TagLibWriter.PreparedArtwork,
+)
+
 @Composable
 private fun DownloadSelectionBar(
     count: Int,
     allSelected: Boolean,
     showDelete: Boolean,
     onEditArtist: (() -> Unit)? = null,
+    onEditTags: () -> Unit,
+    onChangeArtwork: () -> Unit,
+    onShare: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onSelectAll: () -> Unit,
     onDelete: () -> Unit,
@@ -3942,6 +4157,30 @@ private fun DownloadSelectionBar(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
+        IconButton(onClick = onEditTags, enabled = count > 0) {
+            Icon(
+                Icons.Rounded.Edit,
+                contentDescription = stringResource(R.string.selection_edit_tags),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        IconButton(onClick = onChangeArtwork, enabled = count > 0) {
+            Icon(
+                Icons.Rounded.Image,
+                contentDescription = stringResource(R.string.selection_change_artwork),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        IconButton(onClick = onShare, enabled = count > 0) {
+            Icon(
+                Icons.Rounded.Share,
+                contentDescription = stringResource(R.string.selection_share),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         if (onEditArtist != null) {
             IconButton(onClick = onEditArtist, enabled = count > 0) {
                 Icon(

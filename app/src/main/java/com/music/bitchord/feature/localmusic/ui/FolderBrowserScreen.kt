@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -43,6 +44,11 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -97,7 +103,12 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.model.durationMillis
+import com.music.bitchord.feature.localsongactions.data.LocalPlayStatsStore
+import com.music.bitchord.feature.localsongactions.ui.LocalSongActionsHelper
+import com.music.bitchord.feature.tageditor.data.TagLibWriter
 import com.music.bitchord.feature.localmusic.domain.model.LocalFolder
 import com.music.bitchord.feature.localmusic.domain.FolderNode
 import com.music.bitchord.feature.localmusic.domain.FolderTreeBuilder
@@ -112,6 +123,12 @@ import com.music.bitchord.ui.components.SongRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
+
+private data class PendingFolderArtworkWrite(
+    val songs: List<Song>,
+    val artwork: TagLibWriter.PreparedArtwork,
+)
 
 private val FolderPathStackSaver = listSaver<SnapshotStateList<String>, String>(
     save = { it.toList() },
@@ -162,6 +179,14 @@ fun FolderBrowserScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val localMusicSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
+    val playStatsRevision by LocalPlayStatsStore.revision.collectAsStateWithLifecycle()
+    var playStatsSnapshot by remember(context) {
+        mutableStateOf<Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>>(emptyMap())
+    }
+    LaunchedEffect(context, playStatsRevision) {
+        playStatsSnapshot = withContext(Dispatchers.IO) { LocalPlayStatsStore.snapshot(context) }
+    }
     val manageFoldersSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showManageFoldersSheet by remember { mutableStateOf(false) }
     var discoveredFolders by remember { mutableStateOf<List<LocalFolder>>(emptyList()) }
@@ -261,6 +286,9 @@ fun FolderBrowserScreen(
     val currentNode by remember(tree, stackSnapshot) {
         mutableStateOf(stackSnapshot.lastOrNull()?.let(tree::findByPath) ?: tree)
     }
+    val sortedDirectSongs = remember(currentNode, localMusicSort, playStatsSnapshot) {
+        sortFolderSongs(currentNode.directSongs, localMusicSort, playStatsSnapshot)
+    }
     LaunchedEffect(tree, rememberLastOpenedFolder, lastOpenedFolderPath, folderNavigationRequest) {
         if (folderNavigationRequest != null) return@LaunchedEffect
         if (!rememberLastOpenedFolder || pathStack.isNotEmpty() || lastOpenedFolderPath.isBlank()) {
@@ -290,17 +318,134 @@ fun FolderBrowserScreen(
     var selectedSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedFolderPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     var addToPlaylistSongs by remember { mutableStateOf<List<Song>?>(null) }
+    var bulkArtworkPickerTargets by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var pendingBulkArtworkWrite by remember { mutableStateOf<PendingFolderArtworkWrite?>(null) }
+    var artworkPermissionUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var approvedArtworkUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var launchBulkArtworkPermission by remember {
+        mutableStateOf<((IntentSenderRequest) -> Unit)?>(null)
+    }
     val selectingSongs = selectedSongIds.isNotEmpty() || selectedFolderPaths.isNotEmpty()
     val selectedSongs = remember(tree, currentNode.directSongs, selectedSongIds, selectedFolderPaths) {
         val folderTracks = selectedFolderPaths
             .asSequence()
             .mapNotNull(tree::findByPath)
             .flatMap { it.allSongs.asSequence() }
-        (currentNode.directSongs.filter { (it.localUri ?: it.videoId) in selectedSongIds } + folderTracks)
+        (currentNode.directSongs.filter { folderSelectionKey(it) in selectedSongIds } + folderTracks)
             .distinctBy { it.localUri ?: it.localPath ?: it.videoId }
     }
+    suspend fun applyBulkArtwork(targets: List<Song>, artwork: TagLibWriter.PreparedArtwork) {
+        val uniqueTargets = targets.distinctBy { it.localUri ?: it.localPath ?: it.videoId }
+        val updated = withContext(Dispatchers.IO) {
+            uniqueTargets.filter { TagLibWriter.writeArtwork(context, it, artwork) }
+        }
+        Toast.makeText(
+            context,
+            context.getString(R.string.bulk_artwork_saved, updated.size, uniqueTargets.size),
+            Toast.LENGTH_LONG,
+        ).show()
+        if (updated.isNotEmpty()) onLocalFilesChanged?.invoke()
+        pendingBulkArtworkWrite = null
+        artworkPermissionUris = emptyList()
+        approvedArtworkUris = emptySet()
+        selectedSongIds = emptySet()
+        selectedFolderPaths = emptySet()
+    }
+    val bulkArtworkPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val pending = pendingBulkArtworkWrite
+        val approved = artworkPermissionUris
+        artworkPermissionUris = emptyList()
+        if (result.resultCode == Activity.RESULT_OK && pending != null) {
+            approvedArtworkUris = approvedArtworkUris + approved.map(Uri::toString)
+            val remainingUris = pending.songs.mapNotNull { song ->
+                TagLibWriter.permissionUriForSong(context, song)
+                    ?.takeIf { it.scheme == "content" && it.authority == MediaStore.AUTHORITY }
+            }.distinct().filter { uri ->
+                uri.toString() !in approvedArtworkUris && context.checkUriPermission(
+                    uri,
+                    android.os.Process.myPid(),
+                    android.os.Process.myUid(),
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                ) != PackageManager.PERMISSION_GRANTED
+            }
+            if (remainingUris.isNotEmpty()) {
+                val request = runCatching {
+                    MediaStore.createWriteRequest(context.contentResolver, remainingUris.take(2_000))
+                }.getOrNull()
+                if (request != null) {
+                    artworkPermissionUris = remainingUris.take(2_000)
+                    launchBulkArtworkPermission?.invoke(IntentSenderRequest.Builder(request.intentSender).build())
+                } else {
+                    pendingBulkArtworkWrite = null
+                    approvedArtworkUris = emptySet()
+                    Toast.makeText(context, R.string.bulk_artwork_permission_denied, Toast.LENGTH_LONG).show()
+                }
+            } else {
+                scope.launch { applyBulkArtwork(pending.songs, pending.artwork) }
+            }
+        } else if (pending != null) {
+            pendingBulkArtworkWrite = null
+            approvedArtworkUris = emptySet()
+            Toast.makeText(context, R.string.bulk_artwork_permission_denied, Toast.LENGTH_LONG).show()
+        }
+    }
+    if (launchBulkArtworkPermission == null) {
+        launchBulkArtworkPermission = { request -> bulkArtworkPermission.launch(request) }
+    }
+    fun requestBulkArtworkPermission(targets: List<Song>, artwork: TagLibWriter.PreparedArtwork) {
+        val mediaUris = targets.mapNotNull { song ->
+            TagLibWriter.permissionUriForSong(context, song)
+                ?.takeIf { it.scheme == "content" && it.authority == MediaStore.AUTHORITY }
+        }.distinct()
+        val needsApproval = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            mediaUris.filter { uri ->
+                uri.toString() !in approvedArtworkUris && context.checkUriPermission(
+                    uri,
+                    android.os.Process.myPid(),
+                    android.os.Process.myUid(),
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                ) != PackageManager.PERMISSION_GRANTED
+            }
+        } else emptyList()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && needsApproval.isNotEmpty()) {
+            val request = runCatching {
+                MediaStore.createWriteRequest(context.contentResolver, needsApproval.take(2_000))
+            }.getOrNull()
+            if (request != null) {
+                pendingBulkArtworkWrite = PendingFolderArtworkWrite(targets, artwork)
+                artworkPermissionUris = needsApproval.take(2_000)
+                bulkArtworkPermission.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            } else {
+                Toast.makeText(context, R.string.bulk_artwork_permission_denied, Toast.LENGTH_LONG).show()
+            }
+        } else {
+            scope.launch { applyBulkArtwork(targets, artwork) }
+        }
+    }
+    val bulkArtworkPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val targets = bulkArtworkPickerTargets
+        bulkArtworkPickerTargets = emptyList()
+        if (uri != null && targets.isNotEmpty()) {
+            scope.launch {
+                val artwork = TagLibWriter.prepareArtwork(context, uri)
+                if (artwork == null) {
+                    Toast.makeText(context, R.string.bulk_artwork_invalid, Toast.LENGTH_LONG).show()
+                } else {
+                    requestBulkArtworkPermission(targets, artwork)
+                }
+            }
+        }
+    }
+    val allCurrentSongIds = remember(currentNode) {
+        currentNode.allSongs.mapTo(linkedSetOf(), ::folderSelectionKey)
+    }
+    val allSelected = allCurrentSongIds.isNotEmpty() && selectedSongs.size >= allCurrentSongIds.size
     fun toggleSongSelection(song: Song) {
-        val key = song.localUri ?: song.videoId
+        val key = folderSelectionKey(song)
         selectedSongIds = if (key in selectedSongIds) selectedSongIds - key else selectedSongIds + key
     }
     fun toggleFolderSelection(folder: FolderNode) {
@@ -384,14 +529,31 @@ fun FolderBrowserScreen(
       ) {
         if (selectingSongs) {
             item(key = "folder-selection-toolbar:${currentNode.path}") {
+                var sortMenuOpen by remember(currentNode.path) { mutableStateOf(false) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(11.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .horizontalScroll(rememberScrollState())
                         .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    IconButton(onClick = {
+                        if (allSelected) {
+                            selectedSongIds = emptySet()
+                            selectedFolderPaths = emptySet()
+                        } else {
+                            selectedSongIds = selectedSongIds + allCurrentSongIds
+                            selectedFolderPaths = selectedFolderPaths + currentNode.subfolders.map { it.path }
+                        }
+                    }) {
+                        Icon(
+                            Icons.Rounded.SelectAll,
+                            contentDescription = stringResource(if (allSelected) R.string.deselect_all else R.string.select_all),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Text(
                         text = if (selectedFolderPaths.isNotEmpty()) {
                             stringResource(
@@ -404,9 +566,48 @@ fun FolderBrowserScreen(
                         },
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.widthIn(max = 180.dp),
                         maxLines = 1,
                     )
+                    if (onBatchTagEditor != null) {
+                        IconButton(
+                            enabled = selectedSongs.isNotEmpty(),
+                            onClick = { onBatchTagEditor(selectedSongs, selectedSongs) },
+                        ) {
+                            Icon(
+                                Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.selection_edit_tags),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    IconButton(
+                        enabled = selectedSongs.isNotEmpty(),
+                        onClick = {
+                            bulkArtworkPickerTargets = selectedSongs
+                            bulkArtworkPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
+                            )
+                        },
+                    ) {
+                        Icon(
+                            Icons.Rounded.Image,
+                            contentDescription = stringResource(R.string.selection_change_artwork),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(
+                        enabled = selectedSongs.isNotEmpty(),
+                        onClick = { LocalSongActionsHelper.shareSongs(context, selectedSongs) },
+                    ) {
+                        Icon(
+                            Icons.Rounded.Share,
+                            contentDescription = stringResource(R.string.selection_share),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     TextButton(
                         enabled = selectedSongs.isNotEmpty(),
                         onClick = {
@@ -418,6 +619,32 @@ fun FolderBrowserScreen(
                         Icon(Icons.Rounded.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.add_to_playlist))
+                    }
+                    Box {
+                        IconButton(onClick = { sortMenuOpen = true }) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.Sort,
+                                contentDescription = stringResource(R.string.sort_music),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuOpen,
+                            onDismissRequest = { sortMenuOpen = false },
+                        ) {
+                            LocalMusicSort.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.folderSortLabel()) },
+                                    trailingIcon = if (option == localMusicSort) {
+                                        { Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.selected)) }
+                                    } else null,
+                                    onClick = {
+                                        AppSettings.setLocalMusicSort(option)
+                                        sortMenuOpen = false
+                                    },
+                                )
+                            }
+                        }
                     }
                     IconButton(onClick = {
                         selectedSongIds = emptySet()
@@ -491,20 +718,20 @@ fun FolderBrowserScreen(
             )
         }
 
-        itemsIndexed(currentNode.directSongs, key = { _, song -> song.localPath ?: song.localUri ?: song.videoId }) { index, song ->
+        itemsIndexed(sortedDirectSongs, key = { _, song -> song.localPath ?: song.localUri ?: song.videoId }) { index, song ->
             SongRow(
                 song = song,
                 isCurrent = currentSong?.isSameFolderTrack(song) == true,
                 isPlaying = isPlaying && currentSong?.isSameFolderTrack(song) == true,
                 onClick = {
                     if (selectingSongs) toggleSongSelection(song)
-                    else onSongClick(currentNode.directSongs, index)
+                    else onSongClick(sortedDirectSongs, index)
                 },
                 onLongPress = { toggleSongSelection(song) },
                 // Long press selects tracks on this screen; the explicit
                 // overflow menu keeps its existing single-track actions.
                 onMore = { onSongLongPress(song) },
-                selected = (song.localUri ?: song.videoId) in selectedSongIds,
+                selected = folderSelectionKey(song) in selectedSongIds,
                 onSwipeToQueue = if (selectingSongs) null else { { onSongSwipe(song) } },
             )
         }
@@ -978,6 +1205,42 @@ private fun FolderEntry(
     }
 }
 
+private fun sortFolderSongs(
+    songs: List<Song>,
+    sort: LocalMusicSort,
+    stats: Map<String, com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats>,
+): List<Song> = when (sort) {
+    LocalMusicSort.TITLE_ASC -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+    LocalMusicSort.TITLE_DESC -> songs.sortedByDescending { it.title.lowercase(Locale.ROOT) }
+    LocalMusicSort.ARTIST_ASC -> songs.sortedWith(
+        compareBy<Song, String>(String.CASE_INSENSITIVE_ORDER) { it.artist }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    LocalMusicSort.DATE_ADDED -> songs.sortedByDescending { it.localDateAddedSeconds ?: Long.MIN_VALUE }
+    LocalMusicSort.DATE_MODIFIED -> songs.sortedByDescending { it.localDateModifiedSeconds ?: Long.MIN_VALUE }
+    LocalMusicSort.DURATION_DESC -> songs.sortedByDescending { it.durationMillis() }
+    LocalMusicSort.RECENTLY_PLAYED -> songs.sortedWith(
+        compareByDescending<Song> { LocalPlayStatsStore.getStats(it, stats).lastPlayedTimestamp }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+    LocalMusicSort.MOST_PLAYED -> songs.sortedWith(
+        compareByDescending<Song> { LocalPlayStatsStore.getStats(it, stats).playedCount }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+}
+
+@Composable
+private fun LocalMusicSort.folderSortLabel(): String = when (this) {
+    LocalMusicSort.TITLE_ASC -> stringResource(R.string.sort_title_ascending)
+    LocalMusicSort.TITLE_DESC -> stringResource(R.string.sort_title_descending)
+    LocalMusicSort.DATE_ADDED -> stringResource(R.string.sort_date_added)
+    LocalMusicSort.DATE_MODIFIED -> stringResource(R.string.sort_date_modified)
+    LocalMusicSort.ARTIST_ASC -> stringResource(R.string.sort_artist_ascending)
+    LocalMusicSort.DURATION_DESC -> "Duration"
+    LocalMusicSort.RECENTLY_PLAYED -> stringResource(R.string.sort_recently_played)
+    LocalMusicSort.MOST_PLAYED -> stringResource(R.string.sort_most_played)
+}
+
 private fun Song.isSameFolderTrack(other: Song): Boolean =
     if (!localPath.isNullOrBlank() && !other.localPath.isNullOrBlank()) {
         localPath.equals(other.localPath, ignoreCase = true)
@@ -986,3 +1249,8 @@ private fun Song.isSameFolderTrack(other: Song): Boolean =
     } else {
         videoId == other.videoId
     }
+
+private fun folderSelectionKey(song: Song): String =
+    song.localUri?.takeIf(String::isNotBlank)
+        ?: song.localPath?.takeIf(String::isNotBlank)
+        ?: song.videoId

@@ -106,7 +106,10 @@ class TagEditorViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         _batch.value = FolderScope(direct, all)
-        includeSubfolders.value = false
+        // A folder-level edit should cover the folder tree the user selected.
+        // The scope switch remains available when they want to limit changes
+        // to files directly in that directory.
+        includeSubfolders.value = all.size > direct.size
         toggledFields.value = emptySet()
         _mixed.value = emptySet()
         _batchLoadFailed.value = false
