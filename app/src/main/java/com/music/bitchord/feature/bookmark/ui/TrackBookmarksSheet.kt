@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +58,8 @@ import com.music.bitchord.feature.bookmark.data.TrackBookmark
 import com.music.bitchord.feature.bookmark.data.TrackBookmarkStore
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.ui.components.ArtworkBackdrop
+import com.music.bitchord.ui.components.PlayerPopupSystemBars
+import com.music.bitchord.ui.components.iosMenuColors
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlinx.coroutines.Dispatchers
@@ -83,10 +86,11 @@ fun TrackBookmarksSheet(
     val frostedPlayerDetails by AppSettings.frostedPlayerDetails.collectAsStateWithLifecycle()
     val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
     val useArtworkBackdrop = playerMenuPalette != null || (frostedPlayerDetails && playerPopupsUseArtworkColor)
-    val foreground = if (useArtworkBackdrop) palette.onBackground else MaterialTheme.colorScheme.onSurface
-    val secondary = if (useArtworkBackdrop) palette.onBackgroundVariant else MaterialTheme.colorScheme.onSurfaceVariant
+    val menuColors = iosMenuColors()
+    val foreground = if (useArtworkBackdrop) palette.onBackground else menuColors.label
+    val secondary = if (useArtworkBackdrop) palette.onBackgroundVariant else menuColors.secondaryLabel
     val accent = if (useArtworkBackdrop) palette.accent else MaterialTheme.colorScheme.primary
-    val divider = if (useArtworkBackdrop) palette.divider else MaterialTheme.colorScheme.outlineVariant
+    val divider = if (useArtworkBackdrop) palette.divider else menuColors.separator
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val positionMs = currentPosition.positionMs
     var bookmarks by remember(song.videoId, song.localUri, song.localPath) { mutableStateOf(emptyList<TrackBookmark>()) }
@@ -104,10 +108,14 @@ fun TrackBookmarksSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = sheetShape,
-        containerColor = if (useArtworkBackdrop) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = if (useArtworkBackdrop) Color.Transparent else menuColors.fill,
         tonalElevation = 0.dp,
         dragHandle = null,
+        // Let the sheet's artwork/menu surface draw behind the system nav bar;
+        // the content itself keeps its existing navigationBarsPadding below.
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
+        PlayerPopupSystemBars(active = true)
         Box(Modifier.fillMaxWidth().clip(sheetShape)) {
             if (useArtworkBackdrop) {
                 ArtworkBackdrop(

@@ -546,6 +546,28 @@ val DEFAULT_PLAYER_DETAILS_ACTION_ORDER = listOf(
     PlayerDetailsAction.OPEN_FOLDER,
     PlayerDetailsAction.ADD_TO_PLAYLIST,
     PlayerDetailsAction.REGISTERED_PLAYLISTS,
+    PlayerDetailsAction.BOOKMARKS,
+    PlayerDetailsAction.CHANGE_ARTIST_IMAGE,
+    PlayerDetailsAction.EQUALIZER,
+    PlayerDetailsAction.CHROMECAST,
+    PlayerDetailsAction.PLAYBACK_TUNING,
+    PlayerDetailsAction.SLEEP_TIMER,
+    PlayerDetailsAction.TAG_EDITOR,
+    PlayerDetailsAction.EDIT_LYRICS,
+    PlayerDetailsAction.DETAILS,
+    PlayerDetailsAction.SHARE_FILE,
+    PlayerDetailsAction.SHARE_NOW_PLAYING,
+)
+
+/** Previous shipped default, used to migrate the bookmark row without moving custom orders. */
+private val LEGACY_DEFAULT_PLAYER_DETAILS_ACTION_ORDER = listOf(
+    PlayerDetailsAction.DOWNLOAD,
+    PlayerDetailsAction.DELETE_DOWNLOAD,
+    PlayerDetailsAction.ALBUM,
+    PlayerDetailsAction.ARTIST,
+    PlayerDetailsAction.OPEN_FOLDER,
+    PlayerDetailsAction.ADD_TO_PLAYLIST,
+    PlayerDetailsAction.REGISTERED_PLAYLISTS,
     PlayerDetailsAction.CHANGE_ARTIST_IMAGE,
     PlayerDetailsAction.EQUALIZER,
     PlayerDetailsAction.CHROMECAST,
@@ -4606,11 +4628,18 @@ object AppSettings {
     }
 
     private fun readPlayerDetailsActionOrder(): List<PlayerDetailsAction> {
-        val saved = prefs.getString(KEY_PLAYER_DETAILS_ACTION_ORDER, null)
+        val savedOrder = prefs.getString(KEY_PLAYER_DETAILS_ACTION_ORDER, null)
             ?.split(",")
             ?.mapNotNull { name -> PlayerDetailsAction.entries.firstOrNull { it.name == name } }
             ?.distinct()
             .orEmpty()
+        // Existing installs that only persisted the old untouched default get
+        // the new bookmark position. Preserve every order the listener changed.
+        val saved = if (savedOrder == LEGACY_DEFAULT_PLAYER_DETAILS_ACTION_ORDER) {
+            emptyList()
+        } else {
+            savedOrder
+        }
         val completed = (saved + DEFAULT_PLAYER_DETAILS_ACTION_ORDER).distinct().toMutableList()
         // Older saved orders predate Open Folder. Insert this new action at its
         // intended default position instead of appending it after every action.
@@ -4630,6 +4659,14 @@ object AppSettings {
             completed.add(
                 if (addToPlaylistIndex >= 0) addToPlaylistIndex + 1 else completed.size,
                 PlayerDetailsAction.REGISTERED_PLAYLISTS,
+            )
+        }
+        if (PlayerDetailsAction.BOOKMARKS !in saved) {
+            completed.remove(PlayerDetailsAction.BOOKMARKS)
+            val registeredPlaylistIndex = completed.indexOf(PlayerDetailsAction.REGISTERED_PLAYLISTS)
+            completed.add(
+                if (registeredPlaylistIndex >= 0) registeredPlaylistIndex + 1 else completed.size,
+                PlayerDetailsAction.BOOKMARKS,
             )
         }
         return completed

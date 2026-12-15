@@ -175,6 +175,8 @@ private fun Modifier.appleLiquidGlass(shape: CornerBasedShape, drawEdge: Boolean
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
+    // Match BitChord's upstream default renderer: its 8dp refractive lens and
+    // 40% theme-adaptive glass tint, with the app's optional edge suppression.
     val resolution = GLASS_RESOLUTION_SCALE
     val blurPx = with(density) { BLUR_RADIUS_DP.dp.toPx() } * resolution
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolution
