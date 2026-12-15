@@ -1,6 +1,7 @@
 package com.music.bitchord.playback
 
 import androidx.media3.common.MimeTypes
+import android.net.Uri
 import java.util.concurrent.ConcurrentHashMap
 import java.util.Locale
 
@@ -93,6 +94,31 @@ object StreamContainer {
         }
         if (declared.size >= MAX_REMEMBERED) declared.clear()
         declared[url] = mime
+    }
+
+    /**
+     * Makes a virtual playback URI distinct when reopening it with a newly
+     * discovered manifest MIME type.
+     *
+     * Media3 may update a ProgressiveMediaSource in place when a replacement
+     * MediaItem keeps the same URI, even if its MIME type changed. That leaves
+     * DASH/HLS bytes going through the progressive extractor again. This
+     * private query marker changes only the app-owned `bitchord://` URI; source
+     * resolution and cache identity continue to use their existing track ids.
+     */
+    fun markedForManifestReopen(uri: String, mime: String): String {
+        val transport = when (mime) {
+            MimeTypes.APPLICATION_MPD -> "dash"
+            MimeTypes.APPLICATION_M3U8 -> "hls"
+            else -> return uri
+        }
+        val parsed = Uri.parse(uri)
+        if (parsed.scheme != "bitchord" || parsed.authority !in setOf("watch", "source")) return uri
+        val fragmentAt = uri.indexOf('#')
+        val base = if (fragmentAt >= 0) uri.substring(0, fragmentAt) else uri
+        val fragment = if (fragmentAt >= 0) uri.substring(fragmentAt) else ""
+        val separator = if ('?' in base) '&' else '?'
+        return "$base${separator}manifest_reopen=$transport$fragment"
     }
 
     /**
