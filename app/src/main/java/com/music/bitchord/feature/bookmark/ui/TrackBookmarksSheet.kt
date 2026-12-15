@@ -1,8 +1,10 @@
 package com.music.bitchord.feature.bookmark.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
@@ -20,7 +23,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,16 +41,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
+import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.feature.bookmark.data.TrackBookmark
 import com.music.bitchord.feature.bookmark.data.TrackBookmarkStore
 import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.ui.components.ArtworkBackdrop
+import com.music.bitchord.ui.theme.ArtworkPalette
+import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
+import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,16 +69,19 @@ import kotlinx.coroutines.withContext
 fun TrackBookmarksSheet(
     song: Song,
     currentPosition: PlaybackPosition,
-    durationMs: Long,
     isCurrentTrack: Boolean,
     onJumpToPosition: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val playerMenuPalette = LocalPlayerMenuPalette.current
+    val palette = playerMenuPalette ?: rememberArtworkPalette(song.thumbnailUrl, artPx = CARD_ART_PX)
+    val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val positionMs = currentPosition.positionMs
     var bookmarks by remember(song.videoId, song.localUri, song.localPath) { mutableStateOf(emptyList<TrackBookmark>()) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     LaunchedEffect(song) {
         bookmarks = withContext(Dispatchers.IO) { TrackBookmarkStore.get(context, song) }
     }
@@ -79,59 +93,106 @@ fun TrackBookmarksSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        shape = sheetShape,
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
         dragHandle = null,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Box(Modifier.fillMaxWidth().clip(sheetShape)) {
+            ArtworkBackdrop(
+                palette = palette,
+                imageUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
+                modifier = Modifier.matchParentSize(),
+                washFraction = 0.75f,
+                artPx = CARD_ART_PX,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (!hidePlayerPopupHandles) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(width = 48.dp, height = 6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.onBackground.copy(alpha = 0.38f)),
+                        )
+                    }
+                }
             Text(
                 text = stringResource(R.string.track_bookmarks),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.onBackground,
             )
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                color = palette.onBackground,
             )
             Text(
                 text = song.artist,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.onBackgroundVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Button(
-                onClick = {
-                    mutate { TrackBookmarkStore.add(context, song, positionMs) }
-                    Toast.makeText(context, R.string.track_bookmark_saved, Toast.LENGTH_SHORT).show()
-                },
-                enabled = isCurrentTrack && durationMs > 0L && positionMs in 0 until durationMs,
-                modifier = Modifier.fillMaxWidth(),
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp),
+                thickness = 0.5.dp,
+                color = palette.divider.copy(alpha = 0.5f),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        enabled = isCurrentTrack,
+                        onClick = {
+                            mutate { TrackBookmarkStore.add(context, song, positionMs) }
+                            Toast.makeText(context, R.string.track_bookmark_saved, Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.track_bookmark_save_at, formatPosition(positionMs)))
+                val actionColor = if (isCurrentTrack) palette.accent else palette.onBackgroundVariant.copy(alpha = 0.55f)
+                Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(20.dp), tint = actionColor)
+                Spacer(Modifier.size(18.dp))
+                Text(
+                    stringResource(R.string.track_bookmark_save_at, formatPosition(positionMs)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = actionColor,
+                )
             }
 
             if (bookmarks.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    thickness = 0.5.dp,
+                    color = palette.divider.copy(alpha = 0.5f),
+                )
                 Text(
                     text = stringResource(R.string.track_bookmark_list),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
+                    color = palette.onBackground,
                 )
                 bookmarks.forEachIndexed { index, bookmark ->
                     BookmarkRow(
                         bookmark = bookmark,
+                        palette = palette,
                         first = index == 0,
                         last = index == bookmarks.lastIndex,
                         onJump = { onJumpToPosition(bookmark.positionMs) },
@@ -142,20 +203,23 @@ fun TrackBookmarksSheet(
                         },
                         onDelete = { mutate { TrackBookmarkStore.remove(context, song, bookmark.id) } },
                     )
-                    if (index != bookmarks.lastIndex) HorizontalDivider()
+                    if (index != bookmarks.lastIndex) {
+                        HorizontalDivider(color = palette.divider.copy(alpha = 0.5f))
+                    }
                 }
             } else {
                 Text(
                     text = stringResource(R.string.track_bookmark_empty),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.onBackgroundVariant,
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.close))
+                Text(stringResource(R.string.close), color = palette.accent)
             }
             Spacer(Modifier.height(4.dp))
+            }
         }
     }
 }
@@ -163,6 +227,7 @@ fun TrackBookmarksSheet(
 @Composable
 private fun BookmarkRow(
     bookmark: TrackBookmark,
+    palette: ArtworkPalette,
     first: Boolean,
     last: Boolean,
     onJump: () -> Unit,
@@ -171,8 +236,8 @@ private fun BookmarkRow(
     onToggleHidden: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val tint = if (bookmark.hidden) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-        else MaterialTheme.colorScheme.onSurface
+    val tint = if (bookmark.hidden) palette.onBackgroundVariant.copy(alpha = 0.55f)
+        else palette.onBackground
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onJump).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -182,7 +247,7 @@ private fun BookmarkRow(
             if (bookmark.hidden) Text(
                 stringResource(R.string.track_bookmark_hidden),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.onBackgroundVariant,
             )
         }
         IconButton(onClick = onMoveUp, enabled = !first) {
@@ -199,7 +264,7 @@ private fun BookmarkRow(
             )
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete), tint = tint)
+            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete), tint = palette.accent)
         }
     }
 }

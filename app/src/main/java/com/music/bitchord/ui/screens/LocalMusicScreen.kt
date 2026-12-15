@@ -76,6 +76,7 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -171,6 +172,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -194,6 +196,7 @@ import com.music.bitchord.data.settings.PlayerArtistPageMode
 import com.music.bitchord.ui.theme.pageBackgroundColor
 import com.music.bitchord.data.settings.LibraryViewType
 import com.music.bitchord.ui.theme.ArtworkPalette
+import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.CollectionSort
 import com.music.bitchord.data.settings.SongSort
@@ -883,6 +886,32 @@ fun LocalMusicScreen(
         }
     }
 
+    fun selectedAlbumSongs(entries: List<AlbumEntry>): List<Song> {
+        val selectedKeys = selectedAlbumKeys
+        val selectedIds = selectedSongIds
+        return entries.asSequence()
+            .filter { it.key in selectedKeys }
+            .flatMap { it.songs.asSequence() }
+            .distinctBy(::songSelectionKey)
+            .filter { songSelectionKey(it) in selectedIds }
+            .toList()
+    }
+
+    fun toggleAllAlbums(visibleAlbums: List<AlbumEntry>, allAlbums: List<AlbumEntry>) {
+        val visibleKeys = visibleAlbums.mapTo(linkedSetOf(), AlbumEntry::key)
+        if (visibleKeys.isEmpty()) return
+        val nextKeys = if (visibleKeys.all { it in selectedAlbumKeys }) {
+            selectedAlbumKeys - visibleKeys
+        } else {
+            selectedAlbumKeys + visibleKeys
+        }
+        selectedAlbumKeys = nextKeys
+        selectedSongIds = allAlbums.asSequence()
+            .filter { it.key in nextKeys }
+            .flatMap { it.songs.asSequence() }
+            .mapTo(linkedSetOf(), ::songSelectionKey)
+    }
+
     var drillDownSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var drillDownLabel by remember { mutableStateOf<String?>(null) }
     var drillDownIsArtist by remember { mutableStateOf(false) }
@@ -1089,6 +1118,10 @@ fun LocalMusicScreen(
     }
     val isAlbumDetail = inDrillDown && drillDownPlaylistId == null &&
         !drillDownIsArtist && !drillDownShowsAlbums && drillDownFullScreenArtwork
+    val albumSelectionMode =
+        (selectedAlbumKeys.isNotEmpty() &&
+            ((!inDrillDown && selectedTab == LOCAL_TAB_ALBUMS) || (inDrillDown && drillDownShowsAlbums))) ||
+            (selectingSongs && isAlbumDetail)
     val localAlbumProfileId = drillDownLabel?.trim()?.takeIf { isAlbumDetail && it.isNotBlank() }
         ?.let { "local:album:$it" }
     val playbackDrillDownSongs = remember(sortedDrillDownSongs, localAlbumProfileId) {
@@ -1345,7 +1378,7 @@ fun LocalMusicScreen(
         }
 
         // ── Search ───────────────────────────────────────────────────────────
-        if (selectingSongs) {
+        if (selectingSongs && !albumSelectionMode) {
             val selectableSongs = if (inDrillDown) sortedDrillDownSongs else sortedSongs
             val selectedTracks = selectableSongs.filter { songSelectionKey(it) in selectedSongIds }
             DownloadSelectionBar(
@@ -1525,6 +1558,45 @@ fun LocalMusicScreen(
                             },
                             viewType = albumsViewType,
                             selectedKeys = selectedAlbumKeys,
+                            selectionArtworkUrl = artistAlbums.firstOrNull { it.key in selectedAlbumKeys }?.thumbnailUrl,
+                            selectionToolbar = if (selectedAlbumKeys.isNotEmpty()) { contentColor ->
+                                val selectedTracks = selectedAlbumSongs(artistAlbums)
+                                AlbumSelectionToolbar(
+                                    count = selectedTracks.size,
+                                    allSelected = artistAlbums.isNotEmpty() && artistAlbums.all { it.key in selectedAlbumKeys },
+                                    contentColor = contentColor,
+                                    showDelete = isDownloads,
+                                    onSelectAll = { toggleAllAlbums(artistAlbums, artistAlbums) },
+                                    onAddToPlaylist = {
+                                        addToPlaylistSongs = selectedTracks
+                                        selectedSongIds = emptySet()
+                                        selectedAlbumKeys = emptySet()
+                                    },
+                                    onEditTags = {
+                                        if (selectedTracks.isNotEmpty()) tagEditorBatchSongs = selectedTracks
+                                    },
+                                    onChangeArtwork = {
+                                        if (selectedTracks.isNotEmpty()) {
+                                            bulkArtworkPickerTargets = selectedTracks
+                                            bulkArtworkPicker.launch(
+                                                androidx.activity.result.PickVisualMediaRequest(
+                                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                                ),
+                                            )
+                                        }
+                                    },
+                                    onShare = { if (selectedTracks.isNotEmpty()) LocalSongActionsHelper.shareSongs(context, selectedTracks) },
+                                    onDelete = {
+                                        selectedSongIds = emptySet()
+                                        selectedAlbumKeys = emptySet()
+                                        onDeleteDownloads?.invoke(selectedTracks)
+                                    },
+                                    onCancel = {
+                                        selectedSongIds = emptySet()
+                                        selectedAlbumKeys = emptySet()
+                                    },
+                                )
+                            } else null,
                             keepArtworkAspectRatio = keepCollectionArtworkAspectRatio,
                             onViewTypeToggle = {
                                 val next = if (albumsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
@@ -1575,6 +1647,54 @@ fun LocalMusicScreen(
                                 { value -> AppSettings.setDetailSongSort(drillDownSortKey, value) }
                             } else null,
                             selectedIds = selectedSongIds,
+                            selectionMode = selectingSongs && isAlbumDetail,
+                            onSelectionToggle = ::toggleDownloadSelection,
+                            selectionToolbar = if (selectingSongs && isAlbumDetail) { contentColor ->
+                                val selectedTracks = playbackDrillDownSongs.filter { songSelectionKey(it) in selectedSongIds }
+                                AlbumSelectionToolbar(
+                                    count = selectedTracks.size,
+                                    allSelected = playbackDrillDownSongs.isNotEmpty() &&
+                                        playbackDrillDownSongs.all { songSelectionKey(it) in selectedSongIds },
+                                    contentColor = contentColor,
+                                    showDelete = isDownloads,
+                                    onSelectAll = {
+                                        val visibleIds = playbackDrillDownSongs.mapTo(linkedSetOf(), ::songSelectionKey)
+                                        selectedSongIds = if (visibleIds.isNotEmpty() && visibleIds.all { it in selectedSongIds }) {
+                                            selectedSongIds - visibleIds
+                                        } else {
+                                            selectedSongIds + visibleIds
+                                        }
+                                    },
+                                    onAddToPlaylist = {
+                                        addToPlaylistSongs = selectedTracks
+                                        selectedSongIds = emptySet()
+                                        selectedAlbumKeys = emptySet()
+                                    },
+                                    onEditTags = {
+                                        if (selectedTracks.isNotEmpty()) tagEditorBatchSongs = selectedTracks
+                                    },
+                                    onChangeArtwork = {
+                                        if (selectedTracks.isNotEmpty()) {
+                                            bulkArtworkPickerTargets = selectedTracks
+                                            bulkArtworkPicker.launch(
+                                                androidx.activity.result.PickVisualMediaRequest(
+                                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                                ),
+                                            )
+                                        }
+                                    },
+                                    onShare = { if (selectedTracks.isNotEmpty()) LocalSongActionsHelper.shareSongs(context, selectedTracks) },
+                                    onDelete = {
+                                        selectedSongIds = emptySet()
+                                        selectedAlbumKeys = emptySet()
+                                        onDeleteDownloads?.invoke(selectedTracks)
+                                    },
+                                    onCancel = {
+                                        selectedSongIds = emptySet()
+                                        selectedAlbumKeys = emptySet()
+                                    },
+                                )
+                            } else null,
                             currentSong = currentSong,
                             isPlaying = isPlaying,
                             onArtistClick = { artist -> onOpenArtistPage?.invoke(artist, drillDownSongs) },
@@ -1866,6 +1986,45 @@ fun LocalMusicScreen(
                             else AppSettings.setLocalAlbumsViewType(next)
                         },
                         selectedKeys = selectedAlbumKeys,
+                        selectionArtworkUrl = allAlbums.firstOrNull { it.key in selectedAlbumKeys }?.thumbnailUrl,
+                        selectionToolbar = if (selectedAlbumKeys.isNotEmpty()) { contentColor ->
+                            val selectedTracks = selectedAlbumSongs(allAlbums)
+                            AlbumSelectionToolbar(
+                                count = selectedTracks.size,
+                                allSelected = albums.isNotEmpty() && albums.all { it.key in selectedAlbumKeys },
+                                contentColor = contentColor,
+                                showDelete = isDownloads,
+                                onSelectAll = { toggleAllAlbums(albums, allAlbums) },
+                                onAddToPlaylist = {
+                                    addToPlaylistSongs = selectedTracks
+                                    selectedSongIds = emptySet()
+                                    selectedAlbumKeys = emptySet()
+                                },
+                                onEditTags = {
+                                    if (selectedTracks.isNotEmpty()) tagEditorBatchSongs = selectedTracks
+                                },
+                                onChangeArtwork = {
+                                    if (selectedTracks.isNotEmpty()) {
+                                        bulkArtworkPickerTargets = selectedTracks
+                                        bulkArtworkPicker.launch(
+                                            androidx.activity.result.PickVisualMediaRequest(
+                                                ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                            ),
+                                        )
+                                    }
+                                },
+                                onShare = { if (selectedTracks.isNotEmpty()) LocalSongActionsHelper.shareSongs(context, selectedTracks) },
+                                onDelete = {
+                                    selectedSongIds = emptySet()
+                                    selectedAlbumKeys = emptySet()
+                                    onDeleteDownloads?.invoke(selectedTracks)
+                                },
+                                onCancel = {
+                                    selectedSongIds = emptySet()
+                                    selectedAlbumKeys = emptySet()
+                                },
+                            )
+                        } else null,
                         onAlbumClick = { entry ->
                             if (selectingSongs) {
                                 toggleAlbumSelection(entry)
@@ -3492,7 +3651,12 @@ private fun AlbumsTab(
     contentPadding: PaddingValues,
     keepArtworkAspectRatio: Boolean,
     quickSearch: (@Composable (Modifier) -> Unit)? = null,
+    selectionToolbar: (@Composable (Color) -> Unit)? = null,
+    selectionArtworkUrl: String? = null,
 ) {
+    val selectionPalette = rememberArtworkPalette(selectionArtworkUrl)
+    val selectionToolbarBackground = selectionPalette.wash
+    val selectionToolbarContentColor = if (selectionToolbarBackground.luminance() > 0.5f) Color.Black else Color.White
     if (viewType == LibraryViewType.GRID) {
         val gridState = rememberLazyGridState()
         val gridColumns = rememberGridColumns(GridKind.ALBUMS)
@@ -3531,6 +3695,17 @@ private fun AlbumsTab(
                 quickSearch?.let { search ->
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         search(Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    }
+                }
+                if (selectionToolbar != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(selectionToolbarBackground),
+                        ) {
+                            selectionToolbar(selectionToolbarContentColor)
+                        }
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -3589,7 +3764,7 @@ private fun AlbumsTab(
                     top = contentPadding.calculateTopPadding() + 6.dp,
                     bottom = contentPadding.calculateBottomPadding() + 8.dp,
                 ),
-                headerCount = if (quickSearch != null) 2 else 1,
+                headerCount = 1 + (if (quickSearch != null) 1 else 0) + (if (selectionToolbar != null) 1 else 0),
             )
         }
     } else {
@@ -3612,6 +3787,17 @@ private fun AlbumsTab(
                 quickSearch?.let { search ->
                     item {
                         search(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 4.dp))
+                    }
+                }
+                if (selectionToolbar != null) {
+                    item {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(selectionToolbarBackground),
+                        ) {
+                            selectionToolbar(selectionToolbarContentColor)
+                        }
                     }
                 }
                 item {
@@ -3673,7 +3859,7 @@ private fun AlbumsTab(
                 itemCount = albums.size,
                 sectionNameForIndex = { index -> SectionIndexer.getSectionName(albums[index].title) },
                 contentPadding = contentPadding,
-                headerCount = if (quickSearch != null) 2 else 1,
+                headerCount = 1 + (if (quickSearch != null) 1 else 0) + (if (selectionToolbar != null) 1 else 0),
             )
         }
     }
@@ -4194,6 +4380,65 @@ private fun DownloadSelectionBar(
                     contentDescription = stringResource(R.string.delete),
                     tint = contentColor,
                 )
+            }
+        }
+        IconButton(onClick = onCancel) {
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cancel), tint = contentColor)
+        }
+    }
+}
+
+@Composable
+private fun AlbumSelectionToolbar(
+    count: Int,
+    allSelected: Boolean,
+    contentColor: Color,
+    showDelete: Boolean,
+    onSelectAll: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onEditTags: () -> Unit,
+    onChangeArtwork: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = "$count ${stringResource(R.string.selected)}",
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            modifier = Modifier.padding(end = 4.dp),
+            maxLines = 1,
+        )
+        IconButton(onClick = onSelectAll) {
+            Icon(
+                Icons.Rounded.SelectAll,
+                contentDescription = stringResource(if (allSelected) R.string.deselect_all else R.string.select_all),
+                tint = contentColor,
+            )
+        }
+        IconButton(onClick = onAddToPlaylist, enabled = count > 0) {
+            Icon(Icons.Rounded.PlaylistAdd, contentDescription = stringResource(R.string.add_to_playlist), tint = contentColor)
+        }
+        IconButton(onClick = onEditTags, enabled = count > 0) {
+            Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.selection_edit_tags), tint = contentColor)
+        }
+        IconButton(onClick = onChangeArtwork, enabled = count > 0) {
+            Icon(Icons.Rounded.Image, contentDescription = stringResource(R.string.selection_change_artwork), tint = contentColor)
+        }
+        IconButton(onClick = onShare, enabled = count > 0) {
+            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.selection_share), tint = contentColor)
+        }
+        if (showDelete) {
+            IconButton(onClick = onDelete, enabled = count > 0) {
+                Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.delete), tint = contentColor)
             }
         }
         IconButton(onClick = onCancel) {

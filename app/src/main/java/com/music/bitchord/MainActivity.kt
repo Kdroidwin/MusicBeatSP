@@ -5186,7 +5186,7 @@ private fun BitChordApp(
                                 showAppleMenu = false
                                 songActions = null
                                 menuFromPlayer = false
-                                bookmarkTarget = song
+                                bookmarkTarget = player.song ?: song
                             }
                         } else null,
                         onAddToPlaylist = {
@@ -5378,7 +5378,7 @@ private fun BitChordApp(
                         {
                             songActions = null
                             menuFromPlayer = false
-                            bookmarkTarget = song
+                            bookmarkTarget = player.song ?: song
                         }
                     } else null,
                 )
@@ -5390,7 +5390,6 @@ private fun BitChordApp(
             TrackBookmarksSheet(
                 song = target,
                 currentPosition = player.position,
-                durationMs = player.durationMs,
                 isCurrentTrack = player.song?.isSameTrackAs(target) == true,
                 onJumpToPosition = { positionMs ->
                     if (player.song?.isSameTrackAs(target) == true) {
