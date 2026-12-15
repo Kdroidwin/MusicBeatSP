@@ -512,11 +512,23 @@ private fun liquidGlassLegacySearchEntry(enabled: Boolean): SettingsSearchEntry 
 )
 
 @Composable
+private fun liquidGlassAppleSearchEntry(enabled: Boolean, supported: Boolean): SettingsSearchEntry = SettingsSearchEntry(
+    title = stringResource(R.string.liquid_glass_apple),
+    subtitle = stringResource(if (supported) R.string.liquid_glass_apple_subtitle else R.string.liquid_glass_unavailable),
+    keywords = listOf("Liquid Glass", "Apple", "BitChord", "iOS", "glass", "液体ガラス", "Apple風", "すりガラス"),
+    checked = enabled,
+    enabled = supported,
+    activate = { if (supported) AppSettings.setAppleLiquidGlass(!enabled) },
+)
+
+@Composable
 private fun audioVisualizationSearchEntries(
     analogPeakEnabled: Boolean,
     spectrumEnabled: Boolean,
+    milkDropEnabled: Boolean,
     onAnalogPeakClick: () -> Unit,
     onSpectrumClick: () -> Unit,
+    onMilkDropClick: () -> Unit,
 ): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(
         title = stringResource(R.string.analog_digital_peak_meter),
@@ -531,6 +543,13 @@ private fun audioVisualizationSearchEntries(
         keywords = listOf("audio", "player", "spectrum", "analyzer", "visualizer", "音声", "プレイヤー", "スペクトラム", "アナライザー", "音域"),
         checked = spectrumEnabled,
         activate = onSpectrumClick,
+    ),
+    SettingsSearchEntry(
+        title = stringResource(R.string.milkdrop_visualizer),
+        subtitle = stringResource(R.string.milkdrop_visualizer_subtitle),
+        keywords = listOf("MilkDrop", "visualizer", "visualiser", "spectrum", "audio visualizer", "ビジュアライザー", "音楽視覚化", "音に合わせる"),
+        checked = milkDropEnabled,
+        activate = onMilkDropClick,
     ),
 )
 
@@ -644,6 +663,8 @@ private fun PlaybackAudioProcessingSettingsRows(
     onOpenEqualizer: () -> Unit,
 ) {
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
+    val surround360Enabled by AppSettings.surround360Enabled.collectAsStateWithLifecycle()
+    val panorama360Enabled by AppSettings.panorama360Enabled.collectAsStateWithLifecycle()
     val tpdfDitherEnabled by AppSettings.tpdfDitherEnabled.collectAsStateWithLifecycle()
     val channelSwapEnabled by AppSettings.channelSwapEnabled.collectAsStateWithLifecycle()
     val reverbEnabled by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
@@ -665,6 +686,40 @@ private fun PlaybackAudioProcessingSettingsRows(
             )
         },
         onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.SurroundSound,
+        title = stringResource(R.string.surround_360),
+        subtitle = stringResource(R.string.surround_360_subtitle),
+        trailing = {
+            Switch(
+                checked = surround360Enabled,
+                onCheckedChange = AppSettings::setSurround360Enabled,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setSurround360Enabled(!surround360Enabled) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.SurroundSound,
+        title = stringResource(R.string.panorama_360),
+        subtitle = stringResource(R.string.panorama_360_subtitle),
+        trailing = {
+            Switch(
+                checked = panorama360Enabled,
+                onCheckedChange = AppSettings::setPanorama360Enabled,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setPanorama360Enabled(!panorama360Enabled) },
     )
     RowDivider()
     SettingsRow(
@@ -2126,8 +2181,10 @@ private fun FullBleedArtworkBottomBlurSettingsRow(strengthDp: Int) {
 private fun AudioVisualizationSettingsRows(
     showPeakMeter: Boolean,
     showSpectrum: Boolean,
+    showMilkDrop: Boolean,
     onPeakMeterChange: (Boolean) -> Unit,
     onSpectrumChange: (Boolean) -> Unit,
+    onMilkDropChange: (Boolean) -> Unit,
 ) {
     SettingsRow(
         icon = Icons.Rounded.GraphicEq,
@@ -2161,6 +2218,23 @@ private fun AudioVisualizationSettingsRows(
             )
         },
         onClick = { onSpectrumChange(!showSpectrum) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.milkdrop_visualizer),
+        subtitle = stringResource(R.string.milkdrop_visualizer_subtitle),
+        trailing = {
+            Switch(
+                checked = showMilkDrop,
+                onCheckedChange = onMilkDropChange,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { onMilkDropChange(!showMilkDrop) },
     )
     RowDivider()
 }
@@ -2682,10 +2756,13 @@ fun SettingsScreen(
     val transportRightAction by AppSettings.transportRightAction.collectAsStateWithLifecycle()
     val hideSeekButtonLabels by AppSettings.hideSeekButtonLabels.collectAsStateWithLifecycle()
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
+    val surround360Enabled by AppSettings.surround360Enabled.collectAsStateWithLifecycle()
+    val panorama360Enabled by AppSettings.panorama360Enabled.collectAsStateWithLifecycle()
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
     val nerdStatsAlwaysOnArtwork by AppSettings.nerdStatsAlwaysOnArtwork.collectAsStateWithLifecycle()
     val showAnalogDigitalPeakMeter by AppSettings.showAnalogDigitalPeakMeter.collectAsStateWithLifecycle()
     val showSpectrumAnalyzer by AppSettings.showSpectrumAnalyzer.collectAsStateWithLifecycle()
+    val milkDropVisualizerEnabled by AppSettings.milkDropVisualizerEnabled.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val playerArtworkTransition by AppSettings.playerArtworkTransition.collectAsStateWithLifecycle()
     val walkmanPlayerStyle by AppSettings.walkmanPlayerStyle.collectAsStateWithLifecycle()
@@ -2695,6 +2772,7 @@ fun SettingsScreen(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val liquidGlassLegacy by AppSettings.liquidGlassLegacy.collectAsStateWithLifecycle()
+    val liquidGlassApple by AppSettings.liquidGlassApple.collectAsStateWithLifecycle()
     val classicNavBar by AppSettings.classicNavBar.collectAsStateWithLifecycle()
     val settingsHierarchicalNavigation by AppSettings.settingsHierarchicalNavigation.collectAsStateWithLifecycle()
     val settingsBitChordCategoryStyle by AppSettings.settingsBitChordCategoryStyle.collectAsStateWithLifecycle()
@@ -3543,6 +3621,8 @@ fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.hide_lyrics_translation_progress), stringResource(R.string.hide_lyrics_translation_progress_subtitle), listOf("lyrics", "translation", "progress", "status", "歌詞", "翻訳", "進捗", "翻訳中"), hideLyricsTranslationProgress) { AppSettings.setHideLyricsTranslationProgress(!hideLyricsTranslationProgress) },
         compactLyricsSearchSourcesSearchEntry(compactLyricsSearchSources),
         SettingsSearchEntry(stringResource(R.string.spatial_audio), stringResource(R.string.spatial_audio_subtitle), listOf("spatial", "空間オーディオ"), spatialAudio) { AppSettings.setSpatialAudio(!spatialAudio) },
+        SettingsSearchEntry(stringResource(R.string.surround_360), stringResource(R.string.surround_360_subtitle), listOf("360", "binaural", "head tracking", "spatial audio", "surround", "ヘッドトラッキング", "バイノーラル", "サラウンド"), surround360Enabled) { AppSettings.setSurround360Enabled(!surround360Enabled) },
+        SettingsSearchEntry(stringResource(R.string.panorama_360), stringResource(R.string.panorama_360_subtitle), listOf("360", "panorama", "pinna", "room reverb", "surround", "パノラマ", "耳介", "ルームリバーブ", "サラウンド"), panorama360Enabled) { AppSettings.setPanorama360Enabled(!panorama360Enabled) },
         SettingsSearchEntry(stringResource(R.string.parametric_eq), stringResource(R.string.parametric_eq_subtitle), listOf("parametric", "equalizer", "frequency", "Q", "gain", "パラメトリック", "イコライザー", "周波数"), parametricEqEnabled) { showEqualizerSheet = true },
         SettingsSearchEntry(stringResource(R.string.tpdf_dither), stringResource(R.string.tpdf_dither_subtitle), listOf("dither", "TPDF", "quantization", "PCM", "ディザー", "量子化", "音質"), tpdfDitherEnabled) { AppSettings.setTpdfDitherEnabled(!tpdfDitherEnabled) },
         SettingsSearchEntry(stringResource(R.string.channel_swap), stringResource(R.string.channel_swap_subtitle), listOf("channel swap", "swap channels", "stereo", "left", "right", "左右", "チャンネル", "反転"), channelSwapEnabled) { AppSettings.setChannelSwapEnabled(!channelSwapEnabled) },
@@ -4084,6 +4164,7 @@ fun SettingsScreen(
             enabled = liquidGlassSupported,
             activate = { if (liquidGlassSupported) AppSettings.setLiquidGlass(!liquidGlass) },
         ),
+        liquidGlassAppleSearchEntry(liquidGlassApple, liquidGlassSupported),
         SettingsSearchEntry(
             title = stringResource(R.string.high_performance_mode),
             subtitle = if (highPerformanceMode) {
@@ -5304,9 +5385,13 @@ fun SettingsScreen(
             audioVisualizationSearchEntries(
                 analogPeakEnabled = showAnalogDigitalPeakMeter,
                 spectrumEnabled = showSpectrumAnalyzer,
+                milkDropEnabled = milkDropVisualizerEnabled,
                 onAnalogPeakClick = { setAudioVisualization(1, !showAnalogDigitalPeakMeter) },
                 onSpectrumClick = { setAudioVisualization(2, !showSpectrumAnalyzer) },
-            ) + listOf(liquidGlassLegacySearchEntry(liquidGlassLegacy)) + fontResetSearchEntry +
+                onMilkDropClick = { AppSettings.setMilkDropVisualizerEnabled(!milkDropVisualizerEnabled) },
+            ) + listOf(
+                liquidGlassLegacySearchEntry(liquidGlassLegacy),
+            ) + fontResetSearchEntry +
             volumeHandoffPermissionSearchEntry + settingsActionSearchEntries + wearSearchEntry
 
         if (settingsSearchQuery.isNotBlank()) {
@@ -5329,10 +5414,14 @@ fun SettingsScreen(
                     val showSpectrumPreview = matches.any {
                         it.title == context.getString(R.string.spectrum_analyzer)
                     }
-                    if (showPeakMeterPreview || showSpectrumPreview) {
+                    val showMilkDropPreview = matches.any {
+                        it.title == context.getString(R.string.milkdrop_visualizer)
+                    }
+                    if (showPeakMeterPreview || showSpectrumPreview || showMilkDropPreview) {
                         AudioVisualizationPanel(
                             showPeakMeter = showPeakMeterPreview,
                             showSpectrum = showSpectrumPreview,
+                            showMilkDrop = showMilkDropPreview,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                         )
                     }
@@ -8078,6 +8167,27 @@ fun SettingsScreen(
             )
             RowDivider()
             SettingsRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.liquid_glass_apple),
+                subtitle = stringResource(
+                    if (liquidGlassSupported) R.string.liquid_glass_apple_subtitle else R.string.liquid_glass_unavailable,
+                ),
+                enabled = liquidGlassSupported,
+                trailing = {
+                    Switch(
+                        checked = liquidGlassApple,
+                        onCheckedChange = AppSettings::setAppleLiquidGlass,
+                        enabled = liquidGlassSupported,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = { if (liquidGlassSupported) AppSettings.setAppleLiquidGlass(!liquidGlassApple) },
+            )
+            RowDivider()
+            SettingsRow(
                 icon = Icons.Rounded.ViewStream,
                 title = stringResource(R.string.classic_nav_bar),
                 subtitle = stringResource(R.string.classic_nav_bar_subtitle),
@@ -9751,13 +9861,16 @@ fun SettingsScreen(
             AudioVisualizationSettingsRows(
                 showPeakMeter = showAnalogDigitalPeakMeter,
                 showSpectrum = showSpectrumAnalyzer,
+                showMilkDrop = milkDropVisualizerEnabled,
                 onPeakMeterChange = { setAudioVisualization(1, it) },
                 onSpectrumChange = { setAudioVisualization(2, it) },
+                onMilkDropChange = AppSettings::setMilkDropVisualizerEnabled,
             )
-            if (showAnalogDigitalPeakMeter || showSpectrumAnalyzer) {
+            if (showAnalogDigitalPeakMeter || showSpectrumAnalyzer || milkDropVisualizerEnabled) {
                 AudioVisualizationPanel(
                     showPeakMeter = showAnalogDigitalPeakMeter,
                     showSpectrum = showSpectrumAnalyzer,
+                    showMilkDrop = milkDropVisualizerEnabled,
                 )
             }
             SettingsRow(

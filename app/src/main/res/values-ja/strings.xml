@@ -260,6 +260,10 @@
     <string name="download_wifi_only">Wi-Fi接続時のみダウンロード</string>
     <string name="spatial_audio">空間オーディオ</string>
     <string name="spatial_audio_subtitle">よりイマーシブな体験のためにステレオトラックを広げます</string>
+    <string name="surround_360">360°サラウンドを有効にする</string>
+    <string name="surround_360_subtitle">対応端末のAndroid Spatializerを使い、頭の向きに追従するバイノーラル音声を出力します。ヘッドトラッキング対応ヘッドホンを推奨します。初期設定はOFFです。</string>
+    <string name="panorama_360">360°パノラマを有効にする</string>
+    <string name="panorama_360_subtitle">サラウンドに耳介・高さの手がかり、初期反射、軽いルームリバーブを加えます。ヘッドホン推奨。初期設定はOFFです。</string>
     <string name="dolby_atmos">Dolby Atmos音源</string>
     <string name="dolby_atmos_subtitle">音源と端末が対応する場合にAtmos版を選べるようにします。初期設定はオフです。</string>
     <string name="dirac_audio_eq">Dirac風EQプロファイル</string>
@@ -2080,8 +2084,12 @@
     <string name="liquid_glass_unavailable">Android 12以降が必要です</string>
     <string name="liquid_glass_legacy">Liquid Glass（旧）</string>
     <string name="liquid_glass_legacy_subtitle">従来の濃いガラス面とフラットなタブ選択表示を使います。</string>
+    <string name="liquid_glass_apple">Liquid Glass（Apple風）</string>
+    <string name="liquid_glass_apple_subtitle">BitChord上流と同じ屈折するガラス面と浮き上がるタブ選択表示を使います。Android 12以降が必要です。</string>
     <string name="analog_digital_peak_meter">アナログ＋デジタルピークメーター</string>
     <string name="spectrum_analyzer">スペクトラムアナライザー</string>
+    <string name="milkdrop_visualizer">MilkDrop Visualizer</string>
+    <string name="milkdrop_visualizer_subtitle">プレイヤー操作の背面に、音に反応する放射状ビジュアライザーを表示します。初期設定はOFFです。</string>
     <string name="audio_visualization_permission_subtitle">出力へ送られるPCM音声のレベルを表示します。マイクは使用しません。</string>
     <string name="audio_visualization_permission_denied">再生表示には音声アクセス権限が必要です。</string>
     <string name="audio_visualization_preview_hint">再生中のPCM音声を表示します。マイクは使用しません。</string>

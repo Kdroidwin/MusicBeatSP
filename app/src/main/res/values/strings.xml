@@ -308,6 +308,10 @@
     <string name="dolby_atmos_unavailable">This device can\'t play Atmos, so these songs play in their usual version</string>
     <string name="spatial_audio">Spatial audio</string>
     <string name="spatial_audio_subtitle">Widens stereo tracks for a more immersive feel</string>
+    <string name="surround_360">Enable 360° Surround</string>
+    <string name="surround_360_subtitle">Head-tracked binaural rendering through Android Spatializer on compatible devices and headphones. Headphones recommended. Off by default.</string>
+    <string name="panorama_360">Enable 360° Panorama</string>
+    <string name="panorama_360_subtitle">Adds pinna and height cues, early reflections, and light room reverb to the surround mix. Headphones recommended. Off by default.</string>
     <string name="animated_cover_cellular">Play animated cover over cellular</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
@@ -504,8 +508,12 @@
     <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
     <string name="liquid_glass_legacy">Liquid Glass (old)</string>
     <string name="liquid_glass_legacy_subtitle">Use MusicBeat’s previous darker glass surface and flat tab selection.</string>
+    <string name="liquid_glass_apple">Liquid Glass (Apple style)</string>
+    <string name="liquid_glass_apple_subtitle">Use BitChord’s upstream Apple-inspired refracting glass material and lifted tab indicator. Android 12+ only.</string>
     <string name="analog_digital_peak_meter">Analog + digital peak meter</string>
     <string name="spectrum_analyzer">Spectrum analyzer</string>
+    <string name="milkdrop_visualizer">MilkDrop Visualizer</string>
+    <string name="milkdrop_visualizer_subtitle">Show a live, audio-reactive radial visualizer behind the player controls. Off by default.</string>
     <string name="audio_visualization_permission_subtitle">Shows live levels from the PCM audio sent to the output. Microphone access is not used.</string>
     <string name="audio_visualization_permission_denied">Allow audio access to show playback visualizations.</string>
     <string name="audio_visualization_preview_hint">Live PCM levels from the current playback; no microphone access is used.</string>

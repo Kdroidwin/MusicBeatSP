@@ -23,8 +23,9 @@ internal class FormatAwareAudioProcessorChain(
     audioProcessors: Array<AudioProcessor>,
     private val silenceSkippingAudioProcessor: FormatAwareSilenceSkippingAudioProcessor,
     private val sonicAudioProcessor: SonicAudioProcessor,
+    afterAudioProcessors: Array<AudioProcessor> = emptyArray(),
 ) : DefaultAudioSink.AudioProcessorChain {
-    private val audioProcessorChain = audioProcessors + silenceSkippingAudioProcessor + sonicAudioProcessor
+    private val audioProcessorChain = audioProcessors + silenceSkippingAudioProcessor + sonicAudioProcessor + afterAudioProcessors
 
     override fun getAudioProcessors(): Array<AudioProcessor> = audioProcessorChain
 

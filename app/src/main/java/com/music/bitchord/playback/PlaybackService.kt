@@ -235,6 +235,7 @@ const val EXTRA_REORDER_ORDER = "bitchord.reorder.order"
 private data class PlaybackAudioChain(
     val downmix: MultichannelDownmixAudioProcessor = MultichannelDownmixAudioProcessor(),
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
+    val surround360: Surround360AudioProcessor = Surround360AudioProcessor(),
     val parametricEq: ParametricEqAudioProcessor = ParametricEqAudioProcessor(),
     val stereoWidth: StereoWidthAudioProcessor = StereoWidthAudioProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
@@ -2427,6 +2428,7 @@ class PlaybackService : MediaLibraryService() {
             silenceSkippingRenderers(
                 chain.downmix,
                 chain.spatial,
+                chain.surround360,
                 chain.parametricEq,
                 chain.stereoWidth,
                 chain.transition,
@@ -2485,7 +2487,12 @@ class PlaybackService : MediaLibraryService() {
         chain.resampler.cutoffHz = if (bitPerfect) 0 else AppSettings.resamplerCutoffHz.value
         chain.spatial.enabled = !bitPerfect && AppSettings.spatialAudio.value &&
             !chain.downmix.isActivelyDownmixing &&
+            !AppSettings.surround360Enabled.value && !AppSettings.panorama360Enabled.value &&
             NerdStats.declaredFormat(item.mediaId)?.isDolbyAtmos != true
+        chain.surround360.surroundEnabled = AppSettings.surround360Enabled.value
+        chain.surround360.panoramaEnabled = AppSettings.panorama360Enabled.value
+        chain.surround360.bypassAll = bitPerfect ||
+            NerdStats.declaredFormat(item.mediaId)?.isDolbyAtmos == true
         val preventClipping = AppSettings.replayGainPreventClipping.value
         val levelingMode = AppSettings.replayGainLevelingMode.value
         chain.replayGain.gainDb = 0f
@@ -5388,6 +5395,7 @@ class PlaybackService : MediaLibraryService() {
     private fun silenceSkippingRenderers(
         downmix: MultichannelDownmixAudioProcessor,
         spatial: SpatialAudioProcessor,
+        surround360: Surround360AudioProcessor,
         parametricEq: ParametricEqAudioProcessor,
         stereoWidth: StereoWidthAudioProcessor,
         transition: TransitionFilterProcessor,
@@ -5512,6 +5520,7 @@ class PlaybackService : MediaLibraryService() {
                         SilenceSkippingAudioProcessor.DEFAULT_SILENCE_THRESHOLD_LEVEL,
                     ),
                     SonicAudioProcessor(),
+                    afterAudioProcessors = arrayOf(surround360),
                 ),
             )
             .build()
@@ -5549,7 +5558,12 @@ class PlaybackService : MediaLibraryService() {
         player.skipSilenceEnabled = effectiveSkipSilence(player.currentMediaItem)
         chain.resampler.cutoffHz = if (bitPerfect) 0 else AppSettings.resamplerCutoffHz.value
         chain.spatial.enabled = !bitPerfect && AppSettings.spatialAudio.value &&
-            !chain.downmix.isActivelyDownmixing
+            !chain.downmix.isActivelyDownmixing &&
+            !AppSettings.surround360Enabled.value && !AppSettings.panorama360Enabled.value
+        chain.surround360.surroundEnabled = AppSettings.surround360Enabled.value
+        chain.surround360.panoramaEnabled = AppSettings.panorama360Enabled.value
+        chain.surround360.bypassAll = bitPerfect ||
+            NerdStats.declaredFormat(player.currentMediaItem?.mediaId)?.isDolbyAtmos == true
         chain.parametricEq.setConfig(
             parametricEqConfigFor(player.currentMediaItem),
             balance = AppSettings.equalizerBalance.value,
@@ -6132,12 +6146,21 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             combine(
-                AppSettings.audioOffloadEnabled,
-                AppSettings.crossfadeDurationMs,
-                AppSettings.showAnalogDigitalPeakMeter,
-                AppSettings.showSpectrumAnalyzer,
-            ) { enabled, crossfadeDurationMs, peakMeter, spectrumAnalyzer ->
-                enabled && crossfadeDurationMs == 0 && !peakMeter && !spectrumAnalyzer
+                combine(
+                    AppSettings.audioOffloadEnabled,
+                    AppSettings.crossfadeDurationMs,
+                    AppSettings.showAnalogDigitalPeakMeter,
+                    AppSettings.showSpectrumAnalyzer,
+                ) { enabled, crossfadeDurationMs, peakMeter, spectrumAnalyzer ->
+                    enabled to (crossfadeDurationMs == 0 && !peakMeter && !spectrumAnalyzer)
+                },
+                combine(
+                    AppSettings.milkDropVisualizerEnabled,
+                    AppSettings.surround360Enabled,
+                    AppSettings.panorama360Enabled,
+                ) { milkDrop, surround, panorama -> !milkDrop && !surround && !panorama },
+            ) { base, optionalPcmProcessing ->
+                base.first && base.second && optionalPcmProcessing
             }.distinctUntilChanged().collect { effectiveOffload ->
                 eachPlayer(::applyAudioOffloadPreference)
                 // Do not let an already armed overlap run after offload becomes
@@ -6316,6 +6339,14 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
         }
         scope.launch {
+            combine(AppSettings.surround360Enabled, AppSettings.panorama360Enabled) { surround, panorama ->
+                surround to panorama
+            }.drop(1).distinctUntilChanged().collect {
+                applySpatialAudioEnabled()
+                requestOutputReconfiguration(forceRebuild = true)
+            }
+        }
+        scope.launch {
             AppSettings.parametricEqConfig.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
@@ -6392,16 +6423,26 @@ class PlaybackService : MediaLibraryService() {
      * processors are kept in lockstep rather than tracking a role swap.
      */
     private fun applySpatialAudioEnabled() {
-        val enabled = AppSettings.spatialAudio.value &&
+        val surround360 = AppSettings.surround360Enabled.value
+        val panorama360 = AppSettings.panorama360Enabled.value
+        val active360 = surround360 || panorama360
+        val enabled = AppSettings.spatialAudio.value && !active360 &&
             !BitPerfectOutput.ready.value &&
             !activeAudioChain.downmix.isActivelyDownmixing &&
             !activeTrackIsDolbyAtmos
         activeAudioChain.spatial.enabled = enabled
+        activeAudioChain.surround360.surroundEnabled = surround360
+        activeAudioChain.surround360.panoramaEnabled = panorama360
+        activeAudioChain.surround360.bypassAll = BitPerfectOutput.ready.value || activeTrackIsDolbyAtmos
         val standbyItem = spare?.currentMediaItem
-        spareAudioChain.spatial.enabled = AppSettings.spatialAudio.value &&
+        val standbyAtmos = NerdStats.declaredFormat(standbyItem?.mediaId)?.isDolbyAtmos == true
+        spareAudioChain.spatial.enabled = AppSettings.spatialAudio.value && !active360 &&
             !BitPerfectOutput.ready.value &&
             !spareAudioChain.downmix.isActivelyDownmixing &&
-            NerdStats.declaredFormat(standbyItem?.mediaId)?.isDolbyAtmos != true
+            !standbyAtmos
+        spareAudioChain.surround360.surroundEnabled = surround360
+        spareAudioChain.surround360.panoramaEnabled = panorama360
+        spareAudioChain.surround360.bypassAll = BitPerfectOutput.ready.value || standbyAtmos
     }
 
     private fun updateAudioEffectsEnabled() {
@@ -6451,7 +6492,10 @@ class PlaybackService : MediaLibraryService() {
             !(AppSettings.pioneerMsrEnabled.value && PioneerMsrNative.isAvailable &&
                 currentOutputSupportsPioneerMsr() && !BitPerfectOutput.ready.value) &&
             !AppSettings.showAnalogDigitalPeakMeter.value &&
-            !AppSettings.showSpectrumAnalyzer.value
+            !AppSettings.showSpectrumAnalyzer.value &&
+            !AppSettings.milkDropVisualizerEnabled.value &&
+            !AppSettings.surround360Enabled.value &&
+            !AppSettings.panorama360Enabled.value
         val preferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
             .setAudioOffloadMode(
                 if (enabled) TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
@@ -8293,6 +8337,7 @@ class PlaybackService : MediaLibraryService() {
         val AUDIO_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
             .build()
 
         /** Length of a FLAC STREAMINFO block, which the format fixes at 34 bytes. */

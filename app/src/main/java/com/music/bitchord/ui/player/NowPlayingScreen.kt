@@ -1154,6 +1154,7 @@ fun NowPlayingScreen(
     val playerSwipeUpAction by AppSettings.playerSwipeUpAction.collectAsStateWithLifecycle()
     val showVideoAudioVersionButton by AppSettings.showVideoAudioVersionButton.collectAsStateWithLifecycle()
     val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
+    val milkDropVisualizerEnabled by AppSettings.milkDropVisualizerEnabled.collectAsStateWithLifecycle()
     val sponsorBlockSeekbarColors by AppSettings.sponsorBlockSeekbarColors.collectAsStateWithLifecycle()
     val sponsorBlockPlaybackState by SponsorBlockSegments.playbackState.collectAsStateWithLifecycle()
     val queueManagerUsesOriginalMenuColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
@@ -2402,6 +2403,12 @@ fun NowPlayingScreen(
                             ),
                         )
                     },
+            )
+        }
+        if (milkDropVisualizerEnabled && !lyricsOpen && !queueOpen && !audioOutputSheetOpen) {
+            MilkDropVisualizerCanvas(
+                modifier = Modifier.matchParentSize(),
+                opacity = 0.24f,
             )
         }
 

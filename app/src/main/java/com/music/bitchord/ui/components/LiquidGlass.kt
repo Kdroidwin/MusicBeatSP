@@ -44,6 +44,9 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 /** Selects the pre-BitChord renderer when the listener explicitly chooses it. */
 val LocalLegacyLiquidGlassEnabled = staticCompositionLocalOf { false }
 
+/** Selects the exact upstream BitChord Apple-style glass material. */
+val LocalAppleLiquidGlassEnabled = staticCompositionLocalOf { false }
+
 /** The backdrop content (app UI) that a liquid glass surface samples from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 
@@ -121,7 +124,9 @@ fun glassContentColor(): Color =
 @Composable
 fun glassIndicatorColor(): Color {
     val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    return if (LocalLegacyLiquidGlassEnabled.current) {
+    return if (LocalAppleLiquidGlassEnabled.current) {
+        if (lightTheme) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)
+    } else if (LocalLegacyLiquidGlassEnabled.current) {
         if (lightTheme) Color.White else Color.Black
     } else if (lightTheme) {
         Color.White.copy(alpha = 0.52f)
@@ -148,11 +153,58 @@ fun glassIndicatorColor(): Color {
  */
 @Composable
 fun Modifier.liquidGlass(shape: CornerBasedShape, drawEdge: Boolean = true): Modifier {
-    return if (LocalLegacyLiquidGlassEnabled.current) {
+    return if (LocalAppleLiquidGlassEnabled.current) {
+        appleLiquidGlass(shape, drawEdge)
+    } else if (LocalLegacyLiquidGlassEnabled.current) {
         legacyLiquidGlass(shape, drawEdge)
     } else {
         bitChordLiquidGlass(shape, drawEdge)
     }
+}
+
+/** The upstream BitChord material, kept separate from the MusicBeat variants. */
+@Composable
+private fun Modifier.appleLiquidGlass(shape: CornerBasedShape, drawEdge: Boolean): Modifier {
+    if (!isGlassSupported()) return this
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    if (reduceDynamicBlur) {
+        return background(MaterialTheme.colorScheme.surface, shape).then(
+            if (drawEdge) Modifier.border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape) else Modifier,
+        )
+    }
+    val backdrop = LocalAppBackdrop.current
+    val exportedBackdrop = LocalGlassExport.current
+    val density = LocalDensity.current
+    val resolution = GLASS_RESOLUTION_SCALE
+    val blurPx = with(density) { BLUR_RADIUS_DP.dp.toPx() } * resolution
+    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolution
+    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolution
+    val tint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        Color(0xFFFAFAFA)
+    } else {
+        Color(0xFF121212)
+    }
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            colorControls(saturation = 1f + 0.5f * VIBRANCY)
+            blur(blurPx)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                lens(
+                    refractionHeight = lensHeightPx,
+                    refractionAmount = lensAmountPx,
+                    depthEffect = true,
+                    chromaticAberration = true,
+                )
+            }
+        },
+        highlight = { if (drawEdge) Highlight.Default else null },
+        shadow = { Shadow.Default },
+        onDrawSurface = { drawRect(color = tint.copy(alpha = SURFACE_OPACITY), size = size) },
+        exportedBackdrop = exportedBackdrop,
+        backdropScale = resolution,
+    )
 }
 
 @Composable

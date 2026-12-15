@@ -813,6 +813,10 @@ object AppSettings {
      * us a stereo stream, so there's no Atmos-style source to render.
      */
     val spatialAudio = MutableStateFlow(false)
+    /** Opt-in stereo-to-surround rendering; Android Spatializer handles binaural/head tracking when supported. */
+    val surround360Enabled = MutableStateFlow(false)
+    /** Adds height channels and a restrained room response to the 360° surround mix. */
+    val panorama360Enabled = MutableStateFlow(false)
     /** Independent mid/side stereo width control. Disabled by default; 100% is unity. */
     val stereoWidthEnabled = MutableStateFlow(false)
     val stereoWidthPercent = MutableStateFlow(100)
@@ -1100,10 +1104,13 @@ object AppSettings {
 
     /** Previous liquid-glass rendering retained as an explicit compatibility option. */
     val liquidGlassLegacy = MutableStateFlow(false)
+    /** BitChord's upstream Apple-inspired glass renderer, independently selectable from the older looks. */
+    val liquidGlassApple = MutableStateFlow(false)
 
     /** Optional playback visualization controls; both are off until enabled by the listener. */
     val showAnalogDigitalPeakMeter = MutableStateFlow(false)
     val showSpectrumAnalyzer = MutableStateFlow(false)
+    val milkDropVisualizerEnabled = MutableStateFlow(false)
 
     /** When true, uses the classic stacked mini player + bottom bar instead of the collapsible floating bar. */
     val classicNavBar = MutableStateFlow(false)
@@ -2065,6 +2072,8 @@ object AppSettings {
         diracAudioEnabled.value = prefs.getBoolean(KEY_DIRAC_AUDIO_ENABLED, false)
         diracAudioPreset.value = prefs.getInt(KEY_DIRAC_AUDIO_PRESET, 0).coerceIn(0, 2)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
+        surround360Enabled.value = prefs.getBoolean(KEY_SURROUND_360, false)
+        panorama360Enabled.value = prefs.getBoolean(KEY_PANORAMA_360, false)
         stereoWidthEnabled.value = prefs.getBoolean(KEY_STEREO_WIDTH_ENABLED, false)
         stereoWidthPercent.value = prefs.getInt(KEY_STEREO_WIDTH_PERCENT, 100).coerceIn(0, 200)
         multichannelDownmixEnabled.value = prefs.getBoolean(KEY_MULTICHANNEL_DOWNMIX_ENABLED, false)
@@ -2342,8 +2351,11 @@ object AppSettings {
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
         liquidGlassLegacy.value = prefs.getBoolean(KEY_LIQUID_GLASS_LEGACY, false) && !liquidGlass.value
+        liquidGlassApple.value = prefs.getBoolean(KEY_LIQUID_GLASS_APPLE, false) &&
+            !liquidGlass.value && !liquidGlassLegacy.value
         showAnalogDigitalPeakMeter.value = prefs.getBoolean(KEY_ANALOG_DIGITAL_PEAK_METER, false)
         showSpectrumAnalyzer.value = prefs.getBoolean(KEY_SPECTRUM_ANALYZER, false)
+        milkDropVisualizerEnabled.value = prefs.getBoolean(KEY_MILKDROP_VISUALIZER, false)
         classicNavBar.value = prefs.getBoolean(KEY_CLASSIC_NAV_BAR, false)
         settingsHierarchicalNavigation.value = prefs.getBoolean(KEY_SETTINGS_HIERARCHICAL_NAVIGATION, false)
         settingsBitChordCategoryStyle.value = prefs.getBoolean(KEY_SETTINGS_BITCHORD_CATEGORY_STYLE, true)
@@ -3212,6 +3224,16 @@ object AppSettings {
     fun setSpatialAudio(value: Boolean) {
         spatialAudio.value = value
         prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
+    }
+
+    fun setSurround360Enabled(value: Boolean) {
+        surround360Enabled.value = value
+        prefs.edit().putBoolean(KEY_SURROUND_360, value).apply()
+    }
+
+    fun setPanorama360Enabled(value: Boolean) {
+        panorama360Enabled.value = value
+        prefs.edit().putBoolean(KEY_PANORAMA_360, value).apply()
     }
 
     fun setStereoWidthEnabled(value: Boolean) {
@@ -4092,19 +4114,40 @@ object AppSettings {
 
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
-        if (value) liquidGlassLegacy.value = false
+        if (value) {
+            liquidGlassLegacy.value = false
+            liquidGlassApple.value = false
+        }
         prefs.edit()
             .putBoolean(KEY_LIQUID_GLASS, value)
             .putBoolean(KEY_LIQUID_GLASS_LEGACY, if (value) false else liquidGlassLegacy.value)
+            .putBoolean(KEY_LIQUID_GLASS_APPLE, if (value) false else liquidGlassApple.value)
             .apply()
     }
 
     fun setLegacyLiquidGlass(value: Boolean) {
         liquidGlassLegacy.value = value
-        if (value) liquidGlass.value = false
+        if (value) {
+            liquidGlass.value = false
+            liquidGlassApple.value = false
+        }
         prefs.edit()
             .putBoolean(KEY_LIQUID_GLASS_LEGACY, value)
             .putBoolean(KEY_LIQUID_GLASS, if (value) false else liquidGlass.value)
+            .putBoolean(KEY_LIQUID_GLASS_APPLE, if (value) false else liquidGlassApple.value)
+            .apply()
+    }
+
+    fun setAppleLiquidGlass(value: Boolean) {
+        liquidGlassApple.value = value
+        if (value) {
+            liquidGlass.value = false
+            liquidGlassLegacy.value = false
+        }
+        prefs.edit()
+            .putBoolean(KEY_LIQUID_GLASS_APPLE, value)
+            .putBoolean(KEY_LIQUID_GLASS, if (value) false else liquidGlass.value)
+            .putBoolean(KEY_LIQUID_GLASS_LEGACY, if (value) false else liquidGlassLegacy.value)
             .apply()
     }
 
@@ -4116,6 +4159,11 @@ object AppSettings {
     fun setShowSpectrumAnalyzer(value: Boolean) {
         showSpectrumAnalyzer.value = value
         prefs.edit().putBoolean(KEY_SPECTRUM_ANALYZER, value).apply()
+    }
+
+    fun setMilkDropVisualizerEnabled(value: Boolean) {
+        milkDropVisualizerEnabled.value = value
+        prefs.edit().putBoolean(KEY_MILKDROP_VISUALIZER, value).apply()
     }
 
     fun setClassicNavBar(value: Boolean) {
@@ -6725,6 +6773,8 @@ object AppSettings {
     private const val KEY_DIRAC_AUDIO_ENABLED = "dirac_audio_enabled"
     private const val KEY_DIRAC_AUDIO_PRESET = "dirac_audio_preset"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
+    private const val KEY_SURROUND_360 = "surround_360_enabled"
+    private const val KEY_PANORAMA_360 = "panorama_360_enabled"
     private const val KEY_STEREO_WIDTH_ENABLED = "stereo_width_enabled"
     private const val KEY_STEREO_WIDTH_PERCENT = "stereo_width_percent"
     private const val KEY_SPEED = "playback_speed"
@@ -6889,8 +6939,10 @@ object AppSettings {
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_LIQUID_GLASS_LEGACY = "liquid_glass_legacy"
+    private const val KEY_LIQUID_GLASS_APPLE = "liquid_glass_apple"
     private const val KEY_ANALOG_DIGITAL_PEAK_METER = "show_analog_digital_peak_meter"
     private const val KEY_SPECTRUM_ANALYZER = "show_spectrum_analyzer"
+    private const val KEY_MILKDROP_VISUALIZER = "milkdrop_visualizer_enabled"
     private const val KEY_CLASSIC_NAV_BAR = "classic_nav_bar"
     private const val KEY_SETTINGS_HIERARCHICAL_NAVIGATION = "settings_hierarchical_navigation"
     private const val KEY_SETTINGS_BITCHORD_CATEGORY_STYLE = "settings_bitchord_category_style"

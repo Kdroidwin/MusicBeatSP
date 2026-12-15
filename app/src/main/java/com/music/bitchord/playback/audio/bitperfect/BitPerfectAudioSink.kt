@@ -152,7 +152,8 @@ internal class BitPerfectAudioSink(private val outputs: BitPerfectOutputs) : Aud
         if (buffer !== currentInput) {
             currentInput = buffer
             val capturePeak = com.music.bitchord.data.settings.AppSettings.showAnalogDigitalPeakMeter.value
-            val captureSpectrum = com.music.bitchord.data.settings.AppSettings.showSpectrumAnalyzer.value
+            val captureSpectrum = com.music.bitchord.data.settings.AppSettings.showSpectrumAnalyzer.value ||
+                com.music.bitchord.data.settings.AppSettings.milkDropVisualizerEnabled.value
             if (capturePeak || captureSpectrum) {
                 visualizationAnalyzer.process(
                     input = buffer.duplicate(),

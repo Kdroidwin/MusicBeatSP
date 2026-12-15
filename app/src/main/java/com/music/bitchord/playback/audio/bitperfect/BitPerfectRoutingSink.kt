@@ -261,7 +261,7 @@ internal class BitPerfectRoutingSink(
         if (buffer !== normalInput) {
             normalInput = buffer
             val capturePeak = AppSettings.showAnalogDigitalPeakMeter.value
-            val captureSpectrum = AppSettings.showSpectrumAnalyzer.value
+            val captureSpectrum = AppSettings.showSpectrumAnalyzer.value || AppSettings.milkDropVisualizerEnabled.value
             val format = lastConfig?.format
             if ((capturePeak || captureSpectrum) && format?.sampleMimeType == MimeTypes.AUDIO_RAW) {
                 visualizationAnalyzer.process(

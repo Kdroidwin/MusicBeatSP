@@ -42,9 +42,10 @@ import kotlin.math.sin
 internal fun AudioVisualizationPanel(
     showPeakMeter: Boolean,
     showSpectrum: Boolean,
+    showMilkDrop: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    if (!showPeakMeter && !showSpectrum) return
+    if (!showPeakMeter && !showSpectrum && !showMilkDrop) return
     var frame by remember { mutableStateOf(AudioVisualizationData.current()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -71,6 +72,12 @@ internal fun AudioVisualizationPanel(
             .padding(horizontal = 12.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        if (showMilkDrop) {
+            MilkDropVisualizerCanvas(
+                modifier = Modifier.fillMaxWidth().height(136.dp),
+                opacity = 0.92f,
+            )
+        }
         if (showPeakMeter) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
