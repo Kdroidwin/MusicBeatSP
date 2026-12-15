@@ -29,11 +29,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -126,6 +131,7 @@ fun GlassNavBar(
     hazeState: HazeState? = null,
     queue: List<Song> = emptyList(),
 ) {
+    val appleStyle = LocalAppleLiquidGlassEnabled.current
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val isDark = isSystemInDarkTheme()
     val borderColor = if (isDark) GLASS_EDGE_COLOR else Color.Black.copy(alpha = 0.08f)
@@ -265,11 +271,19 @@ fun GlassNavBar(
     FloatingTabBar(
         selectedTabKey = selectedIndex,
         scrollConnection = scrollConnection,
-        modifier = modifier
-            .navigationBarsPadding()
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = 2.dp)
-            .fillMaxWidth(),
+        modifier = if (appleStyle) {
+            modifier
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets(bottom = APPLE_GESTURE_INSET)))
+                .padding(horizontal = APPLE_NAV_BAR_GUTTER)
+                .padding(bottom = APPLE_NAV_BAR_LIFT)
+                .fillMaxWidth()
+        } else {
+            modifier
+                .navigationBarsPadding()
+                .padding(horizontal = PAGE_GUTTER)
+                .padding(bottom = 2.dp)
+                .fillMaxWidth()
+        },
         tabBarContentModifier = navigationSurfaceModifier,
         inlineAccessory = song?.let { current ->
             { accessoryModifier, _ ->
@@ -330,14 +344,27 @@ fun GlassNavBar(
         // way the plain bar's do, so a per-tab horizontal padding would only
         // inset the ripple.
         sizes = FloatingTabBarDefaults.sizes(
-            tabBarContentPadding = PaddingValues(PILL_INSET),
-            tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
+            tabBarContentPadding = PaddingValues(if (appleStyle) APPLE_PILL_INSET else PILL_INSET),
+            tabExpandedContentPadding = PaddingValues(
+                vertical = if (appleStyle) APPLE_TAB_VERTICAL_PADDING else TAB_VERTICAL_PADDING,
+            ),
+            inlineComponentSpacing = if (appleStyle) APPLE_INLINE_SPACING else 8.dp,
+            inlineBarPadding = if (appleStyle) {
+                PaddingValues(
+                    start = APPLE_INLINE_GUTTER - APPLE_NAV_BAR_GUTTER,
+                    end = APPLE_INLINE_GUTTER - APPLE_NAV_BAR_GUTTER,
+                    bottom = APPLE_INLINE_LIFT,
+                )
+            } else {
+                PaddingValues()
+            },
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor, hideNavigationBarLabels) {
-            listOf(selectedIndex, tabs, contentColor, hideNavigationBarLabels)
+        contentKey = remember(selectedIndex, tabs, contentColor, hideNavigationBarLabels, appleStyle) {
+            listOf(selectedIndex, tabs, contentColor, hideNavigationBarLabels, appleStyle)
         },
+        mergeStandaloneWhenExpanded = appleStyle,
     ) {
         tabs.forEachIndexed { index, tab ->
             val isSelected = index == selectedIndex
@@ -346,51 +373,68 @@ fun GlassNavBar(
                 if (!isSelected) haptics.play(Haptic.Select)
                 currentOnTabSelected(index)
             }
+            val icon = @Composable {
+                Icon(
+                    imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+                    contentDescription = tab.label,
+                    tint = tint,
+                    modifier = Modifier.size(if (appleStyle) APPLE_TAB_ICON_SIZE else 25.dp),
+                )
+            }
+            val title = @Composable {
+                if (!hideNavigationBarLabels) {
+                    Text(
+                        text = tab.label,
+                        style = if (appleStyle) {
+                            MaterialTheme.typography.labelSmall.copy(
+                                fontSize = APPLE_TAB_LABEL_SIZE,
+                                letterSpacing = APPLE_TAB_LABEL_TRACKING,
+                            )
+                        } else {
+                            MaterialTheme.typography.labelSmall
+                        },
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(
+                            top = if (appleStyle) APPLE_TAB_ICON_LABEL_GAP else TAB_ICON_LABEL_GAP,
+                        ),
+                    )
+                }
+            }
             if (index == standaloneIndex) {
                 standaloneTab(
                     key = index,
-                    icon = {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(25.dp),
-                        )
-                    },
+                    icon = icon,
                     onClick = onClick,
+                    title = title,
                 )
             } else {
                 tab(
                     key = index,
-                    icon = {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(25.dp),
-                        )
-                    },
-                    title = {
-                        if (!hideNavigationBarLabels) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = tint,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                // The library's Tab stacks the glyph and the label
-                                // with nothing between them; the plain bar spaces
-                                // them, and this is where that gap goes.
-                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                            )
-                        }
-                    },
+                    icon = icon,
+                    title = title,
                     onClick = onClick,
                 )
             }
         }
     }
 }
+
+// BitChord's Apple-style navigation geometry. Keep these local to GlassNavBar
+// so the classic and newer MusicBeat bars retain their existing dimensions.
+private val APPLE_NAV_BAR_GUTTER = 19.dp
+private val APPLE_NAV_BAR_LIFT = 6.dp
+private val APPLE_GESTURE_INSET = 15.dp
+private val APPLE_PILL_INSET = 4.dp
+private val APPLE_TAB_VERTICAL_PADDING = 6.5.dp
+private val APPLE_TAB_ICON_LABEL_GAP = 1.dp
+private val APPLE_TAB_ICON_SIZE = 28.dp
+private val APPLE_TAB_LABEL_SIZE = 10.sp
+private val APPLE_TAB_LABEL_TRACKING = 0.5.sp
+private val APPLE_INLINE_GUTTER = 28.dp
+private val APPLE_INLINE_SPACING = 14.dp
+private val APPLE_INLINE_LIFT = 7.dp
 
 /**
  * The now playing controls docked into [GlassNavBar] as its accessory.

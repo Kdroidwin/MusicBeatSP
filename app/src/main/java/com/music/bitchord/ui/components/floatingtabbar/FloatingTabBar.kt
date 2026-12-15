@@ -140,6 +140,7 @@ private val DefaultTabBarContentModifier: @Composable () -> Modifier = { Modifie
  * @param inlineAccessory the accessory composable that appears in inline state (e.g., compact media player)
  * @param expandedAccessory the accessory composable that appears in expanded state (e.g., full media player)
  * @param contentKey optional key that when changed retriggers the content lambda
+ * @param mergeStandaloneWhenExpanded fold the standalone tab into the expanded tab pill
  * @param content the content defining the tabs
  */
 @Composable
@@ -155,6 +156,7 @@ fun FloatingTabBar(
     sizes: FloatingTabBarSizes = FloatingTabBarDefaults.sizes(),
     elevations: FloatingTabBarElevations = FloatingTabBarDefaults.elevations(),
     contentKey: Any? = null,
+    mergeStandaloneWhenExpanded: Boolean = false,
     content: FloatingTabBarScope.() -> Unit
 ) {
     val scrollConnection = rememberFloatingTabBarScrollConnection(
@@ -178,6 +180,7 @@ fun FloatingTabBar(
         sizes = sizes,
         elevations = elevations,
         contentKey = contentKey,
+        mergeStandaloneWhenExpanded = mergeStandaloneWhenExpanded,
         content = content
     )
 }
@@ -197,6 +200,7 @@ fun FloatingTabBar(
  * @param inlineAccessory the accessory composable that appears in inline state (e.g., compact media player)
  * @param expandedAccessory the accessory composable that appears in expanded state (e.g., full media player)
  * @param contentKey optional key that when changed retriggers the content lambda
+ * @param mergeStandaloneWhenExpanded fold the standalone tab into the expanded tab pill
  * @param content the content defining the tabs
  */
 @Composable
@@ -212,6 +216,7 @@ fun FloatingTabBar(
     sizes: FloatingTabBarSizes = FloatingTabBarDefaults.sizes(),
     elevations: FloatingTabBarElevations = FloatingTabBarDefaults.elevations(),
     contentKey: Any? = null,
+    mergeStandaloneWhenExpanded: Boolean = false,
     content: FloatingTabBarScope.() -> Unit
 ) {
     val scope = remember(contentKey) { FloatingTabBarScopeImpl().apply { content() } }
@@ -256,6 +261,7 @@ fun FloatingTabBar(
                 ExpandedBar(
                     scope = scope,
                     selectedTabKey = selectedTabKey,
+                    mergeStandalone = mergeStandaloneWhenExpanded,
                     accessory = expandedAccessory,
                     isAccessoryShared = isAccessoryShared,
                     colors = colors,
@@ -417,12 +423,14 @@ interface FloatingTabBarScope {
      * @param icon Composable content for the tab icon
      * @param onClick Callback invoked when the tab is clicked
      * @param indication Optional indication provider for touch feedback, defaults to LocalIndication.current
+     * @param title Shown when the standalone tab is merged into the expanded pill
      */
     fun standaloneTab(
         key: Any,
         icon: @Composable () -> Unit,
         onClick: () -> Unit,
-        indication: (@Composable () -> Indication)? = { LocalIndication.current }
+        indication: (@Composable () -> Indication)? = { LocalIndication.current },
+        title: @Composable () -> Unit = {},
     )
 }
 
@@ -447,10 +455,11 @@ private fun SharedTransitionScope.InlineBar(
     // With an accessory the row spans the full width ([tab][accessory][standalone],
     // iOS 26 Apple Music style); without one, the cluster is packed and centered.
     Row(
-        horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
+        horizontalArrangement = Arrangement.spacedBy(sizes.inlineComponentSpacing),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .padding(sizes.inlineBarPadding)
             .then(if (accessory == null) Modifier.wrapContentWidth() else Modifier)
             .height(IntrinsicSize.Max)
     ) {
@@ -640,6 +649,7 @@ private fun SharedTransitionScope.InlineAccessory(
 private fun SharedTransitionScope.ExpandedBar(
     scope: FloatingTabBarScopeImpl,
     selectedTabKey: Any?,
+    mergeStandalone: Boolean,
     accessory: (@Composable SharedTransitionScope.(Modifier, AnimatedVisibilityScope) -> Unit)?,
     isAccessoryShared: Boolean,
     colors: FloatingTabBarColors,
@@ -649,8 +659,12 @@ private fun SharedTransitionScope.ExpandedBar(
     tabBarContentModifier: @Composable () -> Modifier,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
-    val standaloneTab = scope.standaloneTab
-    val hasTabGroup = scope.tabs.isNotEmpty()
+    val standaloneTab = scope.standaloneTab.takeUnless { mergeStandalone }
+    val pillTabs = scope.standaloneTab
+        ?.takeIf { mergeStandalone }
+        ?.let { scope.tabs + it }
+        ?: scope.tabs
+    val hasTabGroup = pillTabs.isNotEmpty()
 
     // The accessory spans the full width above the tab row; the tab pill and the
     // standalone tab are packed together and centered (iOS 26 style).
@@ -686,6 +700,7 @@ private fun SharedTransitionScope.ExpandedBar(
             if (hasTabGroup) {
                 ExpandedTabs(
                     scope = scope,
+                    tabs = pillTabs,
                     selectedTabKey = selectedTabKey,
                     shapes = shapes,
                     sizes = sizes,
@@ -755,6 +770,7 @@ private fun SharedTransitionScope.ExpandedAccessory(
 @Composable
 private fun SharedTransitionScope.ExpandedTabs(
     scope: FloatingTabBarScopeImpl,
+    tabs: List<FloatingTabBarTab>,
     selectedTabKey: Any?,
     shapes: FloatingTabBarShapes,
     sizes: FloatingTabBarSizes,
@@ -765,7 +781,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     tabBarContentModifier: @Composable () -> Modifier
 ) {
     val inlineTab = scope.getInlineTab(selectedTabKey)
-    val selectedIndex = scope.tabs.indexOfFirst { it.key == selectedTabKey }
+    val selectedIndex = tabs.indexOfFirst { it.key == selectedTabKey }
     val useBitChordGlass = LocalLiquidGlassEnabled.current &&
         !LocalLegacyLiquidGlassEnabled.current && isGlassSupported()
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -806,7 +822,7 @@ private fun SharedTransitionScope.ExpandedTabs(
             .then(tabBarContentModifier())
             .padding(sizes.tabBarContentPadding)
             .drawBehind {
-                val tabCount = scope.tabs.size
+                val tabCount = tabs.size
                 if (selectedIndex in 0 until tabCount) {
                     val spacingPx = sizes.tabSpacing.toPx()
                     val cellWidth = (size.width - spacingPx * (tabCount - 1)) / tabCount
@@ -824,7 +840,7 @@ private fun SharedTransitionScope.ExpandedTabs(
             }
             .animateContentSize()
     ) {
-        scope.tabs.forEach { tab ->
+        tabs.forEach { tab ->
             Tab(
                 icon = {
                     Box(
@@ -890,7 +906,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
-    val tabCount = scope.tabs.size
+    val tabCount = tabs.size
     val tabSpacingPx = with(density) { sizes.tabSpacing.toPx() }
     val tabWidthPx = if (rowSize.width > 0 && tabCount > 0) {
         (rowSize.width - tabSpacingPx * (tabCount - 1)) / tabCount
@@ -980,15 +996,15 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     if (!holding) return@detectHorizontalDragGestures
                                     holding = false
                                     val nextIndex = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, scope.tabs.lastIndex.toFloat()).roundToInt()
+                                        .coerceIn(0f, tabs.lastIndex.toFloat()).roundToInt()
                                     pill.release(nextIndex)
-                                    if (nextIndex != currentSelectedTabIndex) scope.tabs[nextIndex].onClick()
+                                    if (nextIndex != currentSelectedTabIndex) tabs[nextIndex].onClick()
                                 },
                                 onHorizontalDrag = { _, delta ->
                                     if (!holding) return@detectHorizontalDragGestures
                                     totalDrag += delta * direction
                                     val position = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, scope.tabs.lastIndex.toFloat())
+                                        .coerceIn(0f, tabs.lastIndex.toFloat())
                                     pill.dragTo(position)
                                     val approximateTab = position.roundToInt()
                                     if (approximateTab != lastHapticTab) {
@@ -999,7 +1015,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                             )
                         },
                 ) {
-                    scope.tabs.forEach { tab ->
+                    tabs.forEach { tab ->
                         val isSelected = tab.key == selectedTabKey
                         val iconScale by animateFloatAsState(
                             targetValue = if (isSelected) 1.08f else 1f,
@@ -1268,11 +1284,12 @@ private class FloatingTabBarScopeImpl : FloatingTabBarScope {
         key: Any,
         icon: @Composable () -> Unit,
         onClick: () -> Unit,
-        indication: (@Composable () -> Indication)?
+        indication: (@Composable () -> Indication)?,
+        title: @Composable () -> Unit,
     ) {
         standaloneTab = FloatingTabBarTab(
             key = key,
-            title = {},
+            title = title,
             icon = icon,
             onClick = onClick,
             indication = indication
@@ -1328,6 +1345,8 @@ data class FloatingTabBarSizes(
     val tabExpandedContentPadding: PaddingValues,
     val componentSpacing: Dp,
     val tabSpacing: Dp,
+    val inlineComponentSpacing: Dp = componentSpacing,
+    val inlineBarPadding: PaddingValues = PaddingValues(),
 )
 
 /**
@@ -1381,6 +1400,8 @@ object FloatingTabBarDefaults {
      * @param tabExpandedContentPadding the padding applied to tabs in expanded state
      * @param componentSpacing the spacing between components
      * @param tabSpacing the spacing between tabs in expanded state
+     * @param inlineComponentSpacing the spacing between components in inline state
+     * @param inlineBarPadding padding around the inline row inside its available width
      */
     @Composable
     fun sizes(
@@ -1389,12 +1410,16 @@ object FloatingTabBarDefaults {
         tabExpandedContentPadding: PaddingValues = PaddingValues(vertical = 6.dp, horizontal = 20.dp),
         componentSpacing: Dp = 8.dp,
         tabSpacing: Dp = 0.dp,
+        inlineComponentSpacing: Dp = componentSpacing,
+        inlineBarPadding: PaddingValues = PaddingValues(),
     ): FloatingTabBarSizes = FloatingTabBarSizes(
         tabBarContentPadding = tabBarContentPadding,
         tabInlineContentPadding = tabInlineContentPadding,
         tabExpandedContentPadding = tabExpandedContentPadding,
         componentSpacing = componentSpacing,
         tabSpacing = tabSpacing,
+        inlineComponentSpacing = inlineComponentSpacing,
+        inlineBarPadding = inlineBarPadding,
     )
 
     /**

@@ -48,6 +48,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Use gapless playback and configurable crossfade, playback speed, and pitch controls.
 - Override silence skipping per track or playlist without changing the app-wide setting.
 - Adjust audio focus from level 0 to 4, control whether playback can start at zero volume, and apply ReplayGain metadata.
+- Choose standard ReplayGain leveling, attenuation only, or boost only, and scan local tracks for missing ReplayGain tags.
 - Optionally pause playback when the volume reaches zero.
 - Play CUE sheets as separate tracks when their referenced local audio is available.
 - Choose bit-perfect output on supported Android 14+ USB DAC paths. Optional parametric EQ and reverb default to off; equalizer profiles can be saved per output device.
@@ -55,6 +56,8 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Use high-precision parametric EQ with up to 64 filters per channel, shared Global filters and independent Left/Right filters, per-channel preamp, and peak, shelf, low-pass, high-pass, band-pass, notch, and all-pass filter types.
 - Save and select EQ presets, import or export supported EEL2 and Equalizer APO filter data, and retain EQ settings in app backup. Imported EEL files are parsed as data; scripts are not executed.
 - Enable Automix for analyzed, beat-aware transitions, or use regular crossfade. Automix and crossfade are mutually exclusive; choose an Efficient, Balanced, or Performance analysis mode.
+- Adjust stereo width from 0% to 200% with mid/side processing. It is off by default, supports stereo PCM, and is bypassed for bit-perfect output.
+- Optionally enable 360° Surround for a stereo-to-surround mix that can use Android's spatializer and supported headphone head tracking. 360° Panorama adds height cues and quiet room reflections. Both are off by default; headphones and a compatible spatializer are recommended.
 - Automix analyzes beats/downbeats and vocal activity on-device with `beat_this_int8.onnx` and `vocals_umxhq_int8.onnx`. Models can be downloaded into app storage or selected from an external folder; model weights are not bundled in the APK.
 - Optionally use SponsorBlock for YouTube-origin tracks to skip selected segments such as sponsor messages, self-promotion, intros, and outros. It is off by default, can color the matching seekbar ranges, and never submits local-only or other-source tracks.
 - Optionally enable the app's native DSEE HX software DSP for supported stereo WAV, FLAC, MP3, and AAC sources, including positively identified AAC streams. The native kernel is built for `arm64-v8a` and `x86_64`; unsupported codecs and bit-perfect playback bypass it, and output rates follow the selected route's reported capabilities. It is off by default and does not turn on a phone maker's system DSEE effect.
@@ -66,6 +69,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Optionally restart from the first queue item when playback reaches the end.
 - Customize Android media controls with a star favorite, a selectable Shuffle/Playlists/Lyrics/Queue action, or hide the app's custom actions while keeping standard playback controls.
 - Save named queue snapshots, switch between them, replace or remove them, and load their saved current track and position after a restart.
+- Save multiple playback-position bookmarks per track from the player menu, jump back to a saved position, and reorder or remove bookmarks.
 - Cast supported local tracks to Google Cast receivers on the local network.
 - View audio codec, sample rate, bit depth, bitrate, channels, and buffer information in Stats for Nerds.
 
@@ -79,6 +83,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Switch to the optional Walkman-style player with a centered cover and track information plus circular playback controls. Tune artwork and lyric transition animations independently from Reduce animation.
 - Choose whether portrait and landscape cover art keeps its original proportions in the player, album and playlist pages, and compact-player transitions.
 - Keep the floating tab bar or replace it with a popup navigation menu; customize tab order, visibility, labels, and the mini-player's swipe gestures.
+- Choose BitChord's Apple-style Liquid Glass navigation: the floating player and tabs use the upstream pill layout, Search joins the expanded tab pill, and the selected tab uses a refractive glass lens. The existing classic and other glass styles remain available.
 - Optionally use full-bleed artwork in the player and keep the cover at full size while playback is paused.
 - Use translucent frosted-glass surfaces for the queue manager, player details, and compact lyrics artwork area; each has its own setting.
 - Match the local track details sheet backdrop to the selected track's artwork.
@@ -87,6 +92,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Replace the main Settings gear with a three-dot overflow icon through a separate display option.
 - On wide screens, optionally show synchronized lyrics beside the player. This replaces the old left-side library pane only in this mode; the existing split layout remains available, and artwork taps are disabled only for the side-by-side lyrics mode.
 - Replace only the artwork area with lyrics while keeping playback controls, progress, volume, and player shortcuts visible.
+- Optionally render a MilkDrop-style audio-reactive visualizer behind the player controls; it is off by default.
 - Choose whether the favorite button appears beside the More menu, keep artwork full-size while paused, and open lyrics by tapping the cover.
 - Switch the player favorite glyph between a heart and a star.
 - Optionally show the artist detail page's Shuffle and library favorite actions in a translucent Liquid Glass style; enabled by default.
@@ -116,6 +122,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Reorder tracks in a playlist by dragging, select tracks in bulk, and adapt selection action contrast to the current surface.
 - Choose a custom image for a playlist cover, and use list or grid layouts with optional small album artwork in list view.
 - Browse listening history and most-played tracks. Search settings by name and include settings, playlist data, and saved queue snapshots in app backup and restore.
+- Review tag-edit history and restore a previous set of metadata values for a track.
 - Keep long playlist titles on one line by default, with user-entered line breaks preserved; playlist detail rows remain independently laid out.
 - Rip audio CDs with a compatible USB optical drive. Configure the available output format, destination, naming, and quality options; the CD source itself is 16-bit/44.1 kHz stereo.
 - Search MusicBrainz for track and release metadata from the tag editor.
