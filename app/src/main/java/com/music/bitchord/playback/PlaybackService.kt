@@ -6158,7 +6158,11 @@ class PlaybackService : MediaLibraryService() {
                     AppSettings.milkDropVisualizerEnabled,
                     AppSettings.surround360Enabled,
                     AppSettings.panorama360Enabled,
-                ) { milkDrop, surround, panorama -> !milkDrop && !surround && !panorama },
+                    AppSettings.stereoWidthEnabled,
+                    BitPerfectOutput.ready,
+                ) { milkDrop, surround, panorama, stereoWidth, bitPerfect ->
+                    !milkDrop && !surround && !panorama && (!stereoWidth || bitPerfect)
+                },
             ) { base, optionalPcmProcessing ->
                 base.first && base.second && optionalPcmProcessing
             }.distinctUntilChanged().collect { effectiveOffload ->
@@ -6495,7 +6499,8 @@ class PlaybackService : MediaLibraryService() {
             !AppSettings.showSpectrumAnalyzer.value &&
             !AppSettings.milkDropVisualizerEnabled.value &&
             !AppSettings.surround360Enabled.value &&
-            !AppSettings.panorama360Enabled.value
+            !AppSettings.panorama360Enabled.value &&
+            (!AppSettings.stereoWidthEnabled.value || BitPerfectOutput.ready.value)
         val preferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
             .setAudioOffloadMode(
                 if (enabled) TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
