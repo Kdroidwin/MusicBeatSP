@@ -197,13 +197,13 @@ fun ParametricEqControls(
                     .padding(start = 10.dp),
             ) {
                 Text(
-                    text = "高精度 PEQ / 左右独立EQ / EEL DSP",
+                    text = stringResource(R.string.parametric_eq),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "RootlessJamesDSP準拠 64-bit Biquad・L/R独立PEQ・チャンネルスワップ (アプリ内専用)",
+                    text = stringResource(R.string.parametric_eq_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

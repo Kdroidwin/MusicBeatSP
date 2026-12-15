@@ -168,6 +168,15 @@ fun EqualizerSheet(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
 
+            // Keep the software PEQ directly inside the Equalizer sheet and
+            // near its header so it is discoverable without scrolling past
+            // the device EQ presets and sliders.
+            ParametricEqControls(
+                config = parametricEqConfig,
+                presets = parametricEqPresets,
+                onConfigChange = AppSettings::setParametricEqConfig,
+            )
+
             OutlinedButton(
                 onClick = { showAutoEqDialog = true },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -259,12 +268,6 @@ fun EqualizerSheet(
 
             GlobalGraphicEqControls(
                 config = parametricEqConfig,
-                onConfigChange = AppSettings::setParametricEqConfig,
-            )
-
-            ParametricEqControls(
-                config = parametricEqConfig,
-                presets = parametricEqPresets,
                 onConfigChange = AppSettings::setParametricEqConfig,
             )
 
