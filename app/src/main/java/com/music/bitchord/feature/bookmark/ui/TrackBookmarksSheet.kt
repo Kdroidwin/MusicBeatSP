@@ -50,14 +50,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.feature.bookmark.data.TrackBookmark
 import com.music.bitchord.feature.bookmark.data.TrackBookmarkStore
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.ui.components.ArtworkBackdrop
-import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +75,18 @@ fun TrackBookmarksSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val palette = playerMenuPalette ?: rememberArtworkPalette(song.thumbnailUrl, artPx = CARD_ART_PX)
+    val palette = playerMenuPalette ?: rememberArtworkPalette(
+        song.thumbnailUrl,
+        dark = true,
+        artPx = ROW_ART_PX,
+    )
+    val frostedPlayerDetails by AppSettings.frostedPlayerDetails.collectAsStateWithLifecycle()
+    val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
+    val useArtworkBackdrop = playerMenuPalette != null || (frostedPlayerDetails && playerPopupsUseArtworkColor)
+    val foreground = if (useArtworkBackdrop) palette.onBackground else MaterialTheme.colorScheme.onSurface
+    val secondary = if (useArtworkBackdrop) palette.onBackgroundVariant else MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = if (useArtworkBackdrop) palette.accent else MaterialTheme.colorScheme.primary
+    val divider = if (useArtworkBackdrop) palette.divider else MaterialTheme.colorScheme.outlineVariant
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val positionMs = currentPosition.positionMs
     var bookmarks by remember(song.videoId, song.localUri, song.localPath) { mutableStateOf(emptyList<TrackBookmark>()) }
@@ -94,18 +104,20 @@ fun TrackBookmarksSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = sheetShape,
-        containerColor = Color.Transparent,
+        containerColor = if (useArtworkBackdrop) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 0.dp,
         dragHandle = null,
     ) {
         Box(Modifier.fillMaxWidth().clip(sheetShape)) {
-            ArtworkBackdrop(
-                palette = palette,
-                imageUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
-                modifier = Modifier.matchParentSize(),
-                washFraction = 0.75f,
-                artPx = CARD_ART_PX,
-            )
+            if (useArtworkBackdrop) {
+                ArtworkBackdrop(
+                    palette = palette,
+                    imageUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
+                    modifier = Modifier.matchParentSize(),
+                    washFraction = 0.75f,
+                    artPx = ROW_ART_PX,
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -125,7 +137,7 @@ fun TrackBookmarksSheet(
                             Modifier
                                 .size(width = 48.dp, height = 6.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(palette.onBackground.copy(alpha = 0.38f)),
+                                .background(foreground.copy(alpha = 0.38f)),
                         )
                     }
                 }
@@ -133,26 +145,26 @@ fun TrackBookmarksSheet(
                 text = stringResource(R.string.track_bookmarks),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = palette.onBackground,
+                color = foreground,
             )
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = palette.onBackground,
+                color = foreground,
             )
             Text(
                 text = song.artist,
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
+                color = secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 4.dp),
                 thickness = 0.5.dp,
-                color = palette.divider.copy(alpha = 0.5f),
+                color = divider.copy(alpha = 0.5f),
             )
             Row(
                 modifier = Modifier
@@ -167,7 +179,7 @@ fun TrackBookmarksSheet(
                     .padding(horizontal = 22.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val actionColor = if (isCurrentTrack) palette.accent else palette.onBackgroundVariant.copy(alpha = 0.55f)
+                val actionColor = if (isCurrentTrack) accent else secondary.copy(alpha = 0.55f)
                 Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(20.dp), tint = actionColor)
                 Spacer(Modifier.size(18.dp))
                 Text(
@@ -181,18 +193,20 @@ fun TrackBookmarksSheet(
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 4.dp),
                     thickness = 0.5.dp,
-                    color = palette.divider.copy(alpha = 0.5f),
+                    color = divider.copy(alpha = 0.5f),
                 )
                 Text(
                     text = stringResource(R.string.track_bookmark_list),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = palette.onBackground,
+                    color = foreground,
                 )
                 bookmarks.forEachIndexed { index, bookmark ->
                     BookmarkRow(
                         bookmark = bookmark,
-                        palette = palette,
+                        foreground = foreground,
+                        secondary = secondary,
+                        accent = accent,
                         first = index == 0,
                         last = index == bookmarks.lastIndex,
                         onJump = { onJumpToPosition(bookmark.positionMs) },
@@ -204,19 +218,19 @@ fun TrackBookmarksSheet(
                         onDelete = { mutate { TrackBookmarkStore.remove(context, song, bookmark.id) } },
                     )
                     if (index != bookmarks.lastIndex) {
-                        HorizontalDivider(color = palette.divider.copy(alpha = 0.5f))
+                        HorizontalDivider(color = divider.copy(alpha = 0.5f))
                     }
                 }
             } else {
                 Text(
                     text = stringResource(R.string.track_bookmark_empty),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onBackgroundVariant,
+                    color = secondary,
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.close), color = palette.accent)
+                Text(stringResource(R.string.close), color = accent)
             }
             Spacer(Modifier.height(4.dp))
             }
@@ -227,7 +241,9 @@ fun TrackBookmarksSheet(
 @Composable
 private fun BookmarkRow(
     bookmark: TrackBookmark,
-    palette: ArtworkPalette,
+    foreground: Color,
+    secondary: Color,
+    accent: Color,
     first: Boolean,
     last: Boolean,
     onJump: () -> Unit,
@@ -236,8 +252,7 @@ private fun BookmarkRow(
     onToggleHidden: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val tint = if (bookmark.hidden) palette.onBackgroundVariant.copy(alpha = 0.55f)
-        else palette.onBackground
+    val tint = if (bookmark.hidden) secondary.copy(alpha = 0.55f) else foreground
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onJump).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -247,7 +262,7 @@ private fun BookmarkRow(
             if (bookmark.hidden) Text(
                 stringResource(R.string.track_bookmark_hidden),
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.onBackgroundVariant,
+                color = secondary,
             )
         }
         IconButton(onClick = onMoveUp, enabled = !first) {
@@ -264,7 +279,7 @@ private fun BookmarkRow(
             )
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete), tint = palette.accent)
+            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete), tint = accent)
         }
     }
 }
