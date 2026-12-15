@@ -222,9 +222,20 @@ object TagLibWriter {
         fields: Set<TagField>? = null,
     ): Boolean = withContext(Dispatchers.IO) {
         try {
+            // Snapshot actual on-disk state, including the old cover, before
+            // opening the file for writing. A failed read must never block a
+            // valid tag edit; it only means that save cannot be undone later.
+            val historyBefore = try {
+                readTags(context, song, readArtwork = true, strict = true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (historyError: Exception) {
+                Log.w(TAG, "Could not snapshot old tags for ${song.videoId}", historyError)
+                null
+            }
             val pfd = openFileDescriptor(context, song, "rw") ?: return@withContext false
 
-            pfd.use { descriptor ->
+            val written = pfd.use { descriptor ->
                 val writeTextFields = fields == null || fields.any { it.propertyKey != null }
                 val shouldWriteMetadata = writeMetadata && writeTextFields
                 val currentMetadata = if (shouldWriteMetadata) {
@@ -306,6 +317,16 @@ object TagLibWriter {
 
                 propsOk && artworkOk
             }
+            if (written && historyBefore != null) {
+                try {
+                    TagChangeHistoryStore.record(context, song, historyBefore)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (historyError: Exception) {
+                    Log.w(TAG, "Could not save tag history for ${song.videoId}", historyError)
+                }
+            }
+            written
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (t: Throwable) {

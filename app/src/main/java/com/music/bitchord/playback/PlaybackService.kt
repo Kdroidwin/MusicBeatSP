@@ -236,6 +236,7 @@ private data class PlaybackAudioChain(
     val downmix: MultichannelDownmixAudioProcessor = MultichannelDownmixAudioProcessor(),
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
     val parametricEq: ParametricEqAudioProcessor = ParametricEqAudioProcessor(),
+    val stereoWidth: StereoWidthAudioProcessor = StereoWidthAudioProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val replayGain: ReplayGainAudioProcessor = ReplayGainAudioProcessor(),
     val resampler: ResamplerCutoffAudioProcessor = ResamplerCutoffAudioProcessor(),
@@ -2427,6 +2428,7 @@ class PlaybackService : MediaLibraryService() {
                 chain.downmix,
                 chain.spatial,
                 chain.parametricEq,
+                chain.stereoWidth,
                 chain.transition,
                 chain.replayGain,
                 chain.resampler,
@@ -5387,6 +5389,7 @@ class PlaybackService : MediaLibraryService() {
         downmix: MultichannelDownmixAudioProcessor,
         spatial: SpatialAudioProcessor,
         parametricEq: ParametricEqAudioProcessor,
+        stereoWidth: StereoWidthAudioProcessor,
         transition: TransitionFilterProcessor,
         replayGain: ReplayGainAudioProcessor,
         resamplerCutoff: ResamplerCutoffAudioProcessor,
@@ -5500,7 +5503,7 @@ class PlaybackService : MediaLibraryService() {
             )
             .setAudioProcessorChain(
                 FormatAwareAudioProcessorChain(
-                    arrayOf(downmix, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, spatial, transition, replayGain, darUpsampler),
+                    arrayOf(downmix, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, stereoWidth, spatial, transition, replayGain, darUpsampler),
                     FormatAwareSilenceSkippingAudioProcessor(
                         MIN_SILENCE_US,
                         SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,
@@ -5553,6 +5556,11 @@ class PlaybackService : MediaLibraryService() {
             bypassAll = bitPerfect,
         )
         chain.parametricEq.setTpdfDitherEnabled(AppSettings.tpdfDitherEnabled.value)
+        chain.stereoWidth.setConfig(
+            enabled = AppSettings.stereoWidthEnabled.value,
+            widthPercent = AppSettings.stereoWidthPercent.value,
+            bypassAll = bitPerfect,
+        )
         applyPlaybackParameters(player, bitPerfect)
         // Restore persisted shuffle and repeat states on startup.
         if (AppSettings.shuffleEnabled.value) {
@@ -6311,6 +6319,12 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.parametricEqConfig.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
+            AppSettings.stereoWidthEnabled.collect { updateAdvancedAudioEffects() }
+        }
+        scope.launch {
+            AppSettings.stereoWidthPercent.collect { updateAdvancedAudioEffects() }
+        }
+        scope.launch {
             AppSettings.parametricEqEnabled.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
@@ -6461,6 +6475,16 @@ class PlaybackService : MediaLibraryService() {
         val balance = AppSettings.equalizerBalance.value
         applyParametricEqToChain(activeAudioChain, player?.currentMediaItem, bitPerfect, balance)
         applyParametricEqToChain(spareAudioChain, spare?.currentMediaItem, bitPerfect, balance)
+        activeAudioChain.stereoWidth.setConfig(
+            AppSettings.stereoWidthEnabled.value,
+            AppSettings.stereoWidthPercent.value,
+            bitPerfect,
+        )
+        spareAudioChain.stereoWidth.setConfig(
+            AppSettings.stereoWidthEnabled.value,
+            AppSettings.stereoWidthPercent.value,
+            bitPerfect,
+        )
 
         val reverbEnabled = AppSettings.reverbEnabled.value && !bitPerfect
         val reverbAmount = AppSettings.reverbAmount.value

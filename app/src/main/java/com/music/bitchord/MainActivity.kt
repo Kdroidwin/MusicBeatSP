@@ -344,6 +344,7 @@ import com.music.bitchord.feature.localsongactions.ui.components.LocalAddToPlayl
 import com.music.bitchord.feature.localsongactions.ui.components.LocalArtistPickerSheet
 import com.music.bitchord.feature.localsongactions.ui.components.LocalSongActionsSheet
 import com.music.bitchord.feature.localsongactions.ui.components.LocalSongDetailsSheet
+import com.music.bitchord.feature.bookmark.ui.TrackBookmarksSheet
 import com.music.bitchord.feature.localsongactions.ui.components.AudioCutterSheet
 import com.music.bitchord.feature.tageditor.ui.TagEditorScreen
 import com.music.bitchord.feature.tageditor.ui.viewmodel.TagEditorViewModel
@@ -991,6 +992,7 @@ private fun BitChordApp(
     var showDownloadManager by remember { mutableStateOf(false) }
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showPlaybackTuning by remember { mutableStateOf(false) }
+    var bookmarkTarget by remember { mutableStateOf<Song?>(null) }
     var targetAlbumDrillDown by remember { mutableStateOf<String?>(null) }
     var targetArtistDrillDown by remember { mutableStateOf<String?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
@@ -5176,6 +5178,14 @@ private fun BitChordApp(
                             }
                         },
                         onGoToPlaylists = goToRegisteredPlaylists.takeIf { menuFromPlayer },
+                        onOpenBookmarks = if (menuFromPlayer) {
+                            {
+                                showAppleMenu = false
+                                songActions = null
+                                menuFromPlayer = false
+                                bookmarkTarget = song
+                            }
+                        } else null,
                         onAddToPlaylist = {
                             val isDeviceSong = song.isExternalPreview ||
                                 !song.localUri.isNullOrBlank() || !song.localPath.isNullOrBlank()
@@ -5361,9 +5371,33 @@ private fun BitChordApp(
                         }
                     } else null,
                     onGoToPlaylists = goToRegisteredPlaylists.takeIf { menuFromPlayer },
+                    onOpenBookmarks = if (menuFromPlayer) {
+                        {
+                            songActions = null
+                            menuFromPlayer = false
+                            bookmarkTarget = song
+                        }
+                    } else null,
                 )
                 }
             }
+        }
+
+        bookmarkTarget?.let { target ->
+            TrackBookmarksSheet(
+                song = target,
+                currentPosition = player.position,
+                durationMs = player.durationMs,
+                isCurrentTrack = player.song?.isSameTrackAs(target) == true,
+                onJumpToPosition = { positionMs ->
+                    if (player.song?.isSameTrackAs(target) == true) {
+                        controller?.seekTo(positionMs)
+                    } else {
+                        controller?.playSongs(listOf(target), 0, startPositionMs = positionMs)
+                    }
+                },
+                onDismiss = { bookmarkTarget = null },
+            )
         }
 
         folderTagEditorSongs?.let { (directSongs, songsWithSubfolders) ->

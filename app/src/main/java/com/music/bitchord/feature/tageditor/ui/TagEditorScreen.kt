@@ -7,16 +7,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,6 +147,7 @@ private fun TagEditorScreenContent(
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
+    val tagHistory by viewModel.tagHistory.collectAsStateWithLifecycle()
     val batch by viewModel.batch.collectAsStateWithLifecycle()
     val mixed by viewModel.mixed.collectAsStateWithLifecycle()
     val batchLoadFailed by viewModel.batchLoadFailed.collectAsStateWithLifecycle()
@@ -155,6 +163,7 @@ private fun TagEditorScreenContent(
     var showImageOptions by remember { mutableStateOf(false) }
     var showGenreDialog by remember { mutableStateOf(false) }
     var showMusicBrainzDialog by remember { mutableStateOf(false) }
+    var showTagHistory by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -302,6 +311,7 @@ private fun TagEditorScreenContent(
                         viewModel.searchMusicBrainz(song)
                     }
                 } else null,
+                onShowHistory = if (batch == null) ({ showTagHistory = true }) else null,
                 onResetTags = { viewModel.resetTags() },
             )
         },
@@ -370,6 +380,48 @@ private fun TagEditorScreenContent(
                 }
             }
         }
+    }
+
+    if (showTagHistory) {
+        AlertDialog(
+            onDismissRequest = { showTagHistory = false },
+            title = { Text(stringResource(R.string.tag_editor_history)) },
+            text = {
+                if (tagHistory.isEmpty()) {
+                    Text(stringResource(R.string.tag_editor_history_empty))
+                } else {
+                    Column(
+                        modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    ) {
+                        tagHistory.forEach { revision ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                Text(
+                                    android.text.format.DateFormat.format("yyyy/MM/dd HH:mm", java.util.Date(revision.savedAtMs)).toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    listOf(revision.tags.title, revision.tags.artist, revision.tags.album)
+                                        .filter(String::isNotBlank)
+                                        .joinToString(" · "),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                TextButton(
+                                    onClick = {
+                                        viewModel.restoreTagHistory(revision)
+                                        showTagHistory = false
+                                        Toast.makeText(context, R.string.tag_editor_history_restored, Toast.LENGTH_LONG).show()
+                                    },
+                                ) { Text(stringResource(R.string.tag_editor_history_restore)) }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTagHistory = false }) { Text(stringResource(R.string.close)) }
+            },
+        )
     }
 
     if (showImageOptions) {

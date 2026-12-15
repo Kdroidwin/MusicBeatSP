@@ -529,6 +529,7 @@ enum class PlayerDetailsAction {
     CHROMECAST,
     PLAYBACK_TUNING,
     SLEEP_TIMER,
+    BOOKMARKS,
     TAG_EDITOR,
     EDIT_LYRICS,
     DETAILS,
@@ -550,6 +551,7 @@ val DEFAULT_PLAYER_DETAILS_ACTION_ORDER = listOf(
     PlayerDetailsAction.CHROMECAST,
     PlayerDetailsAction.PLAYBACK_TUNING,
     PlayerDetailsAction.SLEEP_TIMER,
+    PlayerDetailsAction.BOOKMARKS,
     PlayerDetailsAction.TAG_EDITOR,
     PlayerDetailsAction.EDIT_LYRICS,
     PlayerDetailsAction.DETAILS,
@@ -811,6 +813,9 @@ object AppSettings {
      * us a stereo stream, so there's no Atmos-style source to render.
      */
     val spatialAudio = MutableStateFlow(false)
+    /** Independent mid/side stereo width control. Disabled by default; 100% is unity. */
+    val stereoWidthEnabled = MutableStateFlow(false)
+    val stereoWidthPercent = MutableStateFlow(100)
     /** In-app multichannel PCM to stereo downmix. Opt-in to preserve existing output. */
     val multichannelDownmixEnabled = MutableStateFlow(false)
     val multichannelDownmixPreampDb = MutableStateFlow(DownmixConfig.DEFAULT_PREAMP_DB)
@@ -2060,6 +2065,8 @@ object AppSettings {
         diracAudioEnabled.value = prefs.getBoolean(KEY_DIRAC_AUDIO_ENABLED, false)
         diracAudioPreset.value = prefs.getInt(KEY_DIRAC_AUDIO_PRESET, 0).coerceIn(0, 2)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
+        stereoWidthEnabled.value = prefs.getBoolean(KEY_STEREO_WIDTH_ENABLED, false)
+        stereoWidthPercent.value = prefs.getInt(KEY_STEREO_WIDTH_PERCENT, 100).coerceIn(0, 200)
         multichannelDownmixEnabled.value = prefs.getBoolean(KEY_MULTICHANNEL_DOWNMIX_ENABLED, false)
         multichannelDownmixPreampDb.value = prefs.getFloat(
             KEY_MULTICHANNEL_DOWNMIX_PREAMP_DB,
@@ -3205,6 +3212,17 @@ object AppSettings {
     fun setSpatialAudio(value: Boolean) {
         spatialAudio.value = value
         prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
+    }
+
+    fun setStereoWidthEnabled(value: Boolean) {
+        stereoWidthEnabled.value = value
+        prefs.edit().putBoolean(KEY_STEREO_WIDTH_ENABLED, value).apply()
+    }
+
+    fun setStereoWidthPercent(value: Int) {
+        val safeValue = value.coerceIn(0, 200)
+        stereoWidthPercent.value = safeValue
+        prefs.edit().putInt(KEY_STEREO_WIDTH_PERCENT, safeValue).apply()
     }
 
     fun setMultichannelDownmixEnabled(value: Boolean) {
@@ -6707,6 +6725,8 @@ object AppSettings {
     private const val KEY_DIRAC_AUDIO_ENABLED = "dirac_audio_enabled"
     private const val KEY_DIRAC_AUDIO_PRESET = "dirac_audio_preset"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
+    private const val KEY_STEREO_WIDTH_ENABLED = "stereo_width_enabled"
+    private const val KEY_STEREO_WIDTH_PERCENT = "stereo_width_percent"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_PITCH = "playback_pitch"
     private const val KEY_THEME = "theme_mode"

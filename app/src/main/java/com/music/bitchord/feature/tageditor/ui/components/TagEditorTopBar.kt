@@ -29,6 +29,7 @@ fun TagEditorTopBar(
     onBackClick: () -> Unit,
     onSearchOnlineImage: () -> Unit,
     onSearchMusicBrainz: (() -> Unit)? = null,
+    onShowHistory: (() -> Unit)? = null,
     onResetTags: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -68,6 +69,15 @@ fun TagEditorTopBar(
                             onClick = {
                                 menuOpen = false
                                 onSearchMusicBrainz()
+                            },
+                        )
+                    }
+                    if (onShowHistory != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.tag_editor_history)) },
+                            onClick = {
+                                menuOpen = false
+                                onShowHistory()
                             },
                         )
                     }

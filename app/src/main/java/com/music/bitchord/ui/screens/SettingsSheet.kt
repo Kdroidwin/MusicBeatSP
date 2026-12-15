@@ -644,7 +644,6 @@ private fun PlaybackAudioProcessingSettingsRows(
     onOpenEqualizer: () -> Unit,
 ) {
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
-    val parametricEqEnabled by AppSettings.parametricEqEnabled.collectAsStateWithLifecycle()
     val tpdfDitherEnabled by AppSettings.tpdfDitherEnabled.collectAsStateWithLifecycle()
     val channelSwapEnabled by AppSettings.channelSwapEnabled.collectAsStateWithLifecycle()
     val reverbEnabled by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
@@ -666,23 +665,6 @@ private fun PlaybackAudioProcessingSettingsRows(
             )
         },
         onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
-    )
-    RowDivider()
-    SettingsRow(
-        icon = Icons.Rounded.GraphicEq,
-        title = stringResource(R.string.parametric_eq),
-        subtitle = stringResource(R.string.parametric_eq_subtitle),
-        trailing = {
-            Switch(
-                checked = parametricEqEnabled,
-                onCheckedChange = AppSettings::setParametricEqEnabled,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
-        },
-        onClick = { AppSettings.setParametricEqEnabled(!parametricEqEnabled) },
     )
     RowDivider()
     SettingsRow(
@@ -3561,7 +3543,7 @@ fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.hide_lyrics_translation_progress), stringResource(R.string.hide_lyrics_translation_progress_subtitle), listOf("lyrics", "translation", "progress", "status", "歌詞", "翻訳", "進捗", "翻訳中"), hideLyricsTranslationProgress) { AppSettings.setHideLyricsTranslationProgress(!hideLyricsTranslationProgress) },
         compactLyricsSearchSourcesSearchEntry(compactLyricsSearchSources),
         SettingsSearchEntry(stringResource(R.string.spatial_audio), stringResource(R.string.spatial_audio_subtitle), listOf("spatial", "空間オーディオ"), spatialAudio) { AppSettings.setSpatialAudio(!spatialAudio) },
-        SettingsSearchEntry(stringResource(R.string.parametric_eq), stringResource(R.string.parametric_eq_subtitle), listOf("parametric", "equalizer", "frequency", "Q", "gain", "パラメトリック", "イコライザー", "周波数"), parametricEqEnabled) { AppSettings.setParametricEqEnabled(!parametricEqEnabled) },
+        SettingsSearchEntry(stringResource(R.string.parametric_eq), stringResource(R.string.parametric_eq_subtitle), listOf("parametric", "equalizer", "frequency", "Q", "gain", "パラメトリック", "イコライザー", "周波数"), parametricEqEnabled) { showEqualizerSheet = true },
         SettingsSearchEntry(stringResource(R.string.tpdf_dither), stringResource(R.string.tpdf_dither_subtitle), listOf("dither", "TPDF", "quantization", "PCM", "ディザー", "量子化", "音質"), tpdfDitherEnabled) { AppSettings.setTpdfDitherEnabled(!tpdfDitherEnabled) },
         SettingsSearchEntry(stringResource(R.string.channel_swap), stringResource(R.string.channel_swap_subtitle), listOf("channel swap", "swap channels", "stereo", "left", "right", "左右", "チャンネル", "反転"), channelSwapEnabled) { AppSettings.setChannelSwapEnabled(!channelSwapEnabled) },
         SettingsSearchEntry(stringResource(R.string.reverb), stringResource(R.string.reverb_subtitle), listOf("reverb", "room", "残響", "リバーブ"), reverbEnabled) { AppSettings.setReverbEnabled(!reverbEnabled) },
@@ -13125,6 +13107,7 @@ private fun PlayerDetailsAction.localizedLabel(): String = stringResource(
         PlayerDetailsAction.CHROMECAST -> R.string.chromecast
         PlayerDetailsAction.PLAYBACK_TUNING -> R.string.playback_tuning
         PlayerDetailsAction.SLEEP_TIMER -> R.string.sleep_timer
+        PlayerDetailsAction.BOOKMARKS -> R.string.track_bookmarks
         PlayerDetailsAction.TAG_EDITOR -> R.string.tag_editor
         PlayerDetailsAction.EDIT_LYRICS -> R.string.edit_lyrics
         PlayerDetailsAction.DETAILS -> R.string.details

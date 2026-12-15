@@ -30,6 +30,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -79,6 +80,8 @@ fun EqualizerSheet(
     val replayGainPreampDb by AppSettings.replayGainPreampDb.collectAsStateWithLifecycle()
     val replayGainPreventClipping by AppSettings.replayGainPreventClipping.collectAsStateWithLifecycle()
     val parametricEqConfig by AppSettings.parametricEqConfig.collectAsStateWithLifecycle()
+    val stereoWidthEnabled by AppSettings.stereoWidthEnabled.collectAsStateWithLifecycle()
+    val stereoWidthPercent by AppSettings.stereoWidthPercent.collectAsStateWithLifecycle()
     val parametricEqPresets by AppSettings.parametricEqPresets.collectAsStateWithLifecycle()
     val equalizerBalance by AppSettings.equalizerBalance.collectAsStateWithLifecycle()
     val bitPerfectPlayback by AppSettings.bitPerfectPlayback.collectAsStateWithLifecycle()
@@ -264,6 +267,53 @@ fun EqualizerSheet(
                 presets = parametricEqPresets,
                 onConfigChange = AppSettings::setParametricEqConfig,
             )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.stereo_width),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.stereo_width_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = stereoWidthEnabled,
+                            onCheckedChange = AppSettings::setStereoWidthEnabled,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                checkedBorderColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
+                    if (stereoWidthEnabled) {
+                        Text(
+                            text = stringResource(R.string.stereo_width_value, stereoWidthPercent),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Slider(
+                            value = stereoWidthPercent.toFloat(),
+                            onValueChange = { AppSettings.setStereoWidthPercent(it.toInt()) },
+                            valueRange = 0f..200f,
+                            steps = 19,
+                            enabled = !bitPerfectPlayback,
+                        )
+                    }
+                }
+            }
 
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),

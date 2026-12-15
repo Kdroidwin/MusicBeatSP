@@ -1292,6 +1292,58 @@ fun LocalMusicScreen(
     val barHeight = topBarHeight()
 
     Column(modifier = modifier.fillMaxSize()) {
+        // ── Tab row ──────────────────────────────────────────────────────────
+        val selectedTabIndex = displayedLocalTabs.indexOf(selectedTab).coerceAtLeast(0)
+        if (showTabRow) {
+            ScrollableTabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = pageBackgroundColor(),
+                contentColor = MaterialTheme.colorScheme.primary,
+                edgePadding = PAGE_GUTTER,
+                divider = {},
+                indicator = { tabPositions ->
+                    if (selectedTabIndex in tabPositions.indices) {
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
+                modifier = Modifier.padding(top = barHeight + 4.dp),
+            ) {
+                displayedLocalTabs.forEach { tab ->
+                    val (icon, label) = when (tab) {
+                        LOCAL_TAB_SONGS -> Icons.Rounded.MusicNote to stringResource(R.string.songs)
+                        LOCAL_TAB_ALBUMS -> Icons.Rounded.Album to stringResource(R.string.albums)
+                        LOCAL_TAB_ARTISTS -> Icons.Rounded.Person to stringResource(R.string.artists)
+                        LOCAL_TAB_FOLDERS -> Icons.Rounded.Folder to stringResource(R.string.folders)
+                        LOCAL_TAB_PLAYLISTS -> Icons.AutoMirrored.Rounded.QueueMusic to stringResource(R.string.playlists)
+                        LOCAL_TAB_ALBUM_ARTISTS -> BitChordIcons.AlbumArtist to stringResource(R.string.album_artists)
+                        LOCAL_TAB_GENRES -> Icons.Rounded.LocalOffer to stringResource(R.string.genres)
+                        LOCAL_TAB_COMPOSERS -> Icons.Rounded.MusicNote to stringResource(R.string.details_composer)
+                        LOCAL_TAB_YEARS -> Icons.Rounded.CalendarToday to stringResource(R.string.details_year)
+                        LOCAL_TAB_RECORD_LABELS -> Icons.Rounded.LocalOffer to stringResource(R.string.details_publisher)
+                        else -> Icons.Rounded.MusicNote to stringResource(R.string.songs)
+                    }
+                    val localTabKey = LocalLibraryTab.entries.firstOrNull { it.ordinal == tab }
+                        ?.let { "library:${it.name}" }
+                    val lucidePair = localTabKey
+                        ?.takeIf { it in lucideTabIcons }
+                        ?.let(BitChordIcons::lucideTabIconPair)
+                    LocalTab(
+                        icon = lucidePair?.first ?: icon,
+                        selectedIcon = lucidePair?.second ?: icon,
+                        label = label,
+                        selected = selectedTab == tab,
+                        onClick = {
+                            selectedTab = tab
+                            leaveDrillDown()
+                        },
+                    )
+                }
+            }
+        }
+
         // ── Search ───────────────────────────────────────────────────────────
         if (selectingSongs) {
             val selectableSongs = if (inDrillDown) sortedDrillDownSongs else sortedSongs
@@ -1347,65 +1399,12 @@ fun LocalMusicScreen(
                     selectedAlbumKeys = emptySet()
                 },
                 modifier = Modifier.padding(
-                    top = barHeight + TopBarContentGap,
-                    start = PAGE_GUTTER,
-                    end = PAGE_GUTTER,
+                    top = if (showTabRow) 0.dp else barHeight + TopBarContentGap,
                     bottom = 4.dp,
                 ),
             )
         }
 
-        // ── Tab row ──────────────────────────────────────────────────────────
-        val selectedTabIndex = displayedLocalTabs.indexOf(selectedTab).coerceAtLeast(0)
-        if (showTabRow) {
-            ScrollableTabRow(
-                selectedTabIndex = selectedTabIndex,
-                containerColor = pageBackgroundColor(),
-                contentColor = MaterialTheme.colorScheme.primary,
-                edgePadding = PAGE_GUTTER,
-                divider = {},
-                indicator = { tabPositions ->
-                    if (selectedTabIndex in tabPositions.indices) {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                },
-                modifier = Modifier.padding(top = if (selectingSongs) 0.dp else barHeight + 4.dp),
-            ) {
-                displayedLocalTabs.forEach { tab ->
-                    val (icon, label) = when (tab) {
-                        LOCAL_TAB_SONGS -> Icons.Rounded.MusicNote to stringResource(R.string.songs)
-                        LOCAL_TAB_ALBUMS -> Icons.Rounded.Album to stringResource(R.string.albums)
-                        LOCAL_TAB_ARTISTS -> Icons.Rounded.Person to stringResource(R.string.artists)
-                        LOCAL_TAB_FOLDERS -> Icons.Rounded.Folder to stringResource(R.string.folders)
-                        LOCAL_TAB_PLAYLISTS -> Icons.AutoMirrored.Rounded.QueueMusic to stringResource(R.string.playlists)
-                        LOCAL_TAB_ALBUM_ARTISTS -> BitChordIcons.AlbumArtist to stringResource(R.string.album_artists)
-                        LOCAL_TAB_GENRES -> Icons.Rounded.LocalOffer to stringResource(R.string.genres)
-                        LOCAL_TAB_COMPOSERS -> Icons.Rounded.MusicNote to stringResource(R.string.details_composer)
-                        LOCAL_TAB_YEARS -> Icons.Rounded.CalendarToday to stringResource(R.string.details_year)
-                        LOCAL_TAB_RECORD_LABELS -> Icons.Rounded.LocalOffer to stringResource(R.string.details_publisher)
-                        else -> Icons.Rounded.MusicNote to stringResource(R.string.songs)
-                    }
-                    val localTabKey = LocalLibraryTab.entries.firstOrNull { it.ordinal == tab }
-                        ?.let { "library:${it.name}" }
-                    val lucidePair = localTabKey
-                        ?.takeIf { it in lucideTabIcons }
-                        ?.let(BitChordIcons::lucideTabIconPair)
-                    LocalTab(
-                        icon = lucidePair?.first ?: icon,
-                        selectedIcon = lucidePair?.second ?: icon,
-                        label = label,
-                        selected = selectedTab == tab,
-                        onClick = {
-                            selectedTab = tab
-                            leaveDrillDown()
-                        },
-                    )
-                }
-            }
-        }
 
         val quickSearchHint = when (selectedTab) {
             LOCAL_TAB_SONGS -> stringResource(R.string.quick_search_song_titles)
@@ -1444,7 +1443,7 @@ fun LocalMusicScreen(
             isRefreshing = isRefreshing,
             onRefresh = { onRefresh?.invoke() },
             state = pullToRefreshState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             indicator = {
                 if (onRefresh != null) {
                     PullToRefreshDefaults.Indicator(
@@ -4135,50 +4134,48 @@ private fun DownloadSelectionBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 14.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TextButton(onClick = onSelectAll) {
-            Icon(
-                if (allSelected) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(3.dp))
-            Text(stringResource(if (allSelected) R.string.deselect_all else R.string.select_all))
-        }
+        val contentColor = MaterialTheme.colorScheme.onSurfaceVariant
         Text(
             text = "$count ${stringResource(R.string.selected)}",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            modifier = Modifier.padding(end = 4.dp),
             maxLines = 1,
         )
+        IconButton(onClick = onSelectAll) {
+            Icon(
+                if (allSelected) Icons.Rounded.CheckCircle else Icons.Rounded.Check,
+                contentDescription = stringResource(if (allSelected) R.string.deselect_all else R.string.select_all),
+                tint = contentColor,
+            )
+        }
+        IconButton(onClick = onAddToPlaylist, enabled = count > 0) {
+            Icon(Icons.Rounded.PlaylistAdd, contentDescription = stringResource(R.string.add_to_playlist), tint = contentColor)
+        }
         IconButton(onClick = onEditTags, enabled = count > 0) {
             Icon(
                 Icons.Rounded.Edit,
                 contentDescription = stringResource(R.string.selection_edit_tags),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+                tint = contentColor,
             )
         }
         IconButton(onClick = onChangeArtwork, enabled = count > 0) {
             Icon(
                 Icons.Rounded.Image,
                 contentDescription = stringResource(R.string.selection_change_artwork),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+                tint = contentColor,
             )
         }
         IconButton(onClick = onShare, enabled = count > 0) {
             Icon(
                 Icons.Rounded.Share,
                 contentDescription = stringResource(R.string.selection_share),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+                tint = contentColor,
             )
         }
         if (onEditArtist != null) {
@@ -4186,29 +4183,22 @@ private fun DownloadSelectionBar(
                 Icon(
                     Icons.Rounded.Edit,
                     contentDescription = stringResource(R.string.selection_edit_tags),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    tint = contentColor,
                 )
             }
-        }
-        TextButton(onClick = onAddToPlaylist, enabled = count > 0) {
-            Icon(Icons.Rounded.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.add_to_playlist))
         }
         if (showDelete) {
-            TextButton(onClick = onDelete, enabled = count > 0) {
+            IconButton(onClick = onDelete, enabled = count > 0) {
                 Icon(
                     Icons.Rounded.Delete,
-                    contentDescription = null,
-                    tint = Color(0xFFFF453A),
-                    modifier = Modifier.size(18.dp),
+                    contentDescription = stringResource(R.string.delete),
+                    tint = contentColor,
                 )
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.delete), color = Color(0xFFFF453A))
             }
         }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        IconButton(onClick = onCancel) {
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cancel), tint = contentColor)
+        }
     }
 }
 

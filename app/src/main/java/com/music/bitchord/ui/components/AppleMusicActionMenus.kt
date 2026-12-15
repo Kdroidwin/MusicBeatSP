@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -90,6 +91,7 @@ fun AppleMusicTrackActionsMenu(
     onOpenAlbum: () -> Unit,
     onOpenArtist: () -> Unit,
     onGoToPlaylists: (() -> Unit)? = null,
+    onOpenBookmarks: (() -> Unit)? = null,
     onAddToPlaylist: () -> Unit,
     onChangeArtistImage: (() -> Unit)?,
     onDownload: (() -> Unit)?,
@@ -181,6 +183,15 @@ fun AppleMusicTrackActionsMenu(
                                 icon = Icons.Rounded.Bedtime,
                                 onClick = { showingSleepTimer = true },
                             )
+                        }
+                        PlayerDetailsAction.BOOKMARKS -> if (showPlayerActions) {
+                            onOpenBookmarks?.let { openBookmarks ->
+                                IosMenuRow(
+                                    label = stringResource(R.string.track_bookmarks),
+                                    icon = Icons.Rounded.BookmarkAdd,
+                                    onClick = { onCloseMenu(); openBookmarks() },
+                                )
+                            }
                         }
                         PlayerDetailsAction.TAG_EDITOR -> MenuRow(R.string.tag_editor, Icons.Rounded.Edit, onCloseMenu, onTagEditor)
                         PlayerDetailsAction.EDIT_LYRICS -> MenuRow(R.string.edit_lyrics, Icons.AutoMirrored.Rounded.Notes, onCloseMenu, onEditLyrics)

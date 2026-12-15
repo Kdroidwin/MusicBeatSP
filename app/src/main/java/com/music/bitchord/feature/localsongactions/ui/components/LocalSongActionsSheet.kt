@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileDownload
@@ -107,6 +108,7 @@ fun LocalSongActionsSheet(
     onChangeArtistImage: (() -> Unit)? = null,
     onShareNowPlaying: (() -> Unit)? = null,
     onGoToPlaylists: (() -> Unit)? = null,
+    onOpenBookmarks: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val playerDetailsMenuSortStyle by AppSettings.playerDetailsMenuSortStyle.collectAsStateWithLifecycle()
@@ -379,6 +381,15 @@ fun LocalSongActionsSheet(
                                 value = sleepTimerStatus,
                                 onClick = { pickingSleepTimer = true },
                             )
+                            PlayerDetailsAction.BOOKMARKS -> if (showPlayerActions) {
+                                onOpenBookmarks?.let { openBookmarks ->
+                                    LocalSongActionItem(
+                                        icon = Icons.Rounded.BookmarkAdd,
+                                        label = stringResource(R.string.track_bookmarks),
+                                        onClick = openBookmarks,
+                                    )
+                                }
+                            }
                             PlayerDetailsAction.TAG_EDITOR -> LocalSongActionItem(
                                 icon = Icons.Rounded.Edit,
                                 label = stringResource(R.string.tag_editor),

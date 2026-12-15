@@ -11,6 +11,8 @@ import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.feature.tageditor.data.musicbrainz.MusicBrainzApi
 import com.music.bitchord.feature.tageditor.data.musicbrainz.MusicBrainzCandidate
 import com.music.bitchord.feature.tageditor.data.TagLibWriter
+import com.music.bitchord.feature.tageditor.data.TagChangeHistoryStore
+import com.music.bitchord.feature.tageditor.data.TagHistoryRevision
 import com.music.bitchord.feature.tageditor.domain.model.SongTagData
 import com.music.bitchord.feature.tageditor.domain.model.TagField
 import kotlinx.coroutines.CancellationException
@@ -71,6 +73,9 @@ class TagEditorViewModel(app: Application) : AndroidViewModel(app) {
     val musicBrainzSearch: StateFlow<MusicBrainzSearchState> = _musicBrainzSearch.asStateFlow()
     private var musicBrainzSearchJob: kotlinx.coroutines.Job? = null
 
+    private val _tagHistory = MutableStateFlow<List<TagHistoryRevision>>(emptyList())
+    val tagHistory: StateFlow<List<TagHistoryRevision>> = _tagHistory.asStateFlow()
+
     val includeSubfolders = MutableStateFlow(false)
     val toggledFields = MutableStateFlow<Set<TagField>>(emptySet())
 
@@ -88,6 +93,9 @@ class TagEditorViewModel(app: Application) : AndroidViewModel(app) {
                 val data = TagLibWriter.readTags(getApplication(), song)
                 initialTags = data
                 _tags.value = data
+                _tagHistory.value = withContext(Dispatchers.IO) {
+                    TagChangeHistoryStore.revisions(getApplication(), song)
+                }
             } finally {
                 _isLoading.value = false
             }
@@ -106,6 +114,7 @@ class TagEditorViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         _batch.value = FolderScope(direct, all)
+        _tagHistory.value = emptyList()
         // A folder-level edit should cover the folder tree the user selected.
         // The scope switch remains available when they want to limit changes
         // to files directly in that directory.
@@ -257,6 +266,13 @@ class TagEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetTags() {
         _tags.value = initialTags
+    }
+
+    fun restoreTagHistory(revision: TagHistoryRevision) {
+        _tags.value = revision.tags.copy(
+            artworkChanged = true,
+            artworkDeleted = revision.tags.artworkBitmap == null,
+        )
     }
 
     fun changedFields(): Set<TagField> = TagField.changed(initialTags, _tags.value)
