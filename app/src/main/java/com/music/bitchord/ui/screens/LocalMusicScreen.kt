@@ -1116,8 +1116,14 @@ fun LocalMusicScreen(
             sortLocalDetailSongs(drillDownSongs, selectedDrillDownSort, playStatsSnapshot)
         }
     }
+    // Keep the detail's content type separate from its artwork presentation.
+    // Albums opened from the Albums tab are album details even when the
+    // full-screen-art presentation flag is off; otherwise their track
+    // selection falls through to DownloadSelectionBar above the whole list
+    // instead of the inline toolbar immediately before the first track.
     val isAlbumDetail = inDrillDown && drillDownPlaylistId == null &&
-        !drillDownIsArtist && !drillDownShowsAlbums && drillDownFullScreenArtwork
+        !drillDownIsArtist && !drillDownShowsAlbums &&
+        (drillDownFullScreenArtwork || selectedTab == LOCAL_TAB_ALBUMS)
     val albumSelectionMode =
         (selectedAlbumKeys.isNotEmpty() &&
             ((!inDrillDown && selectedTab == LOCAL_TAB_ALBUMS) || (inDrillDown && drillDownShowsAlbums))) ||
