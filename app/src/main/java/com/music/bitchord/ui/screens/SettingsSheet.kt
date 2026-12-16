@@ -255,6 +255,7 @@ import com.music.bitchord.ui.components.PlaylistOrderDialog
 import com.music.bitchord.feature.localmusic.data.M3uImportException
 import com.music.bitchord.feature.localmusic.data.M3uImportFailure
 import com.music.bitchord.feature.localmusic.data.M3uPlaylistImporter
+import com.music.bitchord.feature.localmusic.data.M3uPlaylistArchiveExporter
 import com.music.bitchord.feature.localmusic.data.CueSheetImporter
 import com.music.bitchord.feature.localmusic.data.PreparedM3uImport
 import com.music.bitchord.feature.localmusic.data.MusicoletBackupImporter
@@ -9615,6 +9616,7 @@ fun SettingsScreen(
                 },
             )
             RowDivider()
+            M3uArchiveExportSettingsRow()
             SettingsRow(
                 icon = Icons.Rounded.FileDownload,
                 title = stringResource(R.string.import_data),
@@ -11423,6 +11425,44 @@ fun SettingsScreen(
     }
 
         }
+}
+
+@Composable
+private fun M3uArchiveExportSettingsRow() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var status by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { target ->
+        val destination = target ?: return@rememberLauncherForActivityResult
+        lifecycleOwner.lifecycleScope.launch {
+            status = runCatching { M3uPlaylistArchiveExporter.write(context, destination) }
+                .fold(
+                    onSuccess = { summary ->
+                        context.getString(
+                            R.string.m3u_archive_export_result,
+                            summary.playlists,
+                            summary.exportedTracks,
+                            summary.skippedTracks,
+                        )
+                    },
+                    onFailure = { error ->
+                        context.getString(
+                            R.string.m3u_archive_export_failed,
+                            error.message ?: context.getString(R.string.unknown_error),
+                        )
+                    },
+                )
+        }
+    }
+    SettingsRow(
+        icon = Icons.Rounded.FileUpload,
+        title = stringResource(R.string.m3u_archive_export_title),
+        subtitle = status ?: stringResource(R.string.m3u_archive_export_subtitle),
+        onClick = { picker.launch("MusicBeatSP_Playlists.zip") },
+    )
+    RowDivider()
 }
 
 @Composable

@@ -1176,6 +1176,10 @@
     <string name="export_m3u">M3Uとしてエクスポート</string>
     <string name="m3u_export_result">%1$d曲を書き出し、利用できない%2$d曲をスキップしました。</string>
     <string name="m3u_export_failed">M3Uプレイリストを書き出せませんでした。</string>
+    <string name="m3u_archive_export_title">プレイリストとお気に入りをM3U ZIPで書き出し</string>
+    <string name="m3u_archive_export_subtitle">すべてのプレイリストとお気に入りを1つのZIPに保存します。端末内に音源ファイルがない曲はスキップします。</string>
+    <string name="m3u_archive_export_result">プレイリスト%1$d件とお気に入りを含め、%2$d曲を書き出し、利用できない%3$d曲をスキップしました。</string>
+    <string name="m3u_archive_export_failed">M3U ZIPを作成できませんでした: %1$s</string>
     <string name="folders">フォルダー</string>
     <string name="radio">ラジオ</string>
     <string name="radio_station_list">ラジオ局</string>

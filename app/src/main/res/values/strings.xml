@@ -1313,6 +1313,10 @@
     <string name="export_m3u">Export as M3U</string>
     <string name="m3u_export_result">Exported %1$d tracks; skipped %2$d unavailable tracks.</string>
     <string name="m3u_export_failed">Could not export this playlist as M3U.</string>
+    <string name="m3u_archive_export_title">Export playlists and Favorites as M3U ZIP</string>
+    <string name="m3u_archive_export_subtitle">Save every playlist and Favorites as M3U files in one ZIP. Tracks without a local audio file are skipped.</string>
+    <string name="m3u_archive_export_result">Included %1$d playlists and Favorites; exported %2$d tracks and skipped %3$d unavailable tracks.</string>
+    <string name="m3u_archive_export_failed">Could not create the M3U ZIP: %1$s</string>
     <string name="folders">Folders</string>
     <string name="radio">Radio</string>
     <string name="radio_station_list">Radio stations</string>
