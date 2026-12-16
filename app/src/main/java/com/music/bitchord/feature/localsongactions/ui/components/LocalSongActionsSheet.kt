@@ -109,6 +109,7 @@ fun LocalSongActionsSheet(
     onShareNowPlaying: (() -> Unit)? = null,
     onGoToPlaylists: (() -> Unit)? = null,
     onOpenBookmarks: (() -> Unit)? = null,
+    onSeparateStems: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val playerDetailsMenuSortStyle by AppSettings.playerDetailsMenuSortStyle.collectAsStateWithLifecycle()
@@ -124,6 +125,7 @@ fun LocalSongActionsSheet(
     val frostedPlayerDetails by AppSettings.frostedPlayerDetails.collectAsStateWithLifecycle()
     val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
+    val vocalSeparationEnabled by AppSettings.vocalSeparationEnabled.collectAsStateWithLifecycle()
     val useArtworkBackdrop = playerMenuPalette != null || (
         frostedPlayerDetails && (showPlayerActions || song.localUri != null) &&
             (!showPlayerActions || playerPopupsUseArtworkColor)
@@ -418,6 +420,17 @@ fun LocalSongActionsSheet(
                                 )
                             }
                         }
+                    }
+                    if (
+                        vocalSeparationEnabled &&
+                        !song.localUri.isNullOrBlank() &&
+                        onSeparateStems != null
+                    ) {
+                        LocalSongActionItem(
+                            icon = Icons.Rounded.GraphicEq,
+                            label = stringResource(R.string.vocal_separation),
+                            onClick = onSeparateStems,
+                        )
                     }
                             Spacer(Modifier.height(8.dp))
                         }

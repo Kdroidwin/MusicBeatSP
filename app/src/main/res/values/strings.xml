@@ -381,6 +381,11 @@
     <string name="crossfade_value_precise">%1$s sec</string>
     <string name="automix">Automix [BETA]</string>
     <string name="automix_enabled_subtitle">Times and blends every transition from the tracks themselves. Turn it off if the phone gets hot or playback stutters.</string>
+    <string name="vocal_separation">Vocal separation</string>
+    <string name="vocal_separation_subtitle">Enable offline vocal and accompaniment export for local tracks. Uses the existing Open-Unmix model and may take time and storage.</string>
+    <string name="vocal_separation_progress">Separating stems… %1$d%%</string>
+    <string name="vocal_separation_saved">Vocal and instrumental WAV files were saved.</string>
+    <string name="vocal_separation_failed">Vocal separation failed.</string>
     <string name="automix_disabled_subtitle">Times and blends transitions automatically, without a slider. Performance may vary on slower devices.</string>
     <string name="automix_performance">Automix performance</string>
     <string name="automix_performance_subtitle">Sets how much CPU background analysis may use</string>

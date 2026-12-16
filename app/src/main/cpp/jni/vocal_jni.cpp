@@ -28,6 +28,7 @@
 
 #include <jni.h>
 
+#include <algorithm>
 #include <vector>
 
 #include "analyzer/vocal_spectrogram.h"
@@ -62,6 +63,43 @@ Java_com_music_bitchord_playback_smart_VocalSpectrogram_nativeCompute(
   if (produced > 0) {
     env->SetFloatArrayRegion(result, 0, produced, spectrogram.values.data());
   }
+  return result;
+}
+
+JNIEXPORT jfloatArray JNICALL
+Java_com_music_bitchord_playback_smart_VocalSpectrogram_nativeSeparate(
+    JNIEnv* env,
+    jclass /* clazz */,
+    jfloatArray left,
+    jfloatArray right,
+    jobject target_buffer,
+    jint frames) {
+  const jsize left_count = env->GetArrayLength(left);
+  const jsize right_count = env->GetArrayLength(right);
+  if (left_count <= 0 || left_count != right_count || frames <= 0) return env->NewFloatArray(0);
+
+  auto* target = static_cast<const float*>(env->GetDirectBufferAddress(target_buffer));
+  const jlong target_capacity = env->GetDirectBufferCapacity(target_buffer);
+  const jlong required = static_cast<jlong>(bitchord::smart::kVocalSpectrogramChannels) *
+      bitchord::smart::kVocalSpectrogramBins * 960;
+  if (target == nullptr || target_capacity < required) return env->NewFloatArray(0);
+
+  std::vector<std::vector<float>> channels(2);
+  channels[0].resize(static_cast<size_t>(left_count));
+  channels[1].resize(static_cast<size_t>(right_count));
+  env->GetFloatArrayRegion(left, 0, left_count, channels[0].data());
+  env->GetFloatArrayRegion(right, 0, right_count, channels[1].data());
+
+  const std::vector<float> separated = bitchord::smart::SeparateVocalAndInstrumental(
+      channels,
+      target,
+      static_cast<size_t>(frames),
+      960,
+      bitchord::smart::kVocalSpectrogramSampleRate);
+  const jsize produced = static_cast<jsize>(std::min<size_t>(separated.size(), 4ULL * left_count));
+  jfloatArray result = env->NewFloatArray(produced);
+  if (result == nullptr) return nullptr;
+  if (produced > 0) env->SetFloatArrayRegion(result, 0, produced, separated.data());
   return result;
 }
 

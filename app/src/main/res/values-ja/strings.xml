@@ -349,6 +349,11 @@
     <string name="crossfade_value_precise">%1$s秒</string>
     <string name="automix">オートミックス [BETA]</string>
     <string name="automix_enabled_subtitle">曲の特徴から切り替えのタイミングとブレンドを計算します。端末が熱くなったり再生が途切れたりする場合はオフにしてください。</string>
+    <string name="vocal_separation">ボーカル分離</string>
+    <string name="vocal_separation_subtitle">端末内の曲からボーカルと伴奏をオフラインで書き出します。既存のOpen-Unmixモデルを使い、処理に時間と空き容量が必要です。</string>
+    <string name="vocal_separation_progress">ボーカルを分離しています… %1$d%%</string>
+    <string name="vocal_separation_saved">ボーカルと伴奏をWAVで保存しました。</string>
+    <string name="vocal_separation_failed">ボーカル分離に失敗しました。</string>
     <string name="automix_disabled_subtitle">スライダーなしで切り替えのタイミングとブレンドを自動計算します。端末によっては再生性能が変わる場合があります。</string>
     <string name="automix_performance">Automix パフォーマンス</string>
     <string name="automix_performance_subtitle">バックグラウンド分析で使用するCPU量を設定します</string>

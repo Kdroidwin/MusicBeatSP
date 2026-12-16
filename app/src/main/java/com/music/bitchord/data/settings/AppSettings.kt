@@ -1193,6 +1193,8 @@ object AppSettings {
     val dsdPlaybackEnabled = MutableStateFlow(false)
     /** Converts selected local formats that Media3 cannot decode into disposable PCM WAV files. */
     val ffmpegUnsupportedAudioTranscodeEnabled = MutableStateFlow(true)
+    /** Enables the opt-in, offline vocal/accompaniment stem export action. */
+    val vocalSeparationEnabled = MutableStateFlow(false)
     /** Renders local and YouTube video frames in the app alongside the audio player. */
     val inAppVideoPlaybackEnabled = MutableStateFlow(false)
     /** Shows the explicit YouTube video/audio version switch; hidden unless requested. */
@@ -2457,6 +2459,7 @@ object AppSettings {
         hiddenPlayerDetailsActions.value = readHiddenPlayerDetailsActions()
         playerDetailsActionOrder.value = readPlayerDetailsActionOrder()
         audioCutterEnabled.value = prefs.getBoolean(KEY_AUDIO_CUTTER_ENABLED, false)
+        vocalSeparationEnabled.value = prefs.getBoolean(KEY_VOCAL_SEPARATION_ENABLED, false)
         artworkBackdropBlurDp.value = prefs.getFloat(KEY_ARTWORK_BACKDROP_BLUR_DP, 32f)
             .coerceIn(0f, MAX_PLAYER_ARTWORK_BLUR_DP)
         persistentLocalArtwork.value = prefs.getBoolean(KEY_PERSISTENT_LOCAL_ARTWORK, true)
@@ -4696,6 +4699,11 @@ object AppSettings {
     fun setAudioCutterEnabled(value: Boolean) {
         audioCutterEnabled.value = value
         prefs.edit().putBoolean(KEY_AUDIO_CUTTER_ENABLED, value).apply()
+    }
+
+    fun setVocalSeparationEnabled(value: Boolean) {
+        vocalSeparationEnabled.value = value
+        prefs.edit().putBoolean(KEY_VOCAL_SEPARATION_ENABLED, value).apply()
     }
 
     fun setArtworkBackdropBlurDp(value: Float) {
@@ -7065,6 +7073,7 @@ object AppSettings {
     private const val KEY_HIDDEN_PLAYER_DETAILS_ACTIONS = "hidden_player_details_actions"
     private const val KEY_PLAYER_DETAILS_ACTION_ORDER = "player_details_action_order"
     private const val KEY_AUDIO_CUTTER_ENABLED = "audio_cutter_enabled"
+    private const val KEY_VOCAL_SEPARATION_ENABLED = "vocal_separation_enabled"
     private const val KEY_ARTWORK_BACKDROP_BLUR_DP = "artwork_backdrop_blur_dp"
     private const val KEY_PERSISTENT_LOCAL_ARTWORK = "persistent_local_artwork"
     private const val KEY_REFRESH_PLAYLIST_TAGS_ON_PULL = "refresh_playlist_tags_on_pull"

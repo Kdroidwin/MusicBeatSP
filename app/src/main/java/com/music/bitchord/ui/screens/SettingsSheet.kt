@@ -2773,6 +2773,7 @@ fun SettingsScreen(
     val crossfadeSliderIndex = AppSettings.crossfadeSliderIndex(crossfadeDurationMs)
     val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
+    val vocalSeparationEnabled by AppSettings.vocalSeparationEnabled.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val diracAudioEnabled by AppSettings.diracAudioEnabled.collectAsStateWithLifecycle()
     val doubleTapToSeek by AppSettings.doubleTapToSeek.collectAsStateWithLifecycle()
@@ -3497,6 +3498,13 @@ fun SettingsScreen(
             keywords = listOf("automix", "performance", "cpu", "battery", "オートミックス", "パフォーマンス", "CPU", "電池"),
             valueLabel = automixPerformance.localizedLabel(),
             activate = { showAutomixPerformanceSheet = true },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.vocal_separation),
+            subtitle = stringResource(R.string.vocal_separation_subtitle),
+            keywords = listOf("vocal separation", "stems", "demucs", "open-unmix", "ボーカル分離", "伴奏", "ステム"),
+            checked = vocalSeparationEnabled,
+            activate = { AppSettings.setVocalSeparationEnabled(!vocalSeparationEnabled) },
         ),
         )
 
@@ -5824,6 +5832,23 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.automix_performance_subtitle),
                 value = automixPerformance.localizedLabel(),
                 onClick = { showAutomixPerformanceSheet = true },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.GraphicEq,
+                title = stringResource(R.string.vocal_separation),
+                subtitle = stringResource(R.string.vocal_separation_subtitle),
+                trailing = {
+                    Switch(
+                        checked = vocalSeparationEnabled,
+                        onCheckedChange = AppSettings::setVocalSeparationEnabled,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = { AppSettings.setVocalSeparationEnabled(!vocalSeparationEnabled) },
             )
             if (!smartFade) {
                 RowDivider()

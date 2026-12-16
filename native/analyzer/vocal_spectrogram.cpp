@@ -22,6 +22,7 @@
 
 #include "vocal_spectrogram.h"
 
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <vector>
@@ -56,6 +57,13 @@ void Fft(std::vector<std::complex<double>>& values) {
       }
     }
   }
+}
+
+void Ifft(std::vector<std::complex<double>>& values) {
+  for (auto& value : values) value = std::conj(value);
+  Fft(values);
+  const double scale = 1.0 / static_cast<double>(values.size());
+  for (auto& value : values) value = std::conj(value) * scale;
 }
 
 // Periodic Hann, matching torch.hann_window(periodic=True) -- the divisor is
@@ -129,6 +137,91 @@ VocalSpectrogram ComputeVocalSpectrogram(
         result.values[channel_base + bin * frames + frame] =
           static_cast<float>(std::abs(spectrum[bin]));
       }
+    }
+  }
+  return result;
+}
+
+std::vector<float> SeparateVocalAndInstrumental(
+  const std::vector<std::vector<float>>& channels,
+  const float* target,
+  size_t frames,
+  size_t model_frames,
+  double sample_rate
+) {
+  if (std::abs(sample_rate - kVocalSpectrogramSampleRate) > 1.0 ||
+      channels.size() != kVocalSpectrogramChannels || target == nullptr ||
+      frames == 0 || model_frames < frames) return {};
+  const size_t input_length = channels.front().size();
+  if (channels[1].size() != input_length || input_length <= kVocalSpectrogramFft / 2 + 1) return {};
+
+  const size_t pad = kVocalSpectrogramFft / 2;
+  const size_t bins = kVocalSpectrogramBins;
+  const auto window = HannWindow(kVocalSpectrogramFft);
+  std::vector<std::vector<double>> padded(kVocalSpectrogramChannels);
+  for (size_t channel = 0; channel < kVocalSpectrogramChannels; ++channel) {
+    auto& out = padded[channel];
+    const auto& in = channels[channel];
+    out.reserve(input_length + 2 * pad);
+    for (size_t index = pad; index >= 1; --index) out.push_back(in[index]);
+    out.insert(out.end(), in.begin(), in.end());
+    for (size_t index = 1; index <= pad; ++index) out.push_back(in[input_length - 1 - index]);
+  }
+
+  const size_t padded_length = padded.front().size();
+  const size_t available_frames = (padded_length - kVocalSpectrogramFft) / kVocalSpectrogramHop + 1;
+  if (frames > available_frames) return {};
+
+  std::vector<double> normalization(padded_length, 0.0);
+  std::vector<std::vector<double>> accumulated(4, std::vector<double>(padded_length, 0.0));
+  std::vector<std::complex<double>> spectrum(kVocalSpectrogramFft);
+  std::vector<std::complex<double>> vocal_spectrum(kVocalSpectrogramFft);
+  std::vector<std::complex<double>> instrumental_spectrum(kVocalSpectrogramFft);
+
+  for (size_t channel = 0; channel < kVocalSpectrogramChannels; ++channel) {
+    const auto& source = padded[channel];
+    for (size_t frame = 0; frame < frames; ++frame) {
+      const size_t start = frame * kVocalSpectrogramHop;
+      for (size_t index = 0; index < kVocalSpectrogramFft; ++index) {
+        spectrum[index] = std::complex<double>(source[start + index] * window[index], 0.0);
+      }
+      Fft(spectrum);
+
+      for (size_t bin = 0; bin < kVocalSpectrogramFft; ++bin) {
+        const size_t model_bin = bin <= kVocalSpectrogramFft / 2
+          ? bin : kVocalSpectrogramFft - bin;
+        const size_t target_index = (channel * bins + model_bin) * model_frames + frame;
+        const double magnitude = std::abs(spectrum[bin]);
+        const double estimated = std::max(0.0, static_cast<double>(target[target_index]));
+        // A soft ratio mask preserves the original phase, which lets the two
+        // inverse transforms sum back to the source rather than inventing phase.
+        const double mask = magnitude > 1e-8
+          ? std::clamp(estimated / magnitude, 0.0, 1.0) : 0.0;
+        vocal_spectrum[bin] = spectrum[bin] * mask;
+        instrumental_spectrum[bin] = spectrum[bin] - vocal_spectrum[bin];
+      }
+      Ifft(vocal_spectrum);
+      Ifft(instrumental_spectrum);
+
+      for (size_t index = 0; index < kVocalSpectrogramFft; ++index) {
+        const double synthesis_window = window[index];
+        accumulated[channel][start + index] += vocal_spectrum[index].real() * synthesis_window;
+        accumulated[2 + channel][start + index] += instrumental_spectrum[index].real() * synthesis_window;
+        if (channel == 0) normalization[start + index] += synthesis_window * synthesis_window;
+      }
+    }
+  }
+
+  std::vector<float> result(4 * input_length, 0.0f);
+  for (size_t channel = 0; channel < kVocalSpectrogramChannels; ++channel) {
+    for (size_t sample = 0; sample < input_length; ++sample) {
+      const size_t padded_index = sample + pad;
+      const double divisor = normalization[padded_index];
+      if (divisor <= 1e-12) continue;
+      result[channel * input_length + sample] = static_cast<float>(
+        accumulated[channel][padded_index] / divisor);
+      result[(2 + channel) * input_length + sample] = static_cast<float>(
+        accumulated[2 + channel][padded_index] / divisor);
     }
   }
   return result;

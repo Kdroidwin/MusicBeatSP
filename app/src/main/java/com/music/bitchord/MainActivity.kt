@@ -120,6 +120,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlin.math.roundToInt
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Folder
@@ -130,6 +131,7 @@ import com.music.bitchord.feature.localmusic.ui.FolderBrowserScreen
 import com.music.bitchord.feature.localmusic.data.ZipAudioArchive
 import com.music.bitchord.feature.localmusic.data.ZipAudioEntry
 import com.music.bitchord.feature.localmusic.data.FolderNavigationRequests
+import com.music.bitchord.playback.smart.VocalSeparationProcessor
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -1009,6 +1011,9 @@ private fun BitChordApp(
     var targetAlbumDrillDown by remember { mutableStateOf<String?>(null) }
     var targetArtistDrillDown by remember { mutableStateOf<String?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
+    var vocalSeparationRunning by remember { mutableStateOf(false) }
+    var vocalSeparationProgress by remember { mutableFloatStateOf(0f) }
+    var vocalSeparationJob by remember { mutableStateOf<Job?>(null) }
     var folderTagEditorSongs by remember { mutableStateOf<Pair<List<Song>, List<Song>>?>(null) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -5391,9 +5396,63 @@ private fun BitChordApp(
                             bookmarkTarget = player.song ?: song
                         }
                     } else null,
+                    onSeparateStems = if (
+                        AppSettings.vocalSeparationEnabled.value &&
+                        runCatching {
+                            song.localUri?.let { Uri.parse(it).scheme in setOf("content", "file") } == true
+                        }.getOrDefault(false)
+                    ) {
+                        {
+                            songActions = null
+                            showLegacyActions = false
+                            vocalSeparationProgress = 0f
+                            vocalSeparationRunning = true
+                            vocalSeparationJob?.cancel()
+                            vocalSeparationJob = scope.launch {
+                                try {
+                                    VocalSeparationProcessor.separate(
+                                        context = context,
+                                        sourceUri = Uri.parse(song.localUri.orEmpty()),
+                                        title = song.title,
+                                    ) { progress -> vocalSeparationProgress = progress }
+                                    Toast.makeText(context, R.string.vocal_separation_saved, Toast.LENGTH_LONG).show()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    val message = failure.localizedMessage
+                                        ?: context.getString(R.string.vocal_separation_failed)
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                } finally {
+                                    vocalSeparationRunning = false
+                                    vocalSeparationJob = null
+                                }
+                            }
+                        }
+                    } else null,
                 )
                 }
             }
+        }
+
+        if (vocalSeparationRunning) {
+            AlertDialog(
+                onDismissRequest = { vocalSeparationJob?.cancel() },
+                title = { Text(stringResource(R.string.vocal_separation)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.vocal_separation_progress, (vocalSeparationProgress * 100).roundToInt()))
+                        LinearProgressIndicator(
+                            progress = { vocalSeparationProgress.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { vocalSeparationJob?.cancel() }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
         }
 
         bookmarkTarget?.let { target ->

@@ -76,4 +76,18 @@ VocalSpectrogram ComputeVocalSpectrogram(
   double sample_rate
 );
 
+/**
+ * Reconstructs vocal and instrumental stereo stems from the mix and the
+ * open-unmix vocals magnitude estimate. Output layout is [stem][channel][sample]
+ * in this order: vocal L, vocal R, instrumental L, instrumental R.
+ * `target` is the model's [channel][bin][model_frames] magnitude tensor.
+ */
+std::vector<float> SeparateVocalAndInstrumental(
+  const std::vector<std::vector<float>>& channels,
+  const float* target,
+  size_t frames,
+  size_t model_frames,
+  double sample_rate
+);
+
 }  // namespace bitchord::smart
