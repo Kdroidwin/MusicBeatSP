@@ -1351,6 +1351,14 @@ object AppSettings {
     val replayGainPreampDb = MutableStateFlow(0f)
     val replayGainPreventClipping = MutableStateFlow(true)
 
+    /** Independently normalizes local tracks toward a BS.1770 integrated LUFS target. */
+    val ebuR128Enabled = MutableStateFlow(false)
+    val ebuR128TargetLufs = MutableStateFlow(-14f)
+
+    /** User selected, app-private FIR impulse response for the optional convolution stage. */
+    val convolutionEqEnabled = MutableStateFlow(false)
+    val convolutionEqImpulseName = MutableStateFlow("")
+
     /** Adds a bounded, clipping-limited gain stage to decoded PCM. Disabled by default. */
     val volumeBoostEnabled = MutableStateFlow(false)
     val volumeBoostDb = MutableStateFlow(6f)
@@ -2536,6 +2544,10 @@ object AppSettings {
         }.getOrDefault(ReplayGainLevelingMode.STANDARD)
         replayGainPreampDb.value = prefs.getFloat(KEY_REPLAYGAIN_PREAMP_DB, 0f).coerceIn(-12f, 12f)
         replayGainPreventClipping.value = prefs.getBoolean(KEY_REPLAYGAIN_PREVENT_CLIPPING, true)
+        ebuR128Enabled.value = prefs.getBoolean(KEY_EBU_R128_ENABLED, false)
+        ebuR128TargetLufs.value = prefs.getFloat(KEY_EBU_R128_TARGET_LUFS, -14f).coerceIn(-23f, -9f)
+        convolutionEqEnabled.value = prefs.getBoolean(KEY_CONVOLUTION_EQ_ENABLED, false)
+        convolutionEqImpulseName.value = prefs.getString(KEY_CONVOLUTION_EQ_IMPULSE_NAME, "").orEmpty()
         volumeBoostEnabled.value = prefs.getBoolean(KEY_VOLUME_BOOST_ENABLED, false)
         volumeBoostDb.value = prefs.getFloat(KEY_VOLUME_BOOST_DB, 6f).coerceIn(0f, 12f)
         widgetOpacity.value = prefs.getFloat(
@@ -5048,6 +5060,33 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_REPLAYGAIN_ENABLED, value).apply()
     }
 
+    fun setEbuR128Enabled(value: Boolean) {
+        ebuR128Enabled.value = value
+        prefs.edit().putBoolean(KEY_EBU_R128_ENABLED, value).apply()
+    }
+
+    fun setEbuR128TargetLufs(value: Float) {
+        val normalized = value.takeIf(Float::isFinite)?.coerceIn(-23f, -9f) ?: -14f
+        ebuR128TargetLufs.value = normalized
+        prefs.edit().putFloat(KEY_EBU_R128_TARGET_LUFS, normalized).apply()
+    }
+
+    fun setConvolutionEqEnabled(value: Boolean) {
+        val enabled = value && convolutionEqImpulseName.value.isNotBlank()
+        convolutionEqEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_CONVOLUTION_EQ_ENABLED, enabled).apply()
+    }
+
+    fun setConvolutionEqImpulseName(value: String) {
+        val safeName = value.trim().take(120)
+        convolutionEqImpulseName.value = safeName
+        if (safeName.isBlank()) convolutionEqEnabled.value = false
+        prefs.edit()
+            .putString(KEY_CONVOLUTION_EQ_IMPULSE_NAME, safeName)
+            .putBoolean(KEY_CONVOLUTION_EQ_ENABLED, convolutionEqEnabled.value)
+            .apply()
+    }
+
     fun setReplayGainAlbumMode(value: Boolean) {
         replayGainAlbumMode.value = value
         prefs.edit().putBoolean(KEY_REPLAYGAIN_ALBUM_MODE, value).apply()
@@ -7082,6 +7121,10 @@ object AppSettings {
     private const val KEY_REPLAYGAIN_LEVELING_MODE = "replaygain_leveling_mode"
     private const val KEY_REPLAYGAIN_PREAMP_DB = "replaygain_preamp_db"
     private const val KEY_REPLAYGAIN_PREVENT_CLIPPING = "replaygain_prevent_clipping"
+    private const val KEY_EBU_R128_ENABLED = "ebu_r128_enabled"
+    private const val KEY_EBU_R128_TARGET_LUFS = "ebu_r128_target_lufs"
+    private const val KEY_CONVOLUTION_EQ_ENABLED = "convolution_eq_enabled"
+    private const val KEY_CONVOLUTION_EQ_IMPULSE_NAME = "convolution_eq_impulse_name"
     private const val KEY_VOLUME_BOOST_ENABLED = "volume_boost_enabled"
     private const val KEY_VOLUME_BOOST_DB = "volume_boost_db"
     private const val KEY_PILL_WIDGET_OPACITY = "pill_widget_opacity"

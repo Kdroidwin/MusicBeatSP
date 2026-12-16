@@ -237,6 +237,7 @@ private data class PlaybackAudioChain(
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
     val surround360: Surround360AudioProcessor = Surround360AudioProcessor(),
     val parametricEq: ParametricEqAudioProcessor = ParametricEqAudioProcessor(),
+    val convolutionEq: ConvolutionEqAudioProcessor = ConvolutionEqAudioProcessor(),
     val stereoWidth: StereoWidthAudioProcessor = StereoWidthAudioProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val replayGain: ReplayGainAudioProcessor = ReplayGainAudioProcessor(),
@@ -2430,6 +2431,7 @@ class PlaybackService : MediaLibraryService() {
                 chain.spatial,
                 chain.surround360,
                 chain.parametricEq,
+                chain.convolutionEq,
                 chain.stereoWidth,
                 chain.transition,
                 chain.replayGain,
@@ -2495,6 +2497,8 @@ class PlaybackService : MediaLibraryService() {
             NerdStats.declaredFormat(item.mediaId)?.isDolbyAtmos == true
         val preventClipping = AppSettings.replayGainPreventClipping.value
         val levelingMode = AppSettings.replayGainLevelingMode.value
+        val ebuR128Enabled = AppSettings.ebuR128Enabled.value
+        val targetLufs = AppSettings.ebuR128TargetLufs.value
         chain.replayGain.gainDb = 0f
         chain.replayGain.preventClipping = preventClipping
         spareAudioEffectManager?.setAudioSessionId(
@@ -2507,7 +2511,7 @@ class PlaybackService : MediaLibraryService() {
         updateAudioEffectsEnabled()
 
         val song = item.toSong()
-        if (bitPerfect || !AppSettings.replayGainEnabled.value ||
+        if (bitPerfect || (!AppSettings.replayGainEnabled.value && !ebuR128Enabled) ||
             (song.localUri.isNullOrBlank() && song.localPath.isNullOrBlank())
         ) {
             spareReplayGainPendingMediaId = null
@@ -2515,14 +2519,24 @@ class PlaybackService : MediaLibraryService() {
         }
 
         spareReplayGainJob = scope.launch {
-            val gain = ReplayGainReader.readGainDb(
-                context = applicationContext,
-                song = song,
-                useAlbumGain = AppSettings.replayGainAlbumMode.value,
-                preampDb = AppSettings.replayGainPreampDb.value,
-                preventClipping = preventClipping,
-                levelingMode = levelingMode,
-            )
+            val gain = if (ebuR128Enabled) {
+                ReplayGainReader.readLufsGainDb(
+                    context = applicationContext,
+                    song = song,
+                    targetLufs = targetLufs,
+                    useAlbumGain = AppSettings.replayGainAlbumMode.value,
+                    preventClipping = preventClipping,
+                ) ?: 0f
+            } else {
+                ReplayGainReader.readGainDb(
+                    context = applicationContext,
+                    song = song,
+                    useAlbumGain = AppSettings.replayGainAlbumMode.value,
+                    preampDb = AppSettings.replayGainPreampDb.value,
+                    preventClipping = preventClipping,
+                    levelingMode = levelingMode,
+                )
+            }
             if (isActive && generation == spareReplayGainGeneration && spare === target &&
                 target.currentMediaItem?.mediaId == item.mediaId
             ) {
@@ -2738,6 +2752,8 @@ class PlaybackService : MediaLibraryService() {
         mediaId: String?,
         song: Song?,
         enabled: Boolean,
+        ebuR128Enabled: Boolean,
+        targetLufs: Float,
         bitPerfect: Boolean,
         albumMode: Boolean,
         preampDb: Float,
@@ -2748,6 +2764,8 @@ class PlaybackService : MediaLibraryService() {
         song?.localUri,
         song?.localPath,
         enabled,
+        ebuR128Enabled,
+        targetLufs,
         bitPerfect,
         albumMode,
         preampDb,
@@ -2783,7 +2801,9 @@ class PlaybackService : MediaLibraryService() {
     private fun adoptPreparedReplayGainForCurrentTrack(mediaItem: MediaItem?) {
         val song = mediaItem?.toSong()
         val mediaId = mediaItem?.mediaId
-        val enabled = AppSettings.replayGainEnabled.value
+        val ebuR128Enabled = AppSettings.ebuR128Enabled.value
+        val enabled = AppSettings.replayGainEnabled.value || ebuR128Enabled
+        val targetLufs = AppSettings.ebuR128TargetLufs.value
         val bitPerfect = BitPerfectOutput.ready.value
         val albumMode = AppSettings.replayGainAlbumMode.value
         val preampDb = AppSettings.replayGainPreampDb.value
@@ -2791,7 +2811,7 @@ class PlaybackService : MediaLibraryService() {
         val levelingMode = AppSettings.replayGainLevelingMode.value
         replayGainLookupJob?.cancel()
         replayGainConfigToken = replayGainConfigToken(
-            mediaId, song, enabled, bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
+            mediaId, song, enabled, ebuR128Enabled, targetLufs, bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
         )
         replayGainTrackKey = replayGainTrackKey(mediaId, song)
         replayGainPendingMediaId = null
@@ -2810,14 +2830,16 @@ class PlaybackService : MediaLibraryService() {
         val song = mediaItem?.toSong()
         val mediaId = mediaItem?.mediaId
         activeAudioChain.replayGain.normalizationMediaId = mediaId
-        val enabled = AppSettings.replayGainEnabled.value
+        val ebuR128Enabled = AppSettings.ebuR128Enabled.value
+        val enabled = AppSettings.replayGainEnabled.value || ebuR128Enabled
+        val targetLufs = AppSettings.ebuR128TargetLufs.value
         val bitPerfect = BitPerfectOutput.ready.value
         val albumMode = AppSettings.replayGainAlbumMode.value
         val preampDb = AppSettings.replayGainPreampDb.value
         val preventClipping = AppSettings.replayGainPreventClipping.value
         val levelingMode = AppSettings.replayGainLevelingMode.value
         val token = replayGainConfigToken(
-            mediaId, song, enabled, bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
+            mediaId, song, enabled, ebuR128Enabled, targetLufs, bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
         )
         val trackKey = replayGainTrackKey(mediaId, song)
         val trackChanged = trackKey != replayGainTrackKey
@@ -2891,14 +2913,24 @@ class PlaybackService : MediaLibraryService() {
 
         replayGainLookupJob = scope.launch {
             val gain = try {
-                ReplayGainReader.readGainDb(
-                    context = applicationContext,
-                    song = song,
-                    useAlbumGain = albumMode,
-                    preampDb = preampDb,
-                    preventClipping = preventClipping,
-                    levelingMode = levelingMode,
-                )
+                if (ebuR128Enabled) {
+                    ReplayGainReader.readLufsGainDb(
+                        context = applicationContext,
+                        song = song,
+                        targetLufs = targetLufs,
+                        useAlbumGain = albumMode,
+                        preventClipping = preventClipping,
+                    ) ?: 0f
+                } else {
+                    ReplayGainReader.readGainDb(
+                        context = applicationContext,
+                        song = song,
+                        useAlbumGain = albumMode,
+                        preampDb = preampDb,
+                        preventClipping = preventClipping,
+                        levelingMode = levelingMode,
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -5133,7 +5165,9 @@ class PlaybackService : MediaLibraryService() {
      * opens the next file.
      */
     private fun prefetchReplayGain(item: MediaItem, song: Song) {
-        if (!AppSettings.replayGainEnabled.value || BitPerfectOutput.ready.value ||
+        val ebuR128Enabled = AppSettings.ebuR128Enabled.value
+        val replayGainEnabled = AppSettings.replayGainEnabled.value
+        if ((!replayGainEnabled && !ebuR128Enabled) || BitPerfectOutput.ready.value ||
             (song.localUri.isNullOrBlank() && song.localPath.isNullOrBlank())
         ) return
 
@@ -5142,23 +5176,35 @@ class PlaybackService : MediaLibraryService() {
         val preampDb = AppSettings.replayGainPreampDb.value
         val preventClipping = AppSettings.replayGainPreventClipping.value
         val levelingMode = AppSettings.replayGainLevelingMode.value
+        val targetLufs = AppSettings.ebuR128TargetLufs.value
         val bitPerfect = BitPerfectOutput.ready.value
         val token = replayGainConfigToken(
-            mediaId, song, true, bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
+            mediaId, song, replayGainEnabled || ebuR128Enabled, ebuR128Enabled, targetLufs,
+            bitPerfect, albumMode, preampDb, preventClipping, levelingMode,
         )
         if (prefetchedReplayGain[mediaId]?.configToken == token) return
         if (replayGainPrefetchTokens.put(mediaId, token) == token) return
 
         scope.launch {
             try {
-                val gain = ReplayGainReader.readGainDb(
-                    context = applicationContext,
-                    song = song,
-                    useAlbumGain = albumMode,
-                    preampDb = preampDb,
-                    preventClipping = preventClipping,
-                    levelingMode = levelingMode,
-                )
+                val gain = if (ebuR128Enabled) {
+                    ReplayGainReader.readLufsGainDb(
+                        context = applicationContext,
+                        song = song,
+                        targetLufs = targetLufs,
+                        useAlbumGain = albumMode,
+                        preventClipping = preventClipping,
+                    ) ?: 0f
+                } else {
+                    ReplayGainReader.readGainDb(
+                        context = applicationContext,
+                        song = song,
+                        useAlbumGain = albumMode,
+                        preampDb = preampDb,
+                        preventClipping = preventClipping,
+                        levelingMode = levelingMode,
+                    )
+                }
                 if (isActive && replayGainPrefetchTokens[mediaId] == token) {
                     prefetchedReplayGain[mediaId] = PrefetchedReplayGain(token, gain)
                     if (prefetchedReplayGain.size > 128) {
@@ -5397,6 +5443,7 @@ class PlaybackService : MediaLibraryService() {
         spatial: SpatialAudioProcessor,
         surround360: Surround360AudioProcessor,
         parametricEq: ParametricEqAudioProcessor,
+        convolutionEq: ConvolutionEqAudioProcessor,
         stereoWidth: StereoWidthAudioProcessor,
         transition: TransitionFilterProcessor,
         replayGain: ReplayGainAudioProcessor,
@@ -5511,7 +5558,7 @@ class PlaybackService : MediaLibraryService() {
             )
             .setAudioProcessorChain(
                 FormatAwareAudioProcessorChain(
-                    arrayOf(downmix, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, stereoWidth, spatial, transition, replayGain, darUpsampler),
+                    arrayOf(downmix, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, convolutionEq, stereoWidth, spatial, transition, replayGain, darUpsampler),
                     FormatAwareSilenceSkippingAudioProcessor(
                         MIN_SILENCE_US,
                         SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,
@@ -5570,6 +5617,8 @@ class PlaybackService : MediaLibraryService() {
             bypassAll = bitPerfect,
         )
         chain.parametricEq.setTpdfDitherEnabled(AppSettings.tpdfDitherEnabled.value)
+        chain.convolutionEq.enabled = AppSettings.convolutionEqEnabled.value
+        chain.convolutionEq.bypassForBitPerfect = bitPerfect
         chain.stereoWidth.setConfig(
             enabled = AppSettings.stereoWidthEnabled.value,
             widthPercent = AppSettings.stereoWidthPercent.value,
@@ -6121,19 +6170,38 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             combine(
-                AppSettings.replayGainEnabled,
-                AppSettings.replayGainAlbumMode,
-                AppSettings.replayGainPreampDb,
-                AppSettings.replayGainPreventClipping,
-                AppSettings.replayGainLevelingMode,
-            ) { enabled, album, preamp, clipping, levelingMode ->
-                listOf(enabled, album, preamp, clipping, levelingMode)
-            }
+                combine(
+                    AppSettings.replayGainEnabled,
+                    AppSettings.replayGainAlbumMode,
+                    AppSettings.replayGainPreampDb,
+                    AppSettings.replayGainPreventClipping,
+                    AppSettings.replayGainLevelingMode,
+                ) { enabled, album, preamp, clipping, levelingMode ->
+                    listOf(enabled, album, preamp, clipping, levelingMode)
+                },
+                combine(AppSettings.ebuR128Enabled, AppSettings.ebuR128TargetLufs) { enabled, target ->
+                    listOf(enabled, target)
+                },
+            ) { _, _ -> Unit }
                 .distinctUntilChanged()
                 .collect {
                     updateReplayGainForCurrentTrack(force = true)
                     spare?.currentMediaItem?.let(::prepareCrossfadeIncoming)
+                    eachPlayer(::applyAudioOffloadPreference)
                 }
+        }
+        scope.launch {
+            combine(AppSettings.convolutionEqEnabled, AppSettings.convolutionEqImpulseName) { enabled, name ->
+                enabled to name
+            }.distinctUntilChanged().collectLatest { (_, name) ->
+                val response = if (name.isBlank()) null else withContext(Dispatchers.IO) {
+                    ConvolutionImpulseFile.read(applicationContext)
+                }
+                activeAudioChain.convolutionEq.setImpulseResponse(response)
+                spareAudioChain.convolutionEq.setImpulseResponse(response)
+                updateAdvancedAudioEffects()
+                eachPlayer(::applyAudioOffloadPreference)
+            }
         }
         scope.launch {
             combine(
@@ -6500,6 +6568,8 @@ class PlaybackService : MediaLibraryService() {
             !AppSettings.milkDropVisualizerEnabled.value &&
             !AppSettings.surround360Enabled.value &&
             !AppSettings.panorama360Enabled.value &&
+            ((!AppSettings.replayGainEnabled.value && !AppSettings.ebuR128Enabled.value) || BitPerfectOutput.ready.value) &&
+            (!AppSettings.convolutionEqEnabled.value || BitPerfectOutput.ready.value) &&
             (!AppSettings.stereoWidthEnabled.value || BitPerfectOutput.ready.value)
         val preferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
             .setAudioOffloadMode(
@@ -6534,6 +6604,10 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.stereoWidthPercent.value,
             bitPerfect,
         )
+        activeAudioChain.convolutionEq.enabled = AppSettings.convolutionEqEnabled.value
+        activeAudioChain.convolutionEq.bypassForBitPerfect = bitPerfect
+        spareAudioChain.convolutionEq.enabled = AppSettings.convolutionEqEnabled.value
+        spareAudioChain.convolutionEq.bypassForBitPerfect = bitPerfect
 
         val reverbEnabled = AppSettings.reverbEnabled.value && !bitPerfect
         val reverbAmount = AppSettings.reverbAmount.value

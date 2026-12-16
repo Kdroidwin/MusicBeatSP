@@ -40,6 +40,29 @@ object ReplayGainReader {
         }.getOrDefault(0f)
     }
 
+    /**
+     * Calculates independent EBU R128 normalization gain for one local track.
+     * R128 tags are preferred; ReplayGain tags and the app's existing
+     * BS.1770 scan cache are accepted as compatible loudness measurements.
+     */
+    suspend fun readLufsGainDb(
+        context: Context,
+        song: Song,
+        targetLufs: Float,
+        useAlbumGain: Boolean,
+        preventClipping: Boolean,
+    ): Float? = withContext(Dispatchers.IO) {
+        runCatching {
+            val properties = readProperties(context, song)
+            val source = if (ReplayGainValues.integratedLufs(properties, useAlbumGain) != null) {
+                properties
+            } else {
+                ReplayGainScanner.cachedProperties(context, song).orEmpty()
+            }
+            ReplayGainValues.calculateLufsGainDb(source, targetLufs, useAlbumGain, preventClipping)
+        }.getOrNull()
+    }
+
     suspend fun hasReplayGainTags(context: Context, song: Song): Boolean =
         ReplayGainValues.hasGainTags(readProperties(context, song))
 

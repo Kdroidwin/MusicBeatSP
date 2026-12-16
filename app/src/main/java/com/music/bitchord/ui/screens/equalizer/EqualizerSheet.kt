@@ -59,6 +59,8 @@ import com.music.bitchord.ui.screens.equalizer.components.ParametricEqControls
 import com.music.bitchord.ui.screens.equalizer.components.ReverbControls
 import com.music.bitchord.ui.screens.equalizer.components.BalanceControl
 import com.music.bitchord.ui.screens.equalizer.components.GlobalGraphicEqControls
+import com.music.bitchord.ui.screens.equalizer.components.EbuR128Controls
+import com.music.bitchord.ui.screens.equalizer.components.ConvolutionEqControls
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,6 +81,8 @@ fun EqualizerSheet(
     val replayGainLevelingMode by AppSettings.replayGainLevelingMode.collectAsStateWithLifecycle()
     val replayGainPreampDb by AppSettings.replayGainPreampDb.collectAsStateWithLifecycle()
     val replayGainPreventClipping by AppSettings.replayGainPreventClipping.collectAsStateWithLifecycle()
+    val ebuR128Enabled by AppSettings.ebuR128Enabled.collectAsStateWithLifecycle()
+    val ebuR128TargetLufs by AppSettings.ebuR128TargetLufs.collectAsStateWithLifecycle()
     val parametricEqConfig by AppSettings.parametricEqConfig.collectAsStateWithLifecycle()
     val stereoWidthEnabled by AppSettings.stereoWidthEnabled.collectAsStateWithLifecycle()
     val stereoWidthPercent by AppSettings.stereoWidthPercent.collectAsStateWithLifecycle()
@@ -376,6 +380,15 @@ fun EqualizerSheet(
                 onScan = { ReplayGainScanner.start(context) },
                 onCancelScan = ReplayGainScanner::cancel,
             )
+
+            EbuR128Controls(
+                enabled = ebuR128Enabled,
+                targetLufs = ebuR128TargetLufs,
+                onEnabledChange = AppSettings::setEbuR128Enabled,
+                onTargetChange = AppSettings::setEbuR128TargetLufs,
+            )
+
+            ConvolutionEqControls()
 
             Spacer(modifier = Modifier.height(16.dp))
         }

@@ -3080,6 +3080,8 @@ fun SettingsScreen(
     val showPlayerTopGrabber by AppSettings.showPlayerTopGrabber.collectAsStateWithLifecycle()
     val parametricEqEnabled by AppSettings.parametricEqEnabled.collectAsStateWithLifecycle()
     val stereoWidthEnabled by AppSettings.stereoWidthEnabled.collectAsStateWithLifecycle()
+    val ebuR128Enabled by AppSettings.ebuR128Enabled.collectAsStateWithLifecycle()
+    val convolutionEqEnabled by AppSettings.convolutionEqEnabled.collectAsStateWithLifecycle()
     val tpdfDitherEnabled by AppSettings.tpdfDitherEnabled.collectAsStateWithLifecycle()
     val channelSwapEnabled by AppSettings.channelSwapEnabled.collectAsStateWithLifecycle()
     val reverbEnabled by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
@@ -3657,6 +3659,8 @@ fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.panorama_360), stringResource(R.string.panorama_360_subtitle), listOf("360", "panorama", "pinna", "room reverb", "surround", "パノラマ", "耳介", "ルームリバーブ", "サラウンド"), panorama360Enabled) { AppSettings.setPanorama360Enabled(!panorama360Enabled) },
         SettingsSearchEntry(stringResource(R.string.stereo_width), stringResource(R.string.stereo_width_subtitle), listOf("stereo width", "width", "mid side", "stereo image", "ステレオ幅", "ステレオ", "広がり", "音場"), stereoWidthEnabled) { showEqualizerSheet = true },
         SettingsSearchEntry(stringResource(R.string.parametric_eq), stringResource(R.string.parametric_eq_subtitle), listOf("parametric", "equalizer", "frequency", "Q", "gain", "パラメトリック", "イコライザー", "周波数"), parametricEqEnabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(stringResource(R.string.ebu_r128), stringResource(R.string.ebu_r128_search_subtitle), listOf("ebu r128", "r128", "bs.1770", "lufs", "loudness", "ラウドネス", "音量統一"), ebuR128Enabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(stringResource(R.string.convolution_eq), stringResource(R.string.convolution_eq_search_subtitle), listOf("convolution", "fir", "impulse response", "FIR", "畳み込み", "インパルス応答", "音響補正"), convolutionEqEnabled) { showEqualizerSheet = true },
         SettingsSearchEntry(stringResource(R.string.tpdf_dither), stringResource(R.string.tpdf_dither_subtitle), listOf("dither", "TPDF", "quantization", "PCM", "ディザー", "量子化", "音質"), tpdfDitherEnabled) { AppSettings.setTpdfDitherEnabled(!tpdfDitherEnabled) },
         SettingsSearchEntry(stringResource(R.string.channel_swap), stringResource(R.string.channel_swap_subtitle), listOf("channel swap", "swap channels", "stereo", "left", "right", "左右", "チャンネル", "反転"), channelSwapEnabled) { AppSettings.setChannelSwapEnabled(!channelSwapEnabled) },
         SettingsSearchEntry(stringResource(R.string.reverb), stringResource(R.string.reverb_subtitle), listOf("reverb", "room", "残響", "リバーブ"), reverbEnabled) { AppSettings.setReverbEnabled(!reverbEnabled) },

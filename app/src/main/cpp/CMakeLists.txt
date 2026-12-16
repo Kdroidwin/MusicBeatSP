@@ -27,6 +27,13 @@ target_link_options(bitchord_analysis PRIVATE "-Wl,-z,max-page-size=16384")
 find_library(log-lib log)
 target_link_libraries(bitchord_analysis ${log-lib})
 
+# Optional partitioned FIR convolution for the user-selected impulse response.
+# Kept in a small separate library so it loads only when the setting is used.
+add_library(bitchord_convolution SHARED jni/convolution_jni.cpp)
+target_compile_options(bitchord_convolution PRIVATE -O3 -fvisibility=hidden -Wall -Wextra)
+target_link_libraries(bitchord_convolution PRIVATE ${log-lib})
+target_link_options(bitchord_convolution PRIVATE "-Wl,-z,max-page-size=16384")
+
 # The three BitChord bit-perfect transports are reused here: Android 14's
 # USB mixer, Oboe/AAudio exclusive output for built-in DACs, and the direct
 # USB Audio Class driver. Keep both native dependencies pinned to upstream's
