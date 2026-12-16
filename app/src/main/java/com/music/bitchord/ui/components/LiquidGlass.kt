@@ -59,7 +59,7 @@ internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
  */
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
 
-/** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
+/** Material values used by BitChord's upstream Liquid Glass renderer. */
 private const val VIBRANCY = 1f
 private const val BLUR_RADIUS_DP = 8f
 private const val LENS_HEIGHT = 0.5f
@@ -154,7 +154,7 @@ fun glassIndicatorColor(): Color {
 @Composable
 fun Modifier.liquidGlass(shape: CornerBasedShape, drawEdge: Boolean = true): Modifier {
     return if (LocalAppleLiquidGlassEnabled.current) {
-        appleLiquidGlass(shape, drawEdge)
+        appleLiquidGlass(shape)
     } else if (LocalLegacyLiquidGlassEnabled.current) {
         legacyLiquidGlass(shape, drawEdge)
     } else {
@@ -162,15 +162,14 @@ fun Modifier.liquidGlass(shape: CornerBasedShape, drawEdge: Boolean = true): Mod
     }
 }
 
-/** The upstream BitChord material, kept separate from the MusicBeat variants. */
+/** The upstream BitChord material, including its always-on refractive rim. */
 @Composable
-private fun Modifier.appleLiquidGlass(shape: CornerBasedShape, drawEdge: Boolean): Modifier {
+private fun Modifier.appleLiquidGlass(shape: CornerBasedShape): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     if (reduceDynamicBlur) {
-        return background(MaterialTheme.colorScheme.surface, shape).then(
-            if (drawEdge) Modifier.border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape) else Modifier,
-        )
+        return background(MaterialTheme.colorScheme.surface, shape)
+            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
@@ -178,7 +177,7 @@ private fun Modifier.appleLiquidGlass(shape: CornerBasedShape, drawEdge: Boolean
     val blurPx = with(density) { BLUR_RADIUS_DP.dp.toPx() } * GLASS_RESOLUTION_SCALE
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * GLASS_RESOLUTION_SCALE
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * GLASS_RESOLUTION_SCALE
-    val tint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
         Color(0xFF121212)
@@ -198,9 +197,9 @@ private fun Modifier.appleLiquidGlass(shape: CornerBasedShape, drawEdge: Boolean
                 )
             }
         },
-        highlight = { if (drawEdge) Highlight.Default else null },
+        highlight = { Highlight.Default },
         shadow = { Shadow.Default },
-        onDrawSurface = { drawRect(color = tint.copy(alpha = SURFACE_OPACITY), size = size) },
+        onDrawSurface = { drawRect(color = themeTint.copy(alpha = SURFACE_OPACITY), size = size) },
         exportedBackdrop = exportedBackdrop,
         backdropScale = GLASS_RESOLUTION_SCALE,
     )
