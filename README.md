@@ -57,6 +57,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Save and select EQ presets, import or export supported EEL2 and Equalizer APO filter data, and retain EQ settings in app backup. Imported EEL files are parsed as data; scripts are not executed.
 - Enable Automix for analyzed, beat-aware transitions, or use regular crossfade. Automix and crossfade are mutually exclusive; choose an Efficient, Balanced, or Performance analysis mode.
 - Adjust stereo width from 0% to 200% with mid/side processing. It is off by default, supports stereo PCM, and is bypassed for bit-perfect output.
+- Optionally enable headphone crossfeed: each stereo channel receives a quiet, low-passed blend of the other. It is off by default, applies to stereo PCM, and is bypassed for bit-perfect output.
 - Optionally enable 360° Surround for a stereo-to-surround mix that can use Android's spatializer and supported headphone head tracking. 360° Panorama adds height cues and quiet room reflections. Both are off by default; headphones and a compatible spatializer are recommended.
 - Automix analyzes beats/downbeats and vocal activity on-device with `beat_this_int8.onnx` and `vocals_umxhq_int8.onnx`. Models can be downloaded into app storage or selected from an external folder; model weights are not bundled in the APK.
 - Optionally export separate vocal and accompaniment WAV files from local tracks with the existing Open-Unmix vocal model. This offline action is off by default and uses bounded audio windows; on Android 10+ the files appear under `Music/MusicBeat/Stems`.
@@ -113,6 +114,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Long-press to select multiple tracks and add them to a playlist in one action. Search folder results can act on all tracks in that folder.
 - Sort folder search results by filename, including numbered names such as `1-01. example.flac`, while displaying the track title and artist from metadata.
 - Import `.m3u` and `.m3u8` playlists through Android's file picker. Import playlists from Musicolet backup ZIP files; unavailable tracks are skipped so the rest can still be imported.
+- Export every saved local playlist and Favorites together as an archive ZIP containing M3U files.
 - Display folder names from the resolved local directory path, including folders on removable storage, with provider labels as a fallback.
 - Connect self-hosted Jellyfin, Navidrome/OpenSubsonic, pCloud, WebDAV, and SMB libraries. pCloud uses its regional official HTTPS WebDAV endpoint; when remote-library display is enabled, compatible remote tracks can appear in This device search and the Songs, Albums, Artists, and Album Artists views.
 - Add compatible HTTP music-source endpoints and select them alongside built-in sources when searching. The newer ADDON type queries a configured API and does not download or execute add-on JavaScript. Previously configured legacy JavaScript modules remain supported for compatibility and run in a resource-limited QuickJS sandbox; only configure modules you trust.
@@ -158,6 +160,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - YouTube Music search and playback are opt-in and disabled by default; the app does not make YouTube Music requests while the feature is disabled or Offline Mode is active.
 - YouTube Music video browsing, selectable YouTube Podcasts in the Radio tab, local audio, and optional in-app video playback. In-app video playback is off by default.
 - radiko and 音泉（onsen.ag） radio services and podcast streams.
+- Browse live internet-radio stations by city with the map-based World Radio source.
 - Khinsider soundtrack listings, compatible user-configured ADDON APIs, and retained legacy modules.
 - Tidal and Qobuz track search with verified lossless streaming through the Zarz broker.
 - Jellyfin, Navidrome/OpenSubsonic, pCloud through regional WebDAV, generic WebDAV, and SMB remote libraries.
