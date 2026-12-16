@@ -392,6 +392,8 @@
     <string name="stereo_width">ステレオ幅</string>
     <string name="stereo_width_subtitle">ステレオPCMのMid/Side幅を調整します。初期設定はオフで、ビットパーフェクト再生中は適用されません。</string>
     <string name="stereo_width_value">幅: %1$d%%</string>
+    <string name="crossfeed">クロスフィード</string>
+    <string name="crossfeed_subtitle">左右のチャンネルを低域中心にわずかに混ぜ、ヘッドホンで自然な音場にします。初期設定はオフで、ビットパーフェクト再生中は適用されません。</string>
     <string name="track_bookmarks">曲のしおり</string>
     <string name="track_bookmark_list">保存した位置</string>
     <string name="track_bookmark_empty">この曲にしおりはありません。</string>

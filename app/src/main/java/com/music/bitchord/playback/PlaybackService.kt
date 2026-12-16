@@ -239,6 +239,7 @@ private data class PlaybackAudioChain(
     val parametricEq: ParametricEqAudioProcessor = ParametricEqAudioProcessor(),
     val convolutionEq: ConvolutionEqAudioProcessor = ConvolutionEqAudioProcessor(),
     val stereoWidth: StereoWidthAudioProcessor = StereoWidthAudioProcessor(),
+    val crossfeed: CrossfeedAudioProcessor = CrossfeedAudioProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val replayGain: ReplayGainAudioProcessor = ReplayGainAudioProcessor(),
     val resampler: ResamplerCutoffAudioProcessor = ResamplerCutoffAudioProcessor(),
@@ -2433,6 +2434,7 @@ class PlaybackService : MediaLibraryService() {
                 chain.parametricEq,
                 chain.convolutionEq,
                 chain.stereoWidth,
+                chain.crossfeed,
                 chain.transition,
                 chain.replayGain,
                 chain.resampler,
@@ -5445,6 +5447,7 @@ class PlaybackService : MediaLibraryService() {
         parametricEq: ParametricEqAudioProcessor,
         convolutionEq: ConvolutionEqAudioProcessor,
         stereoWidth: StereoWidthAudioProcessor,
+        crossfeed: CrossfeedAudioProcessor,
         transition: TransitionFilterProcessor,
         replayGain: ReplayGainAudioProcessor,
         resamplerCutoff: ResamplerCutoffAudioProcessor,
@@ -5558,7 +5561,7 @@ class PlaybackService : MediaLibraryService() {
             )
             .setAudioProcessorChain(
                 FormatAwareAudioProcessorChain(
-                    arrayOf(downmix, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, convolutionEq, stereoWidth, spatial, transition, replayGain, darUpsampler),
+                    arrayOf(downmix, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, convolutionEq, stereoWidth, crossfeed, spatial, transition, replayGain, darUpsampler),
                     FormatAwareSilenceSkippingAudioProcessor(
                         MIN_SILENCE_US,
                         SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,
@@ -5624,6 +5627,7 @@ class PlaybackService : MediaLibraryService() {
             widthPercent = AppSettings.stereoWidthPercent.value,
             bypassAll = bitPerfect,
         )
+        chain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
         applyPlaybackParameters(player, bitPerfect)
         // Restore persisted shuffle and repeat states on startup.
         if (AppSettings.shuffleEnabled.value) {
@@ -6227,9 +6231,13 @@ class PlaybackService : MediaLibraryService() {
                     AppSettings.surround360Enabled,
                     AppSettings.panorama360Enabled,
                     AppSettings.stereoWidthEnabled,
-                    BitPerfectOutput.ready,
-                ) { milkDrop, surround, panorama, stereoWidth, bitPerfect ->
-                    !milkDrop && !surround && !panorama && (!stereoWidth || bitPerfect)
+                    combine(AppSettings.crossfeedEnabled, BitPerfectOutput.ready) { crossfeed, bitPerfect ->
+                        crossfeed to bitPerfect
+                    },
+                ) { milkDrop, surround, panorama, stereoWidth, crossfeedAndBitPerfect ->
+                    !milkDrop && !surround && !panorama &&
+                        (!stereoWidth || crossfeedAndBitPerfect.second) &&
+                        (!crossfeedAndBitPerfect.first || crossfeedAndBitPerfect.second)
                 },
             ) { base, optionalPcmProcessing ->
                 base.first && base.second && optionalPcmProcessing
@@ -6428,6 +6436,9 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.stereoWidthPercent.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
+            AppSettings.crossfeedEnabled.collect { updateAdvancedAudioEffects() }
+        }
+        scope.launch {
             AppSettings.parametricEqEnabled.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
@@ -6570,7 +6581,8 @@ class PlaybackService : MediaLibraryService() {
             !AppSettings.panorama360Enabled.value &&
             ((!AppSettings.replayGainEnabled.value && !AppSettings.ebuR128Enabled.value) || BitPerfectOutput.ready.value) &&
             (!AppSettings.convolutionEqEnabled.value || BitPerfectOutput.ready.value) &&
-            (!AppSettings.stereoWidthEnabled.value || BitPerfectOutput.ready.value)
+            (!AppSettings.stereoWidthEnabled.value || BitPerfectOutput.ready.value) &&
+            (!AppSettings.crossfeedEnabled.value || BitPerfectOutput.ready.value)
         val preferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
             .setAudioOffloadMode(
                 if (enabled) TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
@@ -6604,6 +6616,8 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.stereoWidthPercent.value,
             bitPerfect,
         )
+        activeAudioChain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
+        spareAudioChain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
         activeAudioChain.convolutionEq.enabled = AppSettings.convolutionEqEnabled.value
         activeAudioChain.convolutionEq.bypassForBitPerfect = bitPerfect
         spareAudioChain.convolutionEq.enabled = AppSettings.convolutionEqEnabled.value

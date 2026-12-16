@@ -842,6 +842,8 @@ object AppSettings {
     /** Independent mid/side stereo width control. Disabled by default; 100% is unity. */
     val stereoWidthEnabled = MutableStateFlow(false)
     val stereoWidthPercent = MutableStateFlow(100)
+    /** Low-frequency headphone crossfeed; disabled unless explicitly enabled. */
+    val crossfeedEnabled = MutableStateFlow(false)
     /** In-app multichannel PCM to stereo downmix. Opt-in to preserve existing output. */
     val multichannelDownmixEnabled = MutableStateFlow(false)
     val multichannelDownmixPreampDb = MutableStateFlow(DownmixConfig.DEFAULT_PREAMP_DB)
@@ -2111,6 +2113,7 @@ object AppSettings {
         panorama360Enabled.value = prefs.getBoolean(KEY_PANORAMA_360, false)
         stereoWidthEnabled.value = prefs.getBoolean(KEY_STEREO_WIDTH_ENABLED, false)
         stereoWidthPercent.value = prefs.getInt(KEY_STEREO_WIDTH_PERCENT, 100).coerceIn(0, 200)
+        crossfeedEnabled.value = prefs.getBoolean(KEY_CROSSFEED_ENABLED, false)
         multichannelDownmixEnabled.value = prefs.getBoolean(KEY_MULTICHANNEL_DOWNMIX_ENABLED, false)
         multichannelDownmixPreampDb.value = prefs.getFloat(
             KEY_MULTICHANNEL_DOWNMIX_PREAMP_DB,
@@ -3286,6 +3289,11 @@ object AppSettings {
         val safeValue = value.coerceIn(0, 200)
         stereoWidthPercent.value = safeValue
         prefs.edit().putInt(KEY_STEREO_WIDTH_PERCENT, safeValue).apply()
+    }
+
+    fun setCrossfeedEnabled(value: Boolean) {
+        crossfeedEnabled.value = value
+        prefs.edit().putBoolean(KEY_CROSSFEED_ENABLED, value).apply()
     }
 
     fun setMultichannelDownmixEnabled(value: Boolean) {
@@ -6870,6 +6878,7 @@ object AppSettings {
     private const val KEY_PANORAMA_360 = "panorama_360_enabled"
     private const val KEY_STEREO_WIDTH_ENABLED = "stereo_width_enabled"
     private const val KEY_STEREO_WIDTH_PERCENT = "stereo_width_percent"
+    private const val KEY_CROSSFEED_ENABLED = "crossfeed_enabled"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_PITCH = "playback_pitch"
     private const val KEY_THEME = "theme_mode"

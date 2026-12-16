@@ -86,6 +86,7 @@ fun EqualizerSheet(
     val parametricEqConfig by AppSettings.parametricEqConfig.collectAsStateWithLifecycle()
     val stereoWidthEnabled by AppSettings.stereoWidthEnabled.collectAsStateWithLifecycle()
     val stereoWidthPercent by AppSettings.stereoWidthPercent.collectAsStateWithLifecycle()
+    val crossfeedEnabled by AppSettings.crossfeedEnabled.collectAsStateWithLifecycle()
     val parametricEqPresets by AppSettings.parametricEqPresets.collectAsStateWithLifecycle()
     val equalizerBalance by AppSettings.equalizerBalance.collectAsStateWithLifecycle()
     val bitPerfectPlayback by AppSettings.bitPerfectPlayback.collectAsStateWithLifecycle()
@@ -319,6 +320,40 @@ fun EqualizerSheet(
                             enabled = !bitPerfectPlayback,
                         )
                     }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.crossfeed),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.crossfeed_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = crossfeedEnabled,
+                        onCheckedChange = AppSettings::setCrossfeedEnabled,
+                        enabled = !bitPerfectPlayback,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
                 }
             }
 

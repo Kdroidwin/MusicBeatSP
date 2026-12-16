@@ -437,6 +437,8 @@
     <string name="stereo_width">Stereo width</string>
     <string name="stereo_width_subtitle">Adjust mid/side width for stereo PCM. Disabled by default; bit-perfect playback bypasses it.</string>
     <string name="stereo_width_value">Width: %1$d%%</string>
+    <string name="crossfeed">Crossfeed</string>
+    <string name="crossfeed_subtitle">Blend a small, low-passed amount of each channel into the other for a more natural headphone image. Off by default; bypassed during bit-perfect playback.</string>
     <string name="track_bookmarks">Track bookmarks</string>
     <string name="track_bookmark_list">Saved positions</string>
     <string name="track_bookmark_empty">No bookmarks for this track yet.</string>
