@@ -164,16 +164,22 @@ fun GlassNavBar(
     }
     val contentColor = if (useGlass) glassContentColor() else MaterialTheme.colorScheme.onSurface
     val miniContentColor = when {
+        // The Apple-style material is a complete upstream surface, including
+        // its system-like foreground tint. Artwork-colored nav settings used
+        // to override this and made the Apple and newer glass modes converge.
+        appleStyle && useGlass -> contentColor
         playerBackgroundColors != null -> playerBackgroundColors.onBackground
         useArtworkColor -> miniArtworkPalette.onBackground
         else -> contentColor
     }
     val miniSecondaryColor = when {
+        appleStyle && useGlass -> null
         playerBackgroundColors != null -> playerBackgroundColors.onSurfaceVariant
         useArtworkColor -> miniArtworkPalette.onBackgroundVariant
         else -> null
     }
     val selectedColor = when {
+        appleStyle && useGlass -> contentColor
         playerBackgroundColors != null -> playerBackgroundColors.primary
         matchMiniPlayerColor && useArtworkColor -> miniArtworkPalette.onBackground
         artworkThemeActive -> navigationArtworkPalette.accent
@@ -181,6 +187,7 @@ fun GlassNavBar(
         else -> MaterialTheme.colorScheme.primary
     }
     val unselectedColor = when {
+        appleStyle && useGlass -> contentColor.copy(alpha = 0.65f)
         playerBackgroundColors != null -> playerBackgroundColors.onSurfaceVariant
         matchMiniPlayerColor && useArtworkColor -> miniArtworkPalette.onBackgroundVariant
         artworkThemeActive -> navigationArtworkPalette.onBackgroundVariant
@@ -188,6 +195,7 @@ fun GlassNavBar(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val indicatorColor = when {
+        appleStyle && useGlass -> glassIndicatorColor()
         playerBackgroundColors != null -> playerBackgroundColors.primary.copy(alpha = 0.18f)
         matchMiniPlayerColor && useArtworkColor -> miniArtworkPalette.accent.copy(alpha = 0.18f)
         artworkThemeActive -> navigationArtworkPalette.accent.copy(alpha = 0.18f)
@@ -224,7 +232,9 @@ fun GlassNavBar(
             }
         }
     }
-    val playerBackgroundSurfaceModifier: @Composable () -> Modifier = if (playerBackgroundColors == null) {
+    val playerBackgroundSurfaceModifier: @Composable () -> Modifier = if (
+        playerBackgroundColors == null || (appleStyle && useGlass)
+    ) {
         surfaceModifier
     } else {
         {
@@ -238,6 +248,9 @@ fun GlassNavBar(
         }
     }
     val miniSurfaceModifier: @Composable () -> Modifier = when {
+        // Always run the Apple mode through the exact BitChord surface first;
+        // artwork-color matching is still available in the other glass modes.
+        appleStyle && useGlass -> surfaceModifier
         playerBackgroundColors != null -> playerBackgroundSurfaceModifier
         !useArtworkColor -> surfaceModifier
         else -> {
@@ -263,6 +276,7 @@ fun GlassNavBar(
     // Reuse the mini-player's exact surface/material branch so the tab bar
     // follows it in artwork tint, blur, and liquid-glass modes alike.
     val navigationSurfaceModifier = when {
+        appleStyle && useGlass -> surfaceModifier
         playerBackgroundColors != null -> playerBackgroundSurfaceModifier
         matchMiniPlayerColor -> miniSurfaceModifier
         else -> surfaceModifier
