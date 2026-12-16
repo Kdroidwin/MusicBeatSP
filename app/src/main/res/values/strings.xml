@@ -2457,6 +2457,16 @@
     <string name="lyrics_editor_workspace">Lyrics workspace</string>
     <string name="radio_service_rss">RSS</string>
     <string name="radio_service_youtube_podcasts">YouTube Podcasts</string>
+    <string name="radio_service_world_radio">Internet Radio</string>
+    <string name="world_radio_choose_city">Choose a city on the globe or search by name.</string>
+    <string name="world_radio_search_city">Search cities</string>
+    <string name="world_radio_map_error">Could not load the offline globe map.</string>
+    <string name="world_radio_city_country">%1$s · %2$s</string>
+    <string name="world_radio_station_count">%1$d stations</string>
+    <string name="world_radio_select_city_hint">Drag the globe to rotate it, then tap a city to find its stations.</string>
+    <string name="world_radio_load_error">Could not load stations for this city.</string>
+    <string name="world_radio_no_stations">No secure, playable stations were found for this city.</string>
+    <string name="world_radio_station_artist">%1$s, %2$s · Internet Radio</string>
     <string name="radio_youtube_podcasts_enable_youtube">Enable YouTube Music in settings to browse podcasts.</string>
     <string name="radio_youtube_podcasts_enable_button">Enable YouTube Music</string>
     <string name="radio_youtube_podcasts_failed">Could not load YouTube Podcasts.</string>

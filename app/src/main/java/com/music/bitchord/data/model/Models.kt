@@ -90,6 +90,10 @@ data class Song(
     val isLiveRadio: Boolean = false,
     /** Ephemeral live HLS URL; the durable station identity remains [videoId]. */
     val radioStreamUrl: String? = null,
+    /** Whether [radioStreamUrl] is an HLS playlist; direct streams are sniffed or use [radioStreamMimeType]. */
+    val radioStreamIsHls: Boolean = true,
+    /** Optional MIME type for a direct Internet Radio stream. */
+    val radioStreamMimeType: String? = null,
     /** An on-demand HLS episode from Onsen; its signed URL must not be persisted in the queue. */
     val isOnsenAudio: Boolean = false,
     /** An RSS enclosure is a direct MP3/AAC/etc. URL, not HLS or a YouTube ID. */

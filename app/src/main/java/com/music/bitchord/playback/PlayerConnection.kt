@@ -375,6 +375,8 @@ fun MediaItem.toSong() = Song(
     isExternalPreview = mediaMetadata.extras?.getBoolean(EXTRA_EXTERNAL_PREVIEW) == true,
     isLiveRadio = mediaMetadata.extras?.getBoolean(EXTRA_LIVE_RADIO) == true,
     radioStreamUrl = mediaMetadata.extras?.getString(EXTRA_RADIO_STREAM_URL),
+    radioStreamIsHls = mediaMetadata.extras?.getBoolean(EXTRA_RADIO_STREAM_IS_HLS) ?: true,
+    radioStreamMimeType = mediaMetadata.extras?.getString(EXTRA_RADIO_STREAM_MIME_TYPE),
     isOnsenAudio = mediaMetadata.extras?.getBoolean(EXTRA_ONSEN_AUDIO) == true,
     isRssAudio = mediaMetadata.extras?.getBoolean(EXTRA_RSS_AUDIO) == true,
     radioAudioMimeType = mediaMetadata.extras?.getString(EXTRA_RSS_AUDIO_MIME_TYPE),
@@ -431,6 +433,8 @@ private const val EXTRA_LOCAL_FOLDER_PATH = "bitchord.localFolderPath"
 internal const val EXTRA_EXTERNAL_PREVIEW = "bitchord.externalPreview"
 private const val EXTRA_LIVE_RADIO = "bitchord.liveRadio"
 private const val EXTRA_RADIO_STREAM_URL = "bitchord.radioStreamUrl"
+private const val EXTRA_RADIO_STREAM_IS_HLS = "bitchord.radioStreamIsHls"
+private const val EXTRA_RADIO_STREAM_MIME_TYPE = "bitchord.radioStreamMimeType"
 private const val EXTRA_ONSEN_AUDIO = "bitchord.onsenAudio"
 private const val EXTRA_RSS_AUDIO = "bitchord.rssAudio"
 private const val EXTRA_RSS_AUDIO_MIME_TYPE = "bitchord.rssAudioMimeType"
@@ -640,7 +644,8 @@ fun Song.toMediaItem(): MediaItem {
         }
         .apply {
             when {
-                isLiveRadio || isOnsenAudio -> setMimeType(MimeTypes.APPLICATION_M3U8)
+                isOnsenAudio || (isLiveRadio && radioStreamIsHls) -> setMimeType(MimeTypes.APPLICATION_M3U8)
+                isLiveRadio -> radioStreamMimeType?.let(::setMimeType)
                 needsFfmpegPcmDecode -> setMimeType("audio/wav")
                 isVideo && offlineUri != null -> {
                     val extension = localAudioExtension?.lowercase(Locale.ROOT)
@@ -699,7 +704,8 @@ fun Song.toMediaItem(): MediaItem {
             .apply {
                 if (fromAutoplay || offlineUri != null || durationText != null || isExternalPreview || isHeadphoneBurnIn ||
                     artistId != null || albumId != null || setVideoId != null || isLiveRadio || isOnsenAudio || isRssAudio ||
-                    radioAudioMimeType != null || isExplicit != null || isVideo || isVideoOrigin || radioName != null ||
+                    radioAudioMimeType != null || radioStreamMimeType != null || !radioStreamIsHls ||
+                    isExplicit != null || isVideo || isVideoOrigin || radioName != null ||
                     localFolderPath != null || sponsorBlockYoutubeOrigin ||
                     thumbnailUrl != null || playbackPlaylistId != null || playbackAlbumId != null
                 ) {
@@ -726,6 +732,8 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_EXTERNAL_PREVIEW to isExternalPreview,
                             EXTRA_LIVE_RADIO to isLiveRadio,
                             EXTRA_RADIO_STREAM_URL to radioStreamUrl,
+                            EXTRA_RADIO_STREAM_IS_HLS to radioStreamIsHls,
+                            EXTRA_RADIO_STREAM_MIME_TYPE to radioStreamMimeType,
                             EXTRA_ONSEN_AUDIO to isOnsenAudio,
                             EXTRA_RSS_AUDIO to isRssAudio,
                             EXTRA_RSS_AUDIO_MIME_TYPE to radioAudioMimeType,

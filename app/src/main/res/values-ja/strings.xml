@@ -2426,6 +2426,16 @@
     <string name="lyrics_editor_workspace">歌詞編集</string>
     <string name="radio_service_rss">RSS</string>
     <string name="radio_service_youtube_podcasts">YouTube ポッドキャスト</string>
+    <string name="radio_service_world_radio">インターネットラジオ</string>
+    <string name="world_radio_choose_city">地球儀をタップするか、都市名で検索してください。</string>
+    <string name="world_radio_search_city">都市を検索</string>
+    <string name="world_radio_map_error">オフライン地図を読み込めませんでした。</string>
+    <string name="world_radio_city_country">%1$s · %2$s</string>
+    <string name="world_radio_station_count">%1$d局</string>
+    <string name="world_radio_select_city_hint">地球儀をドラッグして回転し、都市をタップすると放送局を検索します。</string>
+    <string name="world_radio_load_error">この都市の放送局を読み込めませんでした。</string>
+    <string name="world_radio_no_stations">この都市に安全に再生できる放送局が見つかりません。</string>
+    <string name="world_radio_station_artist">%1$s、%2$s · インターネットラジオ</string>
     <string name="radio_youtube_podcasts_enable_youtube">ポッドキャストを表示するには、設定でYouTube Musicを有効にしてください。</string>
     <string name="radio_youtube_podcasts_enable_button">YouTube Musicを有効にする</string>
     <string name="radio_youtube_podcasts_failed">YouTube ポッドキャストを読み込めませんでした。</string>

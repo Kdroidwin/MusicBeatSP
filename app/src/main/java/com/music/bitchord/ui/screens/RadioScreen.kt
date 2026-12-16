@@ -651,6 +651,15 @@ fun RadioScreen(
             onChangeService = { showServicePicker = true },
             onDownloadEpisode = onDownloadRssEpisode,
         )
+    } else if (station == null && selectedRadioService == RadioService.WORLD_RADIO) {
+        WorldRadioScreen(
+            controller = controller,
+            currentSong = currentSong,
+            isPlaying = isPlaying,
+            contentPadding = contentPadding,
+            networkUnavailable = networkUnavailable,
+            onChangeService = { showServicePicker = true },
+        )
     } else if (station == null) {
         val areaName = PrefectureData.prefecture(selectedAreaId)?.name.orEmpty()
         val isRadikoSelected = selectedRadioService == RadioService.RADIKO
@@ -925,6 +934,13 @@ private fun RadioServiceDialog(
                     selected = selectedService == RadioService.YOUTUBE_PODCASTS,
                     onClick = { onSelect(RadioService.YOUTUBE_PODCASTS) },
                     label = { Text(stringResource(R.string.radio_service_youtube_podcasts)) },
+                    colors = radioFilterChipColors(),
+                    border = null,
+                )
+                FilterChip(
+                    selected = selectedService == RadioService.WORLD_RADIO,
+                    onClick = { onSelect(RadioService.WORLD_RADIO) },
+                    label = { Text(stringResource(R.string.radio_service_world_radio)) },
                     colors = radioFilterChipColors(),
                     border = null,
                 )
