@@ -95,8 +95,15 @@ internal class DlnaHttpDataSource : DataSource {
             val status = readAsciiLine(source)?.split(' ')?.getOrNull(1)?.toIntOrNull()
                 ?: throw IOException("Invalid response from DLNA media host")
             val received = linkedMapOf<String, MutableList<String>>()
+            var headerBytes = 0
+            var headerCount = 0
             while (true) {
                 val line = readAsciiLine(source) ?: throw IOException("Incomplete DLNA response headers")
+                headerBytes += line.length + 2
+                headerCount++
+                if (headerBytes > MAX_HEADER_BYTES || headerCount > MAX_HEADER_COUNT) {
+                    throw IOException("DLNA response headers are too large")
+                }
                 if (line.isEmpty()) break
                 val separator = line.indexOf(':')
                 if (separator <= 0) continue
@@ -183,7 +190,17 @@ internal class DlnaHttpDataSource : DataSource {
         val size = line.substringBefore(';').trim().toLongOrNull(16)
             ?: throw IOException("Invalid chunk size in DLNA response")
         if (size == 0L) {
-            while (!readAsciiLine(source).isNullOrEmpty()) Unit
+            var trailerBytes = 0
+            var trailerCount = 0
+            while (true) {
+                val trailer = readAsciiLine(source) ?: throw IOException("Incomplete DLNA chunk trailers")
+                trailerBytes += trailer.length + 2
+                trailerCount++
+                if (trailerBytes > MAX_HEADER_BYTES || trailerCount > MAX_HEADER_COUNT) {
+                    throw IOException("DLNA chunk trailers are too large")
+                }
+                if (trailer.isEmpty()) break
+            }
             chunkedFinished = true
             bytesRemaining = 0L
             return false
@@ -247,10 +264,14 @@ internal class DlnaHttpDataSource : DataSource {
         const val CONNECT_TIMEOUT_MS = 12_000
         const val READ_TIMEOUT_MS = 30_000
         const val MAX_HEADER_LINE = 16 * 1024
+        const val MAX_HEADER_BYTES = 64 * 1024
+        const val MAX_HEADER_COUNT = 128
     }
 }
 
 internal const val DLNA_HTTP_SCHEME = "musicbeatdlna"
+/** Marker routed through a credential-free, public-DNS-only HTTPS client. */
+internal const val DLNA_HTTPS_SCHEME = "musicbeatdlnahttps"
 
 internal object DlnaLanAddress {
     fun isHostOnLocalLan(host: String): Boolean = resolveLocalLanAddress(host) != null

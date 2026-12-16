@@ -6,8 +6,15 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.TransferListener
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.music.bitchord.data.net.PublicInternetDns
 import java.io.IOException
+import java.util.concurrent.TimeUnit
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import com.music.bitchord.playback.dlna.DLNA_HTTP_SCHEME
+import com.music.bitchord.playback.dlna.DLNA_HTTPS_SCHEME
 import com.music.bitchord.playback.dlna.DlnaHttpDataSource
 
 /** Internal request marker carried through Media3's resolving and cache layers. */
@@ -27,6 +34,7 @@ internal class PolicyRoutingDataSource(
     private val normalFactory: DataSource.Factory,
     private val moduleFactory: DataSource.Factory,
     private val dlnaFactory: DataSource.Factory,
+    private val dlnaHttpsFactory: DataSource.Factory,
 ) : DataSource {
 
     private var upstream: DataSource? = null
@@ -42,7 +50,8 @@ internal class PolicyRoutingDataSource(
         val isModuleStream = dataSpec.httpRequestHeaders[MODULE_STREAM_POLICY_HEADER] == MODULE_STREAM_POLICY_VALUE
         val isLocalDashManifest = dataSpec.httpRequestHeaders[LOCAL_DASH_MANIFEST_POLICY_HEADER] == LOCAL_DASH_MANIFEST_POLICY_VALUE
         val isDlnaLanStream = dataSpec.uri.scheme.equals(DLNA_HTTP_SCHEME, ignoreCase = true)
-        if (listOf(isModuleStream, isLocalDashManifest, isDlnaLanStream).count { it } > 1) {
+        val isDlnaPublicHttpsStream = dataSpec.uri.scheme.equals(DLNA_HTTPS_SCHEME, ignoreCase = true)
+        if (listOf(isModuleStream, isLocalDashManifest, isDlnaLanStream, isDlnaPublicHttpsStream).count { it } > 1) {
             throw IOException("A stream cannot use two data-source routes")
         }
         if (isLocalDashManifest && dataSpec.uri.scheme != "file") {
@@ -52,6 +61,7 @@ internal class PolicyRoutingDataSource(
             isLocalDashManifest -> Route.LOCAL_DASH_MANIFEST
             isModuleStream -> Route.PUBLIC_INTERNET
             isDlnaLanStream -> Route.DLNA_LAN_HTTP
+            isDlnaPublicHttpsStream -> Route.DLNA_PUBLIC_HTTPS
             else -> Route.DEFAULT
         }
         val existingRoute = selectedRoute
@@ -69,6 +79,7 @@ internal class PolicyRoutingDataSource(
             // reason Tidal tracks stayed in BUFFERING without ever starting.
             Route.LOCAL_DASH_MANIFEST -> FileDataSource.Factory().createDataSource()
             Route.DLNA_LAN_HTTP -> dlnaFactory.createDataSource()
+            Route.DLNA_PUBLIC_HTTPS -> dlnaHttpsFactory.createDataSource()
         }
             .also { created ->
                 transferListeners.forEach(created::addTransferListener)
@@ -83,7 +94,10 @@ internal class PolicyRoutingDataSource(
         } else {
             dataSpec
         }
-        return source.open(request)
+        val routedRequest = if (isDlnaPublicHttpsStream) {
+            request.buildUpon().setUri(request.uri.buildUpon().scheme("https").build()).build()
+        } else request
+        return source.open(routedRequest)
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
@@ -107,14 +121,31 @@ internal class PolicyRoutingDataSource(
         PUBLIC_INTERNET,
         LOCAL_DASH_MANIFEST,
         DLNA_LAN_HTTP,
+        DLNA_PUBLIC_HTTPS,
     }
 
     class Factory(
         private val normalFactory: DataSource.Factory,
         private val moduleFactory: DataSource.Factory,
         private val dlnaFactory: DataSource.Factory = DlnaHttpDataSource.Factory(),
+        private val dlnaHttpsFactory: DataSource.Factory = OkHttpDataSource.Factory(
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(45, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .dns(PublicInternetDns)
+                .dispatcher(Dispatcher().apply { maxRequests = 8; maxRequestsPerHost = 4 })
+                .connectionPool(ConnectionPool(2, 1, TimeUnit.MINUTES))
+                .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+                .authenticator(okhttp3.Authenticator.NONE)
+                .proxyAuthenticator(okhttp3.Authenticator.NONE)
+                .build(),
+        ),
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            PolicyRoutingDataSource(normalFactory, moduleFactory, dlnaFactory)
+            PolicyRoutingDataSource(normalFactory, moduleFactory, dlnaFactory, dlnaHttpsFactory)
     }
 }

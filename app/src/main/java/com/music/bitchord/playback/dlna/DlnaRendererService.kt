@@ -30,6 +30,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
+import com.music.bitchord.data.net.PublicInternetDns
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.PlaybackService
 import java.io.BufferedInputStream
@@ -49,6 +50,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -278,7 +280,13 @@ class DlnaRendererService : Service() {
         while (alive.get() && !server.isClosed) {
             try {
                 val client = server.accept().apply { soTimeout = HTTP_READ_TIMEOUT_MS }
-                workers.execute { handleHttp(client) }
+                try {
+                    workers.execute { handleHttp(client) }
+                } catch (_: RejectedExecutionException) {
+                    // A burst of slow local clients must not terminate the
+                    // accept loop or grow an unbounded request queue.
+                    runCatching { client.close() }
+                }
             } catch (_: SocketTimeoutException) {
                 // Periodically re-check service state without a separate watcher.
             } catch (error: Exception) {
@@ -395,8 +403,16 @@ class DlnaRendererService : Service() {
                 val method = parts[0].uppercase(Locale.ROOT)
                 val path = Uri.parse(parts[1]).encodedPath.orEmpty()
                 val headers = linkedMapOf<String, String>()
+                var headerBytes = 0
+                var headerCount = 0
                 while (true) {
                     val line = readLine(input) ?: return
+                    headerBytes += line.length + 2
+                    headerCount++
+                    if (headerBytes > MAX_HTTP_HEADER_BYTES || headerCount > MAX_HTTP_HEADER_COUNT) {
+                        writeResponse(output, 431, "Request Header Fields Too Large", "text/plain", "")
+                        return
+                    }
                     if (line.isEmpty()) break
                     val split = line.indexOf(':')
                     if (split > 0) headers[line.substring(0, split).trim().lowercase(Locale.ROOT)] = line.substring(split + 1).trim()
@@ -404,8 +420,20 @@ class DlnaRendererService : Service() {
                 when (method) {
                     "GET", "HEAD" -> handleGet(path, method == "HEAD", output)
                     "POST" -> {
-                        val size = headers["content-length"]?.toIntOrNull()?.coerceIn(0, MAX_SOAP_BYTES)
-                            ?: run { writeResponse(socket, 411, "Length Required", "text/plain", ""); return }
+                        if (headers.containsKey("transfer-encoding")) {
+                            writeResponse(output, 400, "Bad Request", "text/plain", "")
+                            return
+                        }
+                        val size = headers["content-length"]?.toIntOrNull()
+                            ?: run { writeResponse(output, 411, "Length Required", "text/plain", ""); return }
+                        if (size < 0) {
+                            writeResponse(output, 400, "Bad Request", "text/plain", "")
+                            return
+                        }
+                        if (size > MAX_SOAP_BYTES) {
+                            writeResponse(output, 413, "Payload Too Large", "text/plain", "")
+                            return
+                        }
                         val body = ByteArray(size)
                         var offset = 0
                         while (offset < size) {
@@ -495,10 +523,16 @@ class DlnaRendererService : Service() {
             if (scheme == "http" && !isHostOnSameLan(parsed.host!!, remote)) {
                 throw IllegalArgumentException("Cleartext media must be on the sender's local network")
             }
+            if (scheme == "https" && !isPublicHttpsHost(parsed.host!!)) {
+                throw IllegalArgumentException("HTTPS media must resolve to a public Internet address")
+            }
             currentUri = rawUri
             currentMetadata = parseDidl(values["CurrentURIMetaData"].orEmpty())
             mimeType = currentMetadata.mimeType.ifBlank { mimeFromUri(parsed) }
-            currentPlaybackUri = if (scheme == "http") parsed.buildUpon().scheme(DLNA_HTTP_SCHEME).build() else parsed
+            currentPlaybackUri = when (scheme) {
+                "http" -> parsed.buildUpon().scheme(DLNA_HTTP_SCHEME).build()
+                else -> parsed.buildUpon().scheme(DLNA_HTTPS_SCHEME).build()
+            }
             val item = buildMediaItem(currentPlaybackUri!!, currentMetadata, mimeType)
             pendingMediaItem = item
             pendingPlay = false
@@ -511,10 +545,12 @@ class DlnaRendererService : Service() {
         "SetNextAVTransportURI" -> {
             val rawUri = values["NextURI"].orEmpty().trim()
             if (rawUri.isNotBlank()) {
+                if (rawUri.length > MAX_URI_LENGTH) throw IllegalArgumentException("URI is too long")
                 val uri = Uri.parse(rawUri)
                 val scheme = uri.scheme?.lowercase(Locale.ROOT)
                 if (scheme !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.encodedAuthority?.contains('@') == true) throw IllegalArgumentException("Invalid next URI")
                 if (scheme == "http" && !isHostOnSameLan(uri.host!!, remote)) throw IllegalArgumentException("Cleartext media must be on the sender's local network")
+                if (scheme == "https" && !isPublicHttpsHost(uri.host!!)) throw IllegalArgumentException("HTTPS media must resolve to a public Internet address")
             }
             nextUri = rawUri
             nextMetadata = parseDidl(values["NextURIMetaData"].orEmpty())
@@ -541,7 +577,11 @@ class DlnaRendererService : Service() {
                 currentUri = nextUri
                 currentMetadata = nextMetadata
                 mimeType = currentMetadata.mimeType.ifBlank { mimeFromUri(next) }
-                currentPlaybackUri = if (next.scheme.equals("http", true)) next.buildUpon().scheme(DLNA_HTTP_SCHEME).build() else next
+                currentPlaybackUri = if (next.scheme.equals("http", true)) {
+                    next.buildUpon().scheme(DLNA_HTTP_SCHEME).build()
+                } else {
+                    next.buildUpon().scheme(DLNA_HTTPS_SCHEME).build()
+                }
                 val item = buildMediaItem(currentPlaybackUri!!, currentMetadata, mimeType)
                 pendingMediaItem = item
                 nextUri = ""
@@ -926,6 +966,9 @@ class DlnaRendererService : Service() {
         }
     }
 
+    private fun isPublicHttpsHost(host: String): Boolean =
+        runCatching { PublicInternetDns.lookup(host).isNotEmpty() }.getOrDefault(false)
+
     private fun inPrefix(local: ByteArray, other: ByteArray, prefixLength: Int): Boolean {
         if (local.size != other.size || prefixLength !in 0..(local.size * 8)) return false
         val wholeBytes = prefixLength / 8
@@ -1020,6 +1063,8 @@ class DlnaRendererService : Service() {
         const val PLAYER_COMMAND_TIMEOUT_MS = 2_500L
         const val HTTP_READ_TIMEOUT_MS = 5_000
         const val MAX_HTTP_LINE = 16 * 1024
+        const val MAX_HTTP_HEADER_BYTES = 64 * 1024
+        const val MAX_HTTP_HEADER_COUNT = 128
         const val MAX_SOAP_BYTES = 256 * 1024
         const val MAX_URI_LENGTH = 4_096
         const val SUBSCRIPTION_TTL_MS = 30 * 60 * 1000L
