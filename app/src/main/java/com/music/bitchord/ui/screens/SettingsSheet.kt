@@ -598,6 +598,7 @@ private fun downmixAndPauseSearchEntries(): List<SettingsSearchEntry> {
     val downmixEnabled by AppSettings.multichannelDownmixEnabled.collectAsStateWithLifecycle()
     val preampDb by AppSettings.multichannelDownmixPreampDb.collectAsStateWithLifecycle()
     val pauseEnabled by AppSettings.pauseOnOutputDeviceChange.collectAsStateWithLifecycle()
+    val dlnaEnabled by AppSettings.dlnaRendererEnabled.collectAsStateWithLifecycle()
     DownmixSettingsSheetHost(visible = showDownmix, onDismiss = { showDownmix = false })
     return listOf(
         SettingsSearchEntry(
@@ -613,6 +614,13 @@ private fun downmixAndPauseSearchEntries(): List<SettingsSearchEntry> {
             keywords = listOf("output", "device", "route", "USB", "DAC", "Bluetooth", "出力先", "接続", "切替", "一時停止"),
             checked = pauseEnabled,
             activate = { AppSettings.setPauseOnOutputDeviceChange(!pauseEnabled) },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.dlna_renderer),
+            subtitle = stringResource(R.string.dlna_renderer_subtitle),
+            keywords = listOf("DLNA", "UPnP", "renderer", "media renderer", "network player", "DLNA再生先", "ネットワーク再生"),
+            checked = dlnaEnabled,
+            activate = { AppSettings.setDlnaRendererEnabled(!dlnaEnabled) },
         ),
     )
 }
@@ -650,6 +658,27 @@ private fun PauseOnOutputDeviceChangeRow() {
             )
         },
         onClick = { AppSettings.setPauseOnOutputDeviceChange(!enabled) },
+    )
+}
+
+@Composable
+private fun DlnaRendererRow() {
+    val enabled by AppSettings.dlnaRendererEnabled.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.Cast,
+        title = stringResource(R.string.dlna_renderer),
+        subtitle = stringResource(R.string.dlna_renderer_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setDlnaRendererEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setDlnaRendererEnabled(!enabled) },
     )
 }
 
@@ -771,6 +800,8 @@ private fun PlaybackAudioProcessingSettingsRows(
     DownmixSettingsRow()
     RowDivider()
     PauseOnOutputDeviceChangeRow()
+    RowDivider()
+    DlnaRendererRow()
     RowDivider()
     SettingsRow(
         icon = Icons.Rounded.SurroundSound,

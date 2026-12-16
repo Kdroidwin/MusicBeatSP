@@ -2725,6 +2725,9 @@
     <!-- Multichannel downmix and output-route pause options -->
     <string name="pause_on_output_device_change">Pause when output device changes</string>
     <string name="pause_on_output_device_change_subtitle">Disconnecting external audio (USB-DAC, headphones, Bluetooth) always pauses automatically; enable to also pause when connecting or switching devices</string>
+    <string name="dlna_renderer">DLNA / UPnP Renderer</string>
+    <string name="dlna_renderer_subtitle">Allow devices on your local network to control playback on this phone. Uses a foreground service and is off by default.</string>
+    <string name="dlna_renderer_active_notification">Ready for playback requests on your local network</string>
     <string name="downmix_settings_title">Downmix</string>
     <string name="downmix_settings_subtitle">7.1.4ch → 2ch custom matrix, live meters, Mute/Solo &amp; preamp</string>
     <string name="downmix_enable_title">Custom 7.1.4ch → 2ch downmix</string>

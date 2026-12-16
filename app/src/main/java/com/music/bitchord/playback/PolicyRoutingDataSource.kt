@@ -7,6 +7,8 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.TransferListener
 import java.io.IOException
+import com.music.bitchord.playback.dlna.DLNA_HTTP_SCHEME
+import com.music.bitchord.playback.dlna.DlnaHttpDataSource
 
 /** Internal request marker carried through Media3's resolving and cache layers. */
 internal const val MODULE_STREAM_POLICY_HEADER = "X-MusicBeatSP-Module-Stream"
@@ -24,6 +26,7 @@ private const val LOCAL_DASH_MANIFEST_POLICY_VALUE = "app-cache-file"
 internal class PolicyRoutingDataSource(
     private val normalFactory: DataSource.Factory,
     private val moduleFactory: DataSource.Factory,
+    private val dlnaFactory: DataSource.Factory,
 ) : DataSource {
 
     private var upstream: DataSource? = null
@@ -38,7 +41,8 @@ internal class PolicyRoutingDataSource(
     override fun open(dataSpec: DataSpec): Long {
         val isModuleStream = dataSpec.httpRequestHeaders[MODULE_STREAM_POLICY_HEADER] == MODULE_STREAM_POLICY_VALUE
         val isLocalDashManifest = dataSpec.httpRequestHeaders[LOCAL_DASH_MANIFEST_POLICY_HEADER] == LOCAL_DASH_MANIFEST_POLICY_VALUE
-        if (isModuleStream && isLocalDashManifest) {
+        val isDlnaLanStream = dataSpec.uri.scheme.equals(DLNA_HTTP_SCHEME, ignoreCase = true)
+        if (listOf(isModuleStream, isLocalDashManifest, isDlnaLanStream).count { it } > 1) {
             throw IOException("A stream cannot use two data-source routes")
         }
         if (isLocalDashManifest && dataSpec.uri.scheme != "file") {
@@ -47,6 +51,7 @@ internal class PolicyRoutingDataSource(
         val requestedRoute = when {
             isLocalDashManifest -> Route.LOCAL_DASH_MANIFEST
             isModuleStream -> Route.PUBLIC_INTERNET
+            isDlnaLanStream -> Route.DLNA_LAN_HTTP
             else -> Route.DEFAULT
         }
         val existingRoute = selectedRoute
@@ -63,6 +68,7 @@ internal class PolicyRoutingDataSource(
             // It must be opened as a file; routing it through OkHttp was the
             // reason Tidal tracks stayed in BUFFERING without ever starting.
             Route.LOCAL_DASH_MANIFEST -> FileDataSource.Factory().createDataSource()
+            Route.DLNA_LAN_HTTP -> dlnaFactory.createDataSource()
         }
             .also { created ->
                 transferListeners.forEach(created::addTransferListener)
@@ -100,13 +106,15 @@ internal class PolicyRoutingDataSource(
         DEFAULT,
         PUBLIC_INTERNET,
         LOCAL_DASH_MANIFEST,
+        DLNA_LAN_HTTP,
     }
 
     class Factory(
         private val normalFactory: DataSource.Factory,
         private val moduleFactory: DataSource.Factory,
+        private val dlnaFactory: DataSource.Factory = DlnaHttpDataSource.Factory(),
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            PolicyRoutingDataSource(normalFactory, moduleFactory)
+            PolicyRoutingDataSource(normalFactory, moduleFactory, dlnaFactory)
     }
 }

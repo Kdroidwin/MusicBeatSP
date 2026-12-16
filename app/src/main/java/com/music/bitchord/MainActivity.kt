@@ -460,6 +460,16 @@ class MainActivity : AppCompatActivity() {
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val liquidGlassLegacyEnabled by AppSettings.liquidGlassLegacy.collectAsStateWithLifecycle()
             val liquidGlassAppleEnabled by AppSettings.liquidGlassApple.collectAsStateWithLifecycle()
+            val dlnaRendererEnabled by AppSettings.dlnaRendererEnabled.collectAsStateWithLifecycle()
+            val dlnaAppContext = LocalContext.current.applicationContext
+            LaunchedEffect(dlnaRendererEnabled, dlnaAppContext) {
+                val rendererIntent = Intent(dlnaAppContext, com.music.bitchord.playback.dlna.DlnaRendererService::class.java)
+                if (dlnaRendererEnabled) {
+                    runCatching { ContextCompat.startForegroundService(dlnaAppContext, rendererIntent) }
+                } else {
+                    dlnaAppContext.stopService(rendererIntent)
+                }
+            }
             val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
             val showStatusBar by AppSettings.showStatusBar.collectAsStateWithLifecycle()
             val hideStatusBarInLibraryPlaylists by AppSettings.hideStatusBarInLibraryPlaylists.collectAsStateWithLifecycle()

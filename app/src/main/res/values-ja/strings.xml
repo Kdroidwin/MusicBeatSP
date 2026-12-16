@@ -2698,6 +2698,9 @@
     <!-- Multichannel downmix and output-route pause options -->
     <string name="pause_on_output_device_change">出力先の変更時に自動一時停止</string>
     <string name="pause_on_output_device_change_subtitle">USB-DAC・イヤホン・Bluetooth の切断時は常に自動一時停止します。オンにすると、新しい機器への接続・切替時も自動一時停止します</string>
+    <string name="dlna_renderer">DLNA / UPnP Renderer</string>
+    <string name="dlna_renderer_subtitle">同じローカルネットワーク上の端末からMusicBeatSPの再生を操作できるようにします。前景サービスを使用し、初期設定はオフです。</string>
+    <string name="dlna_renderer_active_notification">ローカルネットワークからの再生要求を受け付けています</string>
     <string name="downmix_settings_title">ダウンミックス</string>
     <string name="downmix_settings_subtitle">7.1.4ch → 2ch 自前マトリクス、リアルタイム音量メーター、ミュート/ソロ、プリアンプ</string>
     <string name="downmix_enable_title">7.1.4ch → 2ch カスタムダウンミックス</string>

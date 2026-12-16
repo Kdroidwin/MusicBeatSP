@@ -1129,6 +1129,9 @@ object AppSettings {
     /** BitChord's upstream Apple-inspired glass renderer, independently selectable from the older looks. */
     val liquidGlassApple = MutableStateFlow(false)
 
+    /** Advertises the phone as a local UPnP/DLNA MediaRenderer while enabled. */
+    val dlnaRendererEnabled = MutableStateFlow(false)
+
     /** Optional playback visualization controls; both are off until enabled by the listener. */
     val showAnalogDigitalPeakMeter = MutableStateFlow(false)
     val showSpectrumAnalyzer = MutableStateFlow(false)
@@ -2375,6 +2378,7 @@ object AppSettings {
         liquidGlassLegacy.value = prefs.getBoolean(KEY_LIQUID_GLASS_LEGACY, false) && !liquidGlass.value
         liquidGlassApple.value = prefs.getBoolean(KEY_LIQUID_GLASS_APPLE, false) &&
             !liquidGlass.value && !liquidGlassLegacy.value
+        dlnaRendererEnabled.value = prefs.getBoolean(KEY_DLNA_RENDERER_ENABLED, false)
         showAnalogDigitalPeakMeter.value = prefs.getBoolean(KEY_ANALOG_DIGITAL_PEAK_METER, false)
         showSpectrumAnalyzer.value = prefs.getBoolean(KEY_SPECTRUM_ANALYZER, false)
         milkDropVisualizerEnabled.value = prefs.getBoolean(KEY_MILKDROP_VISUALIZER, false)
@@ -4171,6 +4175,11 @@ object AppSettings {
             .putBoolean(KEY_LIQUID_GLASS, if (value) false else liquidGlass.value)
             .putBoolean(KEY_LIQUID_GLASS_LEGACY, if (value) false else liquidGlassLegacy.value)
             .apply()
+    }
+
+    fun setDlnaRendererEnabled(value: Boolean) {
+        dlnaRendererEnabled.value = value
+        prefs.edit().putBoolean(KEY_DLNA_RENDERER_ENABLED, value).apply()
     }
 
     fun setShowAnalogDigitalPeakMeter(value: Boolean) {
@@ -6977,6 +6986,7 @@ object AppSettings {
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_LIQUID_GLASS_LEGACY = "liquid_glass_legacy"
     private const val KEY_LIQUID_GLASS_APPLE = "liquid_glass_apple"
+    private const val KEY_DLNA_RENDERER_ENABLED = "dlna_renderer_enabled"
     private const val KEY_ANALOG_DIGITAL_PEAK_METER = "show_analog_digital_peak_meter"
     private const val KEY_SPECTRUM_ANALYZER = "show_spectrum_analyzer"
     private const val KEY_MILKDROP_VISUALIZER = "milkdrop_visualizer_enabled"
