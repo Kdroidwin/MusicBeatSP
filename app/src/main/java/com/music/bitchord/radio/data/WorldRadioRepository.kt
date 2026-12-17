@@ -17,8 +17,10 @@ import java.util.concurrent.TimeUnit
 /** Geography and live stations for the Radio Browser internet-radio source. */
 internal object WorldRadioRepository {
     private const val ASSET = "world_radio.json"
-    private const val API = "https://all.api.radio-browser.info"
+    private const val SERVER_DISCOVERY_API = "https://all.api.radio-browser.info"
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024L
+    private const val SERVER_CACHE_MS = 6 * 60 * 60 * 1_000L
+    private val fallbackApiHosts = listOf("de1.api.radio-browser.info", "all.api.radio-browser.info")
     private val locationFields = listOf("state", "name", "tag")
     private val client by lazy {
         Http.lyricsClient.newBuilder()
@@ -29,6 +31,8 @@ internal object WorldRadioRepository {
     }
 
     @Volatile private var cachedMap: WorldRadioMap? = null
+    @Volatile private var cachedApiHosts: List<String> = emptyList()
+    @Volatile private var cachedApiHostsAtMs = 0L
 
     suspend fun geography(context: Context): WorldRadioMap = withContext(Dispatchers.IO) {
         cachedMap?.let { return@withContext it }
@@ -109,40 +113,90 @@ internal object WorldRadioRepository {
 
     suspend fun reportPlay(stationUuid: String) = withContext(Dispatchers.IO) {
         if (!stationUuid.matches(Regex("[A-Fa-f0-9-]{20,80}"))) return@withContext
-        val url = Uri.parse(API).buildUpon()
-            .appendPath("json").appendPath("url").appendPath(stationUuid)
-            .build().toString()
-        runCatching {
-            client.newCall(request(url).build()).execute().use { }
+        for (host in apiHosts()) {
+            val url = apiUrl(host).appendPath("url").appendPath(stationUuid).build().toString()
+            val delivered = runCatching {
+                client.newCall(request(url).build()).execute().use { it.isSuccessful }
+            }.getOrDefault(false)
+            if (delivered) return@withContext
         }
     }
 
     private fun search(field: String, city: String, countryCode: String): List<WorldRadioStation>? {
-        val builder = Uri.parse(API).buildUpon()
-            .appendPath("json").appendPath("stations").appendPath("search")
-            .appendQueryParameter(field, city)
-            .appendQueryParameter("countrycode", countryCode)
-            .appendQueryParameter("hidebroken", "true")
-            .appendQueryParameter("limit", "60")
-            .appendQueryParameter("order", "votes")
-            .appendQueryParameter("reverse", "true")
-        return runCatching {
-            client.newCall(request(builder.build().toString()).build()).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val body = response.body ?: return@use null
-                if (body.contentLength() > MAX_RESPONSE_BYTES) return@use null
-                val bytes = body.source().readByteArray(MAX_RESPONSE_BYTES + 1)
-                if (bytes.size.toLong() > MAX_RESPONSE_BYTES) return@use null
-                val payload = String(bytes, Charsets.UTF_8)
-                val array = JSONArray(payload)
-                buildList<WorldRadioStation> {
-                    for (index in 0 until array.length()) {
-                        array.optJSONObject(index)?.toStation()?.let(::add)
+        for (host in apiHosts()) {
+            val builder = apiUrl(host)
+                .appendPath("stations").appendPath("search")
+                .appendQueryParameter(field, city)
+                .appendQueryParameter("countrycode", countryCode)
+                .appendQueryParameter("hidebroken", "true")
+                // Ask for a wider page before filtering to HTTPS-only streams;
+                // popular city results are often predominantly HTTP stations.
+                .appendQueryParameter("limit", "200")
+                .appendQueryParameter("order", "votes")
+                .appendQueryParameter("reverse", "true")
+            val page = runCatching {
+                client.newCall(request(builder.build().toString()).build()).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val body = response.body ?: return@use null
+                    if (body.contentLength() > MAX_RESPONSE_BYTES) return@use null
+                    val bytes = body.source().readByteArray(MAX_RESPONSE_BYTES + 1)
+                    if (bytes.size.toLong() > MAX_RESPONSE_BYTES) return@use null
+                    val payload = String(bytes, Charsets.UTF_8)
+                    val array = JSONArray(payload)
+                    buildList<WorldRadioStation> {
+                        for (index in 0 until array.length()) {
+                            array.optJSONObject(index)?.toStation()?.let(::add)
+                        }
+                    }
+                }
+            }.getOrNull()
+            if (page != null) return page
+        }
+        return null
+    }
+
+    /**
+     * Radio Browser asks clients to use a discovered mirror and retry another
+     * mirror when one is down. The `all` DNS name can be unreliable with TLS
+     * and SNI on Android, so discover HTTPS host names once and keep a direct
+     * stable mirror as a fallback. Only API-owned host names are accepted.
+     */
+    @Synchronized
+    private fun apiHosts(): List<String> {
+        val now = System.currentTimeMillis()
+        if (cachedApiHosts.isNotEmpty() && now - cachedApiHostsAtMs < SERVER_CACHE_MS) {
+            return cachedApiHosts
+        }
+        val discovered = runCatching {
+            val url = Uri.parse(SERVER_DISCOVERY_API).buildUpon()
+                .appendPath("json").appendPath("servers").build().toString()
+            client.newCall(request(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return@use emptyList()
+                val body = response.body ?: return@use emptyList()
+                if (body.contentLength() > 256 * 1024) return@use emptyList()
+                val bytes = body.source().readByteArray(256 * 1024 + 1L)
+                if (bytes.size > 256 * 1024) return@use emptyList()
+                val servers = JSONArray(String(bytes, Charsets.UTF_8))
+                buildList {
+                    for (index in 0 until servers.length()) {
+                        val host = servers.optJSONObject(index)?.optString("name")
+                            ?.trim()?.lowercase(Locale.ROOT).orEmpty()
+                        if (isRadioBrowserHost(host)) add(host)
                     }
                 }
             }
-        }.getOrNull()
+        }.getOrDefault(emptyList())
+        cachedApiHosts = (discovered + fallbackApiHosts).distinct().shuffled()
+        cachedApiHostsAtMs = now
+        return cachedApiHosts
     }
+
+    private fun isRadioBrowserHost(host: String): Boolean =
+        host.length <= 253 && host.matches(Regex("[a-z0-9-]+\\.api\\.radio-browser\\.info"))
+
+    private fun apiUrl(host: String) = Uri.parse("https://$host")
+        .buildUpon()
+        .appendPath("json")
 
     private fun JSONObject.toStation(): WorldRadioStation? {
         val uuid = optString("stationuuid").trim()
