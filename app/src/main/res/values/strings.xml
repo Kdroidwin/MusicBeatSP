@@ -525,10 +525,10 @@
     <string name="reduce_dynamic_blur">Reduce dynamic blur</string>
     <string name="reduce_dynamic_blur_subtitle">Swaps frosted glass for solid fills across the app</string>
     <string name="liquid_glass">Liquid Glass</string>
-    <string name="liquid_glass_subtitle">BitChord’s refracting tab-selection pill with a clearer glass surface and rim. Android 12+ only; uses more GPU.</string>
+    <string name="liquid_glass_subtitle">Use a clear, softly blurred glass surface with a flat translucent tab highlight. Android 12+ only; uses more GPU.</string>
     <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
     <string name="liquid_glass_legacy">Liquid Glass (old)</string>
-    <string name="liquid_glass_legacy_subtitle">Use MusicBeat’s previous darker glass surface and flat tab selection.</string>
+    <string name="liquid_glass_legacy_subtitle">Use a heavier frosted surface and flat tab highlight, without lens refraction.</string>
     <string name="liquid_glass_apple">Liquid Glass (Apple style)</string>
     <string name="liquid_glass_apple_subtitle">Use BitChord’s upstream Apple-inspired refracting glass material and lifted tab indicator. Android 12+ only.</string>
     <string name="analog_digital_peak_meter">Analog + digital peak meter</string>

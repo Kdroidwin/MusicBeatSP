@@ -66,6 +66,8 @@ private const val LENS_HEIGHT = 0.5f
 private const val LENS_AMOUNT = 0.5f
 private const val LENS_MAX_DP = 48f
 private const val SURFACE_OPACITY = 0.4f
+private const val LEGACY_BLUR_RADIUS_DP = 22f
+private const val LEGACY_SURFACE_OPACITY = 0.62f
 // Keep the pre-BitChord renderer intact. The two settings previously shared
 // almost the same material; the only dependable difference was a resting tab
 // lens whose refraction is unavailable on Android 12/12L. Give the new material
@@ -209,43 +211,36 @@ private fun Modifier.appleLiquidGlass(shape: CornerBasedShape): Modifier {
 private fun Modifier.legacyLiquidGlass(shape: CornerBasedShape, drawEdge: Boolean): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val tint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        Color(0xFFF1F1F1)
+    } else {
+        Color(0xFF101114)
+    }
+    val legacyEdge = Color.White.copy(alpha = 0.12f)
     if (reduceDynamicBlur) {
-        return background(MaterialTheme.colorScheme.surface, shape).then(
-            if (drawEdge) Modifier.border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape) else Modifier,
+        return background(tint.copy(alpha = LEGACY_SURFACE_OPACITY), shape).then(
+            if (drawEdge) Modifier.border(GLASS_EDGE_WIDTH, legacyEdge, shape) else Modifier,
         )
     }
     val backdrop = LocalAppBackdrop.current
     val density = LocalDensity.current
-    val blurPx = with(density) { BLUR_RADIUS_DP.dp.toPx() } * GLASS_RESOLUTION_SCALE
-    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * GLASS_RESOLUTION_SCALE
-    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * GLASS_RESOLUTION_SCALE
-    val surfaceTintColor = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
-    } else {
-        Color(0xFF121212)
-    }
+    val blurPx = with(density) { LEGACY_BLUR_RADIUS_DP.dp.toPx() } * GLASS_RESOLUTION_SCALE
 
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            colorControls(saturation = 1f + 0.5f * VIBRANCY)
+            colorControls(saturation = 1f)
             blur(blurPx)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(
-                    refractionHeight = lensHeightPx,
-                    refractionAmount = lensAmountPx,
-                    depthEffect = true,
-                    chromaticAberration = true,
-                )
-            }
         },
-        highlight = { if (drawEdge) Highlight.Default else null },
+        highlight = { null },
         shadow = { Shadow.Default },
         onDrawSurface = {
-            drawRect(color = surfaceTintColor.copy(alpha = SURFACE_OPACITY), size = size)
+            drawRect(color = tint.copy(alpha = LEGACY_SURFACE_OPACITY), size = size)
         },
         backdropScale = GLASS_RESOLUTION_SCALE,
+    ).then(
+        if (drawEdge) Modifier.border(GLASS_EDGE_WIDTH, legacyEdge, shape) else Modifier,
     )
 }
 

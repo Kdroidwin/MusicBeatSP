@@ -113,6 +113,7 @@ import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.PillMotionStyle
+import com.music.bitchord.ui.components.LocalAppleLiquidGlassEnabled
 import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
 import com.music.bitchord.ui.components.LocalLegacyLiquidGlassEnabled
 import com.music.bitchord.ui.components.LocalGlassExport
@@ -782,8 +783,11 @@ private fun SharedTransitionScope.ExpandedTabs(
 ) {
     val inlineTab = scope.getInlineTab(selectedTabKey)
     val selectedIndex = tabs.indexOfFirst { it.key == selectedTabKey }
-    val useBitChordGlass = LocalLiquidGlassEnabled.current &&
-        !LocalLegacyLiquidGlassEnabled.current && isGlassSupported()
+    // The travelling refractive selection lens is the distinctive BitChord
+    // Apple-style treatment. The newer MusicBeat glass keeps its own flat
+    // translucent indicator; the legacy renderer remains the flat frosted bar.
+    val useBitChordGlass = LocalAppleLiquidGlassEnabled.current &&
+        LocalLiquidGlassEnabled.current && !LocalLegacyLiquidGlassEnabled.current && isGlassSupported()
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val pillMotionStyle by AppSettings.pillMotionStyle.collectAsStateWithLifecycle()
 

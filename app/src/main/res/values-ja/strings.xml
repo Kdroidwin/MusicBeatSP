@@ -2105,10 +2105,10 @@
     <string name="player_swipe_up_queue">再生キュー</string>
     <string name="player_swipe_up_none">何もしない</string>
     <string name="liquid_glass">Liquid Glass</string>
-    <string name="liquid_glass_subtitle">BitChord風の屈折するタブ選択ピルと、透け感の強いガラス面・縁を使います。Android 12以降が必要で、GPU使用量が増えます。</string>
+    <string name="liquid_glass_subtitle">透け感のあるぼかしガラス面と、フラットな半透明の選択表示を使います。Android 12以降が必要で、GPU使用量が増えます。</string>
     <string name="liquid_glass_unavailable">Android 12以降が必要です</string>
     <string name="liquid_glass_legacy">Liquid Glass（旧）</string>
-    <string name="liquid_glass_legacy_subtitle">従来の濃いガラス面とフラットなタブ選択表示を使います。</string>
+    <string name="liquid_glass_legacy_subtitle">ぼかしを強めた濃いガラス面を使います。屈折レンズは使わず、選択表示はフラットです。</string>
     <string name="liquid_glass_apple">Liquid Glass（Apple風）</string>
     <string name="liquid_glass_apple_subtitle">BitChord上流と同じ屈折するガラス面と浮き上がるタブ選択表示を使います。Android 12以降が必要です。</string>
     <string name="analog_digital_peak_meter">アナログ＋デジタルピークメーター</string>
