@@ -1685,6 +1685,10 @@
     <string name="player_quick_actions_subtitle">「…」メニュー内の操作も含め、曲名の横に表示するショートカットを自由に選んで並べ替えます。すべてオフにすると表示しません。</string>
     <string name="player_quick_action_order_subtitle">曲名の横に表示します。矢印で順序を変更できます</string>
     <string name="hide_player_quick_action_circles">クイック操作の円を隠す</string>
+    <string name="player_quick_action_size">クイック操作のサイズ</string>
+    <string name="player_quick_action_size_subtitle">クイック操作のボタンとアイコンの大きさを調整します</string>
+    <string name="player_quick_action_glass">クイック操作をLiquid Glassにする</string>
+    <string name="player_quick_action_glass_subtitle">プレーヤーのクイック操作にガラス調の背景を使います</string>
     <string name="hide_player_quick_action_circles_subtitle">プレーヤーのクイック操作アイコンの背後にある薄い円形背景を削除します</string>
     <string name="player_seek_bar_thickness">再生バーの太さ</string>
     <string name="player_volume_bar_thickness">音量バーの太さ</string>

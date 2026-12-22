@@ -1820,6 +1820,10 @@
     <string name="player_quick_actions_subtitle">Choose any number of shortcuts, including actions from the player menu, and arrange them beside the track title. Turn all off to show none.</string>
     <string name="player_quick_action_order_subtitle">Shown beside the title; use arrows to change its position</string>
     <string name="hide_player_quick_action_circles">Hide quick action circles</string>
+    <string name="player_quick_action_size">Quick action size</string>
+    <string name="player_quick_action_size_subtitle">Adjust the size of quick action buttons and icons</string>
+    <string name="player_quick_action_glass">Liquid Glass quick actions</string>
+    <string name="player_quick_action_glass_subtitle">Use a glass surface for player quick action buttons</string>
     <string name="hide_player_quick_action_circles_subtitle">Remove the faint circular background behind player quick action icons</string>
     <string name="player_seek_bar_thickness">Playback bar thickness</string>
     <string name="player_volume_bar_thickness">Volume bar thickness</string>

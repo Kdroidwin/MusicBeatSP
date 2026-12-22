@@ -2924,6 +2924,8 @@ fun SettingsScreen(
     val startupTab by AppSettings.startupTab.collectAsStateWithLifecycle()
     val quickActions by AppSettings.playerQuickActions.collectAsStateWithLifecycle()
     val hidePlayerQuickActionCircles by AppSettings.hidePlayerQuickActionCircles.collectAsStateWithLifecycle()
+    val playerQuickActionScale by AppSettings.playerQuickActionScale.collectAsStateWithLifecycle()
+    val playerQuickActionGlass by AppSettings.playerQuickActionLiquidGlass.collectAsStateWithLifecycle()
     val hidePlayerControlHighlightCircles by AppSettings.hidePlayerControlHighlightCircles.collectAsStateWithLifecycle()
     val externalMediaControlEnabled by AppSettings.externalMediaControlEnabled.collectAsStateWithLifecycle()
     val externalMediaAccessActive = externalMediaControlEnabled && ExternalMedia.permitted
@@ -4161,6 +4163,24 @@ fun SettingsScreen(
                 val alignments = LyricsTextAlignment.entries
                 AppSettings.setLyricsTextAlignment(alignments[(alignments.indexOf(lyricsTextAlignment) + 1) % alignments.size])
             },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.player_quick_action_size),
+            subtitle = stringResource(R.string.player_quick_action_size_subtitle),
+            keywords = listOf("player", "quick action", "size", "プレイヤー", "クイック操作", "サイズ"),
+            valueLabel = "${(playerQuickActionScale * 100f).roundToInt()}%",
+            sliderValue = playerQuickActionScale,
+            sliderValueRange = 0.7f..1.6f,
+            sliderSteps = 8,
+            onSliderValueChange = AppSettings::setPlayerQuickActionScale,
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.player_quick_action_glass),
+            subtitle = stringResource(R.string.player_quick_action_glass_subtitle),
+            keywords = listOf("player", "quick action", "liquid glass", "プレイヤー", "クイック操作", "ガラス"),
+            checked = playerQuickActionGlass,
+            activate = { AppSettings.setPlayerQuickActionLiquidGlass(!playerQuickActionGlass) },
         ),
         SettingsSearchEntry(
             title = stringResource(R.string.hide_player_quick_action_circles),
@@ -7006,6 +7026,28 @@ fun SettingsScreen(
             header = stringResource(R.string.player_quick_actions),
             footer = stringResource(R.string.player_quick_actions_subtitle),
         ) {
+            SettingsRow(
+                icon = Icons.Rounded.Tune,
+                title = stringResource(R.string.player_quick_action_size),
+                subtitle = stringResource(R.string.player_quick_action_size_subtitle),
+                value = "${(playerQuickActionScale * 100f).roundToInt()}%",
+            )
+            Slider(
+                value = playerQuickActionScale,
+                onValueChange = AppSettings::setPlayerQuickActionScale,
+                valueRange = 0.7f..1.6f,
+                steps = 8,
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.player_quick_action_glass),
+                subtitle = stringResource(R.string.player_quick_action_glass_subtitle),
+                trailing = { Switch(checked = playerQuickActionGlass, onCheckedChange = AppSettings::setPlayerQuickActionLiquidGlass) },
+                onClick = { AppSettings.setPlayerQuickActionLiquidGlass(!playerQuickActionGlass) },
+            )
+            RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.Circle,
                 title = stringResource(R.string.hide_player_quick_action_circles),

@@ -1182,6 +1182,8 @@ object AppSettings {
     val playerQuickActions = MutableStateFlow<List<PlayerQuickAction>>(emptyList())
     /** Removes translucent circular discs behind quick action glyphs. */
     val hidePlayerQuickActionCircles = MutableStateFlow(false)
+    val playerQuickActionScale = MutableStateFlow(1f)
+    val playerQuickActionLiquidGlass = MutableStateFlow(false)
     /** Removes active-state discs behind the transport and player-action buttons at the bottom. */
     val hidePlayerControlHighlightCircles = MutableStateFlow(false)
     /** Integrates other apps' media sessions only after the user enables it. */
@@ -2450,6 +2452,8 @@ object AppSettings {
         playerQuickActions.value = loadedPlayerQuickActions
         favoriteBesideTrackMenu.value = PlayerQuickAction.FAVORITE in loadedPlayerQuickActions
         hidePlayerQuickActionCircles.value = prefs.getBoolean(KEY_HIDE_PLAYER_QUICK_ACTION_CIRCLES, false)
+        playerQuickActionScale.value = prefs.getFloat(KEY_PLAYER_QUICK_ACTION_SCALE, 1f).coerceIn(0.7f, 1.6f)
+        playerQuickActionLiquidGlass.value = prefs.getBoolean(KEY_PLAYER_QUICK_ACTION_LIQUID_GLASS, false)
         hidePlayerControlHighlightCircles.value = prefs.getBoolean(KEY_HIDE_PLAYER_CONTROL_HIGHLIGHT_CIRCLES, false)
         externalMediaControlEnabled.value = prefs.getBoolean(KEY_EXTERNAL_MEDIA_CONTROL_ENABLED, false)
         spotifyIntegrationEnabled.value = prefs.getBoolean(KEY_SPOTIFY_INTEGRATION_ENABLED, false)
@@ -4562,6 +4566,17 @@ object AppSettings {
     fun setHidePlayerQuickActionCircles(value: Boolean) {
         hidePlayerQuickActionCircles.value = value
         prefs.edit().putBoolean(KEY_HIDE_PLAYER_QUICK_ACTION_CIRCLES, value).apply()
+    }
+
+    fun setPlayerQuickActionScale(value: Float) {
+        val safe = value.coerceIn(0.7f, 1.6f)
+        playerQuickActionScale.value = safe
+        prefs.edit().putFloat(KEY_PLAYER_QUICK_ACTION_SCALE, safe).apply()
+    }
+
+    fun setPlayerQuickActionLiquidGlass(value: Boolean) {
+        playerQuickActionLiquidGlass.value = value
+        prefs.edit().putBoolean(KEY_PLAYER_QUICK_ACTION_LIQUID_GLASS, value).apply()
     }
 
     fun setHidePlayerControlHighlightCircles(value: Boolean) {
@@ -7085,6 +7100,8 @@ object AppSettings {
     private const val KEY_FAVORITE_USES_STAR = "favorite_uses_star"
     private const val KEY_PLAYER_QUICK_ACTIONS = "player_quick_actions"
     private const val KEY_HIDE_PLAYER_QUICK_ACTION_CIRCLES = "hide_player_quick_action_circles"
+    private const val KEY_PLAYER_QUICK_ACTION_SCALE = "player_quick_action_scale"
+    private const val KEY_PLAYER_QUICK_ACTION_LIQUID_GLASS = "player_quick_action_liquid_glass"
     private const val KEY_HIDE_PLAYER_CONTROL_HIGHLIGHT_CIRCLES = "hide_player_control_highlight_circles"
     private const val KEY_EXTERNAL_MEDIA_CONTROL_ENABLED = "external_media_control_enabled"
     private const val KEY_SPOTIFY_INTEGRATION_ENABLED = "spotify_integration_enabled"

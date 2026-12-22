@@ -334,6 +334,8 @@ import com.music.bitchord.feature.localmusic.coil.LocalAudioArtworkFetcher
 import com.music.bitchord.playback.SavedQueue
 import com.music.bitchord.playback.SavedQueueStore
 import com.music.bitchord.playback.cast.CastQuickActionButton
+import com.music.bitchord.ui.components.isGlassSupported
+import com.music.bitchord.ui.components.liquidGlass
 import com.music.bitchord.feature.localsongactions.ui.components.LocalSleepTimerPicker
 import com.music.bitchord.ui.components.AppleMusicSleepTimerPicker
 import com.music.bitchord.playback.toMediaItem
@@ -1471,6 +1473,8 @@ fun NowPlayingScreen(
     val abRepeatEnabled by AppSettings.abRepeatEnabled.collectAsStateWithLifecycle()
     val abRepeatState by ABRepeatController.state.collectAsStateWithLifecycle()
     val hidePlayerQuickActionCircles by AppSettings.hidePlayerQuickActionCircles.collectAsStateWithLifecycle()
+    val quickActionScale by AppSettings.playerQuickActionScale.collectAsStateWithLifecycle()
+    val quickActionGlass by AppSettings.playerQuickActionLiquidGlass.collectAsStateWithLifecycle()
     val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
     val keepScreenOnDuringLyrics by AppSettings.keepScreenOnDuringLyrics.collectAsStateWithLifecycle()
     val showTrackDurationInsteadOfRemaining by AppSettings.showTrackDurationInsteadOfRemaining.collectAsStateWithLifecycle()
@@ -3624,6 +3628,13 @@ fun NowPlayingScreen(
                             val title = stringResource(titleRes)
                             if (action == PlayerQuickAction.CHROMECAST) {
                                 CastQuickActionButton(
+                                    modifier = Modifier
+                                        .size(48.dp * quickActionScale)
+                                        .then(
+                                            if (quickActionGlass && isGlassSupported()) {
+                                                Modifier.liquidGlass(CircleShape)
+                                            } else Modifier,
+                                        ),
                                     onUnavailable = { onQuickMenuAction(action) },
                                 )
                             } else {
@@ -3648,6 +3659,8 @@ fun NowPlayingScreen(
                                 }
                                 CircleGlyph(
                                     icon = actionIcon,
+                                    scale = quickActionScale,
+                                    glass = quickActionGlass,
                                     label = if (action == PlayerQuickAction.REPEAT && repeatMode == Player.REPEAT_MODE_ONE) "1" else null,
                                     contentDescription = title,
                                     showDisc = !hidePlayerQuickActionCircles,
@@ -6728,6 +6741,8 @@ private fun CircleGlyph(
     active: Boolean = false,
     enabled: Boolean = true,
     haptic: Haptic = Haptic.Tap,
+    scale: Float = 1f,
+    glass: Boolean = false,
 ) {
     val ink = LocalPlayerButtonControlInk.current
     val haptics = rememberHaptics()
@@ -6737,10 +6752,11 @@ private fun CircleGlyph(
     )
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(34.dp * scale)
             .clip(CircleShape)
             .then(
-                if (showDisc) Modifier.background(ink.copy(alpha = discAlpha)) else Modifier,
+                if (glass && isGlassSupported()) Modifier.liquidGlass(CircleShape)
+                else if (showDisc) Modifier.background(ink.copy(alpha = discAlpha)) else Modifier,
             )
             .semantics { this.contentDescription = contentDescription }
             .clickable(
@@ -6754,7 +6770,7 @@ private fun CircleGlyph(
         contentAlignment = Alignment.Center,
     ) {
         if (label != null) {
-            Text(label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = ink, fontSize = 15.sp * scale, fontWeight = FontWeight.Bold)
         } else {
             Crossfade(
                 targetState = icon,
@@ -6765,7 +6781,7 @@ private fun CircleGlyph(
                     imageVector = glyph,
                     contentDescription = contentDescription,
                     tint = ink,
-                    modifier = Modifier.size(19.dp),
+                    modifier = Modifier.size(19.dp * scale),
                 )
             }
         }
