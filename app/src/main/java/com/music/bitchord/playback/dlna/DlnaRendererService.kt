@@ -264,16 +264,22 @@ class DlnaRendererService : Service() {
     private fun chooseLocalNetwork(): Pair<Inet4Address, NetworkInterface>? {
         val interfaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
         val candidates = interfaces.asSequence()
-            .filter { runCatching { it.isUp && !it.isLoopback && !it.isVirtual }.getOrDefault(false) }
+            // Never advertise on a cellular, VPN, or otherwise unknown
+            // interface. The renderer has no authentication, so it must only
+            // bind to a local Wi-Fi/Ethernet segment the user can see.
+            .filter { iface ->
+                val name = iface.name.lowercase(Locale.ROOT)
+                val localNetwork = name.startsWith("wlan") || name.startsWith("wifi") || name.startsWith("eth")
+                localNetwork && runCatching { iface.isUp && !iface.isLoopback && !iface.isVirtual }.getOrDefault(false)
+            }
             .flatMap { iface -> iface.interfaceAddresses.asSequence().mapNotNull { address ->
                 val ip = address.address as? Inet4Address ?: return@mapNotNull null
                 if (ip.isLoopbackAddress || ip.isLinkLocalAddress || ip.isAnyLocalAddress) return@mapNotNull null
                 ip to iface
             } }
             .toList()
-        return candidates.firstOrNull { it.second.name.startsWith("wlan", true) }
+        return candidates.firstOrNull { it.second.name.startsWith("wlan", true) || it.second.name.startsWith("wifi", true) }
             ?: candidates.firstOrNull { it.second.name.startsWith("eth", true) }
-            ?: candidates.firstOrNull()
     }
 
     private fun acceptHttp(server: ServerSocket) {
@@ -869,14 +875,23 @@ class DlnaRendererService : Service() {
             return
         }
         val callbackUri = Uri.parse(callback)
-        if (callbackUri.scheme != "http" || callbackUri.host.isNullOrBlank() || !sameLan(remote) || !isHostOnSameLan(callbackUri.host!!, remote)) {
+        if (callbackUri.scheme != "http" || callbackUri.host.isNullOrBlank() ||
+            (callbackUri.port != -1 && callbackUri.port !in 1..65_535) ||
+            !sameLan(remote) || !isHostOnSameLan(callbackUri.host!!, remote)
+        ) {
             writeResponse(output, 412, "Precondition Failed", "text/plain", "")
             return
         }
         val sid = headers["sid"] ?: "uuid:${UUID.randomUUID()}"
         synchronized(subscriptions) {
+            val now = System.currentTimeMillis()
+            subscriptions.removeAll { it.expiresAt < now }
+            if (subscriptions.none { it.sid == sid } && subscriptions.size >= MAX_SUBSCRIPTIONS) {
+                writeResponse(output, 429, "Too Many Requests", "text/plain", "")
+                return
+            }
             subscriptions.removeAll { it.sid == sid }
-            subscriptions += Subscription(sid, callback, type, System.currentTimeMillis() + subscriptionTimeoutMs(headers["timeout"]))
+            subscriptions += Subscription(sid, callback, type, now + subscriptionTimeoutMs(headers["timeout"]))
         }
         val bytes = "HTTP/1.1 200 OK\r\nSID: $sid\r\nTIMEOUT: Second-${subscriptionTimeoutSeconds(headers["timeout"])}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             .toByteArray(StandardCharsets.ISO_8859_1)
@@ -913,6 +928,13 @@ class DlnaRendererService : Service() {
         val subscription = synchronized(subscriptions) { subscriptions.firstOrNull { it.sid == sid } } ?: return
         val uri = Uri.parse(subscription.callback)
         val host = uri.host ?: return
+        val localHost = activeHost
+        // Re-resolve on every callback. This prevents a previously accepted
+        // hostname from being rebound to a non-local address after subscribe.
+        if (localHost == null || !isHostOnSameLan(host, localHost)) {
+            synchronized(subscriptions) { subscriptions.removeAll { it.sid == sid } }
+            return
+        }
         val port = if (uri.port > 0) uri.port else 80
         val path = uri.encodedPath?.takeIf(String::isNotBlank) ?: "/"
         val state = playerState()
@@ -923,16 +945,21 @@ class DlnaRendererService : Service() {
             else -> "<Event xmlns=\"urn:schemas-upnp-org:metadata-1-0/CM/\"><SourceProtocolInfo val=\"\"/><SinkProtocolInfo val=\"http-get:*:audio/mpeg:*\"/><CurrentConnectionIDs val=\"0\"/></Event>"
         }
         val body = "<?xml version=\"1.0\"?><e:propertyset xmlns:e=\"urn:schemas-upnp-org:event-1-0\"><e:property><LastChange>${xmlEscape(xml)}</LastChange></e:property></e:propertyset>"
-        workers.execute {
-            runCatching {
-                Socket().use { socket ->
-                    socket.connect(InetSocketAddress(host, port), 1_500)
-                    socket.soTimeout = 1_500
-                    val bytes = body.toByteArray(StandardCharsets.UTF_8)
-                    val request = "NOTIFY $path HTTP/1.1\r\nHOST: $host:$port\r\nCONTENT-TYPE: text/xml; charset=\"utf-8\"\r\nNT: upnp:event\r\nNTS: upnp:propchange\r\nSID: $sid\r\nSEQ: ${subscription.nextSequence()}\r\nCONTENT-LENGTH: ${bytes.size}\r\nCONNECTION: close\r\n\r\n"
-                    socket.getOutputStream().apply { write(request.toByteArray(StandardCharsets.ISO_8859_1)); write(bytes); flush() }
+        try {
+            workers.execute {
+                runCatching {
+                    Socket().use { socket ->
+                        socket.connect(InetSocketAddress(host, port), 1_500)
+                        socket.soTimeout = 1_500
+                        val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                        val request = "NOTIFY $path HTTP/1.1\r\nHOST: $host:$port\r\nCONTENT-TYPE: text/xml; charset=\"utf-8\"\r\nNT: upnp:event\r\nNTS: upnp:propchange\r\nSID: $sid\r\nSEQ: ${subscription.nextSequence()}\r\nCONTENT-LENGTH: ${bytes.size}\r\nCONNECTION: close\r\n\r\n"
+                        socket.getOutputStream().apply { write(request.toByteArray(StandardCharsets.ISO_8859_1)); write(bytes); flush() }
+                    }
                 }
             }
+        } catch (_: RejectedExecutionException) {
+            // A slow subscriber must not grow the worker queue or break the
+            // renderer. Drop the event; the next state change will retry.
         }
     }
 
@@ -1053,6 +1080,7 @@ class DlnaRendererService : Service() {
     }
 
     private companion object {
+        const val MAX_SUBSCRIPTIONS = 16
         const val TAG = "MusicBeatDLNA"
         const val PREFS_NAME = "dlna_renderer"
         const val KEY_UDN = "stable_udn"
