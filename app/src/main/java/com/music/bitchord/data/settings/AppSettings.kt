@@ -1424,7 +1424,9 @@ object AppSettings {
      * but it is the better default, and most tracks resolve to no canvas at
      * all. See [CanvasRepository][com.music.bitchord.data.canvas.CanvasRepository].
      */
-    val animatedCanvas = MutableStateFlow(true)
+    // Motion artwork is a network-backed visual; keep it opt-in on a fresh
+    // install so playback does not start additional artwork streams.
+    val animatedCanvas = MutableStateFlow(false)
 
     /**
      * Whether [animatedCanvas] is allowed to actually stream on a metered
@@ -1590,7 +1592,9 @@ object AppSettings {
      * since it sends a name and nothing else and the answer is what makes a
      * quarter of the page exist; off, the genre chart simply isn't drawn.
      */
-    val replayGenres = MutableStateFlow(true)
+    // Genre enrichment performs a remote lookup per artist. It is opt-in so
+    // the default does not disclose listening data.
+    val replayGenres = MutableStateFlow(false)
 
     // ── Library ─────────────────────────────────────────────────────────────
 
@@ -2603,7 +2607,7 @@ object AppSettings {
             prefs.edit().putBoolean(KEY_PERSISTENT_LOCAL_ARTWORK, true).apply()
         }
         if (highPerformanceMode.value) reduceAnimation.value = false
-        animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
+        animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         val legacyFullBleedArtwork = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
@@ -2693,7 +2697,7 @@ object AppSettings {
         listenBrainzToken.value = authStore.getProtectedValue(KEY_LISTENBRAINZ_TOKEN).orEmpty()
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = authStore.getProtectedValue(KEY_SPOTIFY_SPDC_TOKEN).orEmpty()
-        replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
+        replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, false)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicMinimumDurationSeconds.value = prefs.getInt(KEY_LOCAL_MUSIC_MINIMUM_DURATION_SECONDS, 30)
             .coerceIn(MIN_LOCAL_MUSIC_DURATION_SECONDS, MAX_LOCAL_MUSIC_DURATION_SECONDS)
