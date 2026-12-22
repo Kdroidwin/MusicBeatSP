@@ -66,7 +66,7 @@ fun TagEditorTopBar(
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
-                    modifier = Modifier.clip(RoundedCornerShape(24.dp)),
+                    modifier = Modifier.clip(RoundedCornerShape(32.dp)),
                 ) {
                     if (onSearchMusicBrainz != null) {
                         DropdownMenuItem(

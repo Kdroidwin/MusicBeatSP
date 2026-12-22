@@ -34,6 +34,20 @@ fun TagEditorArtworkSection(
     modifier: Modifier = Modifier,
 ) {
     val cornerShape = RoundedCornerShape(28.dp)
+    val artworkAspectRatio = artworkBitmap?.let { bitmap ->
+        bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1).toFloat()
+    }
+    val artworkSize = when {
+        artworkAspectRatio == null -> Modifier.size(240.dp)
+        artworkAspectRatio >= 1f -> Modifier.size(
+            width = 240.dp,
+            height = (240f / artworkAspectRatio).dp,
+        )
+        else -> Modifier.size(
+            width = (240f * artworkAspectRatio).dp,
+            height = 240.dp,
+        )
+    }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -42,8 +56,7 @@ fun TagEditorArtworkSection(
             .padding(vertical = 16.dp),
     ) {
         Box(
-            modifier = Modifier
-                .size(240.dp)
+            modifier = artworkSize
                 .shadow(
                     elevation = 16.dp,
                     shape = cornerShape,
@@ -59,7 +72,7 @@ fun TagEditorArtworkSection(
                     Image(
                         bitmap = artworkBitmap.asImageBitmap(),
                         contentDescription = stringResource(R.string.tag_editor_cover_art),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -67,7 +80,7 @@ fun TagEditorArtworkSection(
                     AsyncImage(
                         model = thumbnailUrl,
                         contentDescription = stringResource(R.string.tag_editor_cover_art),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
