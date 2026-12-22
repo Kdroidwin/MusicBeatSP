@@ -7608,7 +7608,11 @@ class PlaybackService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (!controller.isTrusted && customCommand.customAction != ACTION_TOGGLE_FAVORITE) {
+            // Custom commands mutate playback or library state. Transport
+            // commands are separately exposed through Player.Commands, but no
+            // untrusted controller may invoke an app-specific command directly
+            // (including favorite) by bypassing the advertised command list.
+            if (!controller.isTrusted) {
                 return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
             }
             when (customCommand.customAction) {
