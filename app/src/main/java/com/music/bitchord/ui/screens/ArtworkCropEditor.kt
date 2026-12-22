@@ -48,7 +48,7 @@ fun ArtworkCropEditor(
             .pointerInput(Unit) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     val current = latest
-                    val nextZoom = (current.zoom * zoom).coerceIn(1f, 4f)
+                    val nextZoom = (current.zoom * zoom).coerceIn(ArtworkDisplayCrop.MIN_ZOOM, ArtworkDisplayCrop.MAX_ZOOM)
                     val margin = (nextZoom - 1f) / 2f
                     change(current.copy(
                         zoom = nextZoom,
@@ -72,6 +72,16 @@ fun ArtworkCropEditor(
         )
     }
     Text(stringResource(R.string.artwork_crop_zoom, (current.zoom * 100).roundToInt()))
-    Slider(value = current.zoom, onValueChange = { onChange(current.copy(zoom = it, x = if (it == 1f) 0f else current.x, y = if (it == 1f) 0f else current.y)) }, valueRange = 1f..4f)
+    Slider(
+        value = current.zoom,
+        onValueChange = {
+            onChange(current.copy(
+                zoom = it,
+                x = if (it <= 1f) 0f else current.x,
+                y = if (it <= 1f) 0f else current.y,
+            ))
+        },
+        valueRange = ArtworkDisplayCrop.MIN_ZOOM..ArtworkDisplayCrop.MAX_ZOOM,
+    )
     TextButton(onClick = { onChange(ArtworkDisplayCrop()) }) { Text(stringResource(R.string.artwork_crop_reset)) }
 }
