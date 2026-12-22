@@ -253,8 +253,26 @@ object LyricsExtensionExecutor {
         }
 
         var qjs = engine
+        val mustRecreate = qjs != null && (
+            loadedExtensionId != extensionId ||
+                extensionId in invalidatedExtensions ||
+                invalidateLoadedExtension
+            )
+        if (mustRecreate) {
+            // A module can mutate globals such as fetch, console, or objects
+            // stored on globalThis. Reusing the VM across extension IDs would
+            // let one extension observe or affect the next one. The engine is
+            // single-threaded under engineLock, so it is safe to close it here
+            // before creating the clean context for the requested extension.
+            runCatching { QuickJsLifecycle.close(qjs) }
+            engine = null
+            loadedExtensionId = null
+            qjs = null
+            invalidateLoadedExtension = false
+        }
         if (qjs == null) {
             if (engineSetupFailed) return null
+            engineSetupFailed = false
             qjs = try {
                 QuickJsLifecycle.create(quickJsDispatcher).also { created ->
                     engine = created
