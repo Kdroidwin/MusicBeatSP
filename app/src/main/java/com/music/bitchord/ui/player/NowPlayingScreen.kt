@@ -312,6 +312,7 @@ import com.music.bitchord.feature.lyrics.PlamoLyricsTranslation
 import com.music.bitchord.ui.components.LyricsLogConsole
 import com.music.bitchord.ui.player.components.DoubleTapSeekArea
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.ArtworkDisplayCrop
 import com.music.bitchord.data.settings.QueueArtworkMode
 import com.music.bitchord.ui.theme.CustomFont
 import com.music.bitchord.data.settings.RetroPlayerBackground
@@ -2998,21 +2999,17 @@ fun NowPlayingScreen(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            // Fade the scrim with the cover. Leaving it outside
-                            // the masked layer creates a dark horizontal band at
-                            // the sleeve edge over the artwork-derived backdrop.
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
-                            // A zoom below 1x reveals space outside the transformed
-                            // foreground. Fill that space with the untransformed
-                            // source artwork instead of exposing the black scrim.
-                            if ((artworkCrop?.zoom ?: 1f) < 1f) {
-                                AsyncImage(
-                                    model = artRequest,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                            // Fade the scrim with the cover. At sub-100% artwork
+                            // scale, let the existing artwork mesh/blur backdrop
+                            // show through the newly exposed area. Do not draw a
+                            // second copy of the cover behind the transformed one.
+                            val cropReveal = (
+                                (1f - (artworkCrop?.zoom ?: 1f)) /
+                                    (1f - ArtworkDisplayCrop.MIN_ZOOM)
+                                ).coerceIn(0f, 1f)
+                            val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
+                            val scrimAlpha = 0.18f * (1f - cropReveal * shown)
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrimAlpha)))
                             if (!artLoaded && !canvasRendered) {
                                 Icon(
                                     imageVector = BitChordIcons.MusicNote,

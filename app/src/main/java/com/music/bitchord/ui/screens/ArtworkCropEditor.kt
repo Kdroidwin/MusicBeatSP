@@ -15,7 +15,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -44,7 +43,7 @@ fun ArtworkCropEditor(
     Text(stringResource(R.string.artwork_crop_hint), style = MaterialTheme.typography.bodySmall)
     Box(
         Modifier.fillMaxWidth().aspectRatio(0.85f).heightIn(max = 260.dp)
-            .clip(RoundedCornerShape(16.dp)).background(Color.Black)
+            .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(Unit) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     val current = latest
@@ -59,14 +58,6 @@ fun ArtworkCropEditor(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (current.zoom < 1f) {
-            AsyncImage(
-                model = image,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
         AsyncImage(
             model = image,
             contentDescription = null,
