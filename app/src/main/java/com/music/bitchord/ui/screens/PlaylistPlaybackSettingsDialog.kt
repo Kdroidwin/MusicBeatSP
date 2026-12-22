@@ -109,6 +109,9 @@ fun CollectionPlaybackSettingsDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(collectionName, style = MaterialTheme.typography.titleSmall)
+                    ArtworkCropEditor(artworkUrl, profile.artworkCrop) {
+                        profile = profile.copy(artworkCrop = it)
+                    }
                     PlaylistSettingToggle(
                         title = stringResource(R.string.playlist_artwork_mode_override),
                         subtitle = stringResource(R.string.playlist_artwork_mode_override_subtitle),

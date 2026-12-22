@@ -26,6 +26,7 @@ data class PlaylistPlaybackProfile(
     /** Player artwork mode for this playlist only; disabled profiles inherit the app setting. */
     val artworkModeOverride: Boolean = false,
     val artworkMode: PlayerArtworkMode = PlayerArtworkMode.STANDARD_SQUARE,
+    val artworkCrop: ArtworkDisplayCrop? = null,
 ) {
     companion object {
         const val DEFAULT_EQ_BAND_COUNT = 10
@@ -119,6 +120,7 @@ object PlaylistPlaybackSettings {
                 put("eqBandGains", JSONArray(profile.eqBandGainsCentiDb.take(MAX_EQ_BANDS)))
                 put("artworkModeOverride", profile.artworkModeOverride)
                 put("artworkMode", profile.artworkMode.persistedValue)
+                profile.artworkCrop?.let { put("artworkCrop", it.toJson()) }
             })
         }
     }.toString()
@@ -148,6 +150,7 @@ object PlaylistPlaybackSettings {
                 artworkModeOverride = row.optBoolean("artworkModeOverride", false),
                 artworkMode = PlayerArtworkMode.fromPersistedValue(row.optInt("artworkMode", PlayerArtworkMode.STANDARD_SQUARE.persistedValue))
                     ?: PlayerArtworkMode.STANDARD_SQUARE,
+                artworkCrop = row.optJSONObject("artworkCrop")?.let(ArtworkDisplayCrop::fromJson),
             )
         }
         decoded

@@ -322,6 +322,7 @@ import com.music.bitchord.data.settings.PlayerControl
 import com.music.bitchord.data.settings.PlayerQuickAction
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.PlayerArtworkMode
+import com.music.bitchord.data.settings.TrackPlaybackSettings
 import com.music.bitchord.data.settings.PlaylistPlaybackSettings
 import com.music.bitchord.data.settings.PlayerInkGroup
 import com.music.bitchord.data.settings.PLAYER_INK_DEFAULT_COLOR
@@ -1263,6 +1264,12 @@ fun NowPlayingScreen(
     val preserveArtworkShapeInCompactTransitions by AppSettings.preserveArtworkShapeInCompactTransitions.collectAsStateWithLifecycle()
     val playerArtworkMode by AppSettings.playerArtworkMode.collectAsStateWithLifecycle()
     val playlistPlaybackSettingsRevision by PlaylistPlaybackSettings.revision.collectAsStateWithLifecycle()
+    val trackPlaybackSettingsRevision by TrackPlaybackSettings.revision.collectAsStateWithLifecycle()
+    val artworkCrop = remember(song.videoId, song.playbackPlaylistId, song.playbackAlbumId, trackPlaybackSettingsRevision, playlistPlaybackSettingsRevision) {
+        TrackPlaybackSettings.profileFor(song.videoId)?.artworkCrop
+            ?: PlaylistPlaybackSettings.profileFor(song.playbackPlaylistId)?.artworkCrop
+            ?: PlaylistPlaybackSettings.profileFor(song.playbackAlbumId)?.artworkCrop
+    }
     val effectivePlayerArtworkMode = remember(song.playbackPlaylistId, song.playbackAlbumId, playlistPlaybackSettingsRevision, playerArtworkMode) {
         PlaylistPlaybackSettings.profileFor(song.playbackPlaylistId)
             ?.takeIf { it.artworkModeOverride }
@@ -3020,6 +3027,15 @@ fun NowPlayingScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
+                                        val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
+                                        val crop = artworkCrop
+                                        val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * shown
+                                        scaleX = zoom
+                                        scaleY = zoom
+                                        translationX = size.width * (zoom - 1f) / 2f * (crop?.x ?: 0f)
+                                        translationY = size.height * (zoom - 1f) / 2f * (crop?.y ?: 0f)
+                                    }
+                                    .graphicsLayer {
                                         val targetScale = if (aurisHeroMode) {
                                             aurisHeroArtworkScale(size.width, size.height, heroArtworkZoom)
                                         } else {
@@ -3081,6 +3097,16 @@ fun NowPlayingScreen(
                                     layout(constraints.maxWidth, 0) {
                                         placeable.place(bannerLeftPx.roundToInt(), bannerTopPx.roundToInt())
                                     }
+                                }
+                                .clipToBounds()
+                                .graphicsLayer {
+                                    val crop = artworkCrop
+                                    val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
+                                    val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * shown
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                    translationX = size.width * (zoom - 1f) / 2f * (crop?.x ?: 0f)
+                                    translationY = size.height * (zoom - 1f) / 2f * (crop?.y ?: 0f)
                                 }
                                 .hazeSource(playerHaze),
                         )

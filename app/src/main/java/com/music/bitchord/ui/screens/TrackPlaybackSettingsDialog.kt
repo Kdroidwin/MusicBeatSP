@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TrackPlaybackProfile
 import com.music.bitchord.data.settings.TrackPlaybackSettings
@@ -53,6 +54,9 @@ fun TrackPlaybackSettingsDialog(
             ) {
                 Text(song.title, style = MaterialTheme.typography.titleSmall)
                 Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ArtworkCropEditor(song.artworkAt(512), profile.artworkCrop) {
+                    profile = profile.copy(artworkCrop = it)
+                }
                 SettingToggle(
                     title = stringResource(R.string.track_crossfade_override),
                     subtitle = stringResource(R.string.track_crossfade_override_subtitle),

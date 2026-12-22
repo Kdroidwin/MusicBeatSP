@@ -1,4 +1,8 @@
 <resources>
+    <string name="artwork_crop_title">Custom full-screen artwork view</string>
+    <string name="artwork_crop_hint">Pinch to zoom and drag to position. Only the player display changes.</string>
+    <string name="artwork_crop_zoom">Zoom %1$d%%</string>
+    <string name="artwork_crop_reset">Reset view</string>
     <string name="app_name">MusicBeatSP</string>
     <string name="quick_play_tile_label">MusicBeatSP play</string>
     <string name="quick_play_tile_start">Start MusicBeatSP playback</string>

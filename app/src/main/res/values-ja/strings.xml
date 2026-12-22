@@ -1,4 +1,8 @@
 <resources>
+    <string name="artwork_crop_title">全画面アートの表示を個別に調整</string>
+    <string name="artwork_crop_hint">ピンチで拡大、ドラッグで位置を調整します。元画像は変更されません。</string>
+    <string name="artwork_crop_zoom">拡大 %1$d%%</string>
+    <string name="artwork_crop_reset">表示をリセット</string>
     <string name="app_name">MusicBeatSP</string>
     <string name="quick_play_tile_label">MusicBeatSP再生</string>
     <string name="quick_play_tile_start">MusicBeatSPの再生を開始</string>

@@ -23,6 +23,7 @@ data class TrackPlaybackProfile(
     val eqOverride: Boolean = false,
     val eqEnabled: Boolean = true,
     val eqBandLevels: List<Int> = List(5) { 0 },
+    val artworkCrop: ArtworkDisplayCrop? = null,
 )
 
 /** Encrypted local persistence for track-specific audio settings. */
@@ -103,6 +104,7 @@ object TrackPlaybackSettings {
                 put("eqOverride", profile.eqOverride)
                 put("eqEnabled", profile.eqEnabled)
                 put("eqBands", JSONArray(profile.eqBandLevels.take(5)))
+                profile.artworkCrop?.let { put("artworkCrop", it.toJson()) }
             })
         }
     }.toString()
@@ -127,6 +129,7 @@ object TrackPlaybackSettings {
                 eqBandLevels = (0 until 5).map { index ->
                     bands?.optInt(index, 0)?.coerceIn(-1500, 1500) ?: 0
                 },
+                artworkCrop = row.optJSONObject("artworkCrop")?.let(ArtworkDisplayCrop::fromJson),
             )
         }
         decoded
