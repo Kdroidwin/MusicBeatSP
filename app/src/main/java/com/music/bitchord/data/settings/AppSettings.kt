@@ -6839,6 +6839,12 @@ object AppSettings {
     )
 
     private val OBSOLETE_ONLINE_KEYS = setOf(
+        // Removed cleartext transport opt-ins must not be resurrected by an
+        // imported backup, even though current code no longer reads them.
+        // Keeping them on this deny-list also protects future migrations from
+        // accidentally re-introducing the old insecure behavior.
+        "cleartext_http_allowed",
+        "webdav_allow_http",
         "audio_quality",
         "audio_quality_wifi",
         "audio_quality_cellular",

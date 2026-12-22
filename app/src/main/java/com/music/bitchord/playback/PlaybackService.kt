@@ -7534,6 +7534,15 @@ class PlaybackService : MediaLibraryService() {
             if (keyEvent.action != android.view.KeyEvent.ACTION_DOWN) return true
             if (keyEvent.repeatCount > 0) return true
 
+            // A media-button mapping can be configured to turn the current
+            // track into a favorite. Treat that as an app-specific mutation,
+            // just like ACTION_TOGGLE_FAVORITE: arbitrary Bluetooth/Wear
+            // controllers must not gain a library-write capability merely by
+            // sending a standard media key event.
+            if (mapping == BluetoothButtonAction.TOGGLE_FAVORITE && !controller.isTrusted) {
+                return true
+            }
+
             when (mapping) {
                 BluetoothButtonAction.PLAY_PAUSE -> Unit
                 BluetoothButtonAction.NEXT_TRACK -> session.player.seekToNextMediaItem()

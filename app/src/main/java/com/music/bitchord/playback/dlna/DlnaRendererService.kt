@@ -964,32 +964,32 @@ class DlnaRendererService : Service() {
     }
 
     private fun sameLan(address: InetAddress): Boolean {
-        if (address.isLoopbackAddress) return true
-        val interfaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
-        return interfaces.any { iface ->
-            runCatching {
-                iface.isUp && iface.interfaceAddresses.any { entry ->
-                    val local = entry.address
-                    val remote = address.address
-                    local is Inet4Address && remote.size == 4 && inPrefix(local.address, remote, entry.networkPrefixLength.toInt())
-                }
-            }.getOrDefault(false)
-        }
+        if (address.isLoopbackAddress) return false
+        // The renderer is deliberately bound to one user-visible Wi-Fi or
+        // Ethernet interface. Do not let a matching prefix on a VPN, cellular,
+        // or another interface authorize a request to that socket.
+        val iface = activeInterface ?: return false
+        return runCatching {
+            iface.isUp && !iface.isLoopback && !iface.isVirtual && iface.interfaceAddresses.any { entry ->
+                val local = entry.address
+                val remote = address.address
+                local is Inet4Address && remote.size == 4 &&
+                    inPrefix(local.address, remote, entry.networkPrefixLength.toInt())
+            }
+        }.getOrDefault(false)
     }
 
     private fun isHostOnSameLan(host: String, sender: InetAddress): Boolean {
         val addresses = runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
-        val interfaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
+        val iface = activeInterface ?: return false
         return addresses.any { candidate ->
-            candidate is Inet4Address && interfaces.any { iface ->
-                runCatching {
-                    iface.isUp && iface.interfaceAddresses.any { entry ->
-                        val local = entry.address
-                        local is Inet4Address && inPrefix(local.address, sender.address, entry.networkPrefixLength.toInt()) &&
-                            inPrefix(local.address, candidate.address, entry.networkPrefixLength.toInt())
-                    }
-                }.getOrDefault(false)
-            }
+            candidate is Inet4Address && runCatching {
+                iface.isUp && !iface.isLoopback && !iface.isVirtual && iface.interfaceAddresses.any { entry ->
+                    val local = entry.address
+                    local is Inet4Address && inPrefix(local.address, sender.address, entry.networkPrefixLength.toInt()) &&
+                        inPrefix(local.address, candidate.address, entry.networkPrefixLength.toInt())
+                }
+            }.getOrDefault(false)
         }
     }
 
