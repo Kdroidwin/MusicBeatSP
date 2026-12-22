@@ -250,6 +250,7 @@ The Linux edition is a dedicated offline fork of BitChord's Compose Desktop app,
 ## Security and binary provenance
 
 - Untrusted legacy modules and lyric extensions use a public-internet transport. Both DNS answers and the address of the connected socket are checked, so an IP-literal URL or a redirect cannot bypass the private-network boundary. The newer ADDON API does not execute downloaded JavaScript.
+- Legacy module scripts with Ed25519 metadata are verified before QuickJS execution. Older unsigned module indexes remain supported with a per-source first-use SHA-256 pin for compatibility; that TOFU pin cannot authenticate the first download, so only configure a legacy source you trust.
 - The DLNA/UPnP renderer is disabled by default, binds only to an active Wi-Fi or Ethernet interface, accepts subscriptions only from the same LAN, limits active subscriptions, and re-checks callback addresses before every notification. It still has no user authentication; enable it only on a trusted local network.
 - External `file://` intents are rejected. Import/open flows must use a scoped `content://` provider grant so another app cannot point MusicBeatSP at its private files.
 - Release builds are produced in a read-only build job. The GitHub token is not persisted by checkout; only the separate publication job receives `contents: write`.
