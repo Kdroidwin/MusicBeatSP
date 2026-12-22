@@ -75,7 +75,7 @@ internal class DlnaHttpDataSource : DataSource {
             val hostHeader = if (port == 80) host else "$host:$port"
             val headers = linkedMapOf(
                 "Host" to hostHeader,
-                "User-Agent" to "MusicBeatSP/3.5.0 UPnP-Renderer",
+                "User-Agent" to "MusicBeatSP/3.5.1 UPnP-Renderer",
                 "Accept" to "*/*",
                 "Accept-Encoding" to "identity",
                 "Connection" to "close",

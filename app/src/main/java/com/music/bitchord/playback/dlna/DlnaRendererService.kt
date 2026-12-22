@@ -355,7 +355,7 @@ class DlnaRendererService : Service() {
             "DATE: ${java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC)}\r\n" +
             "EXT:\r\n" +
             "LOCATION: http://$host:$port/device.xml\r\n" +
-            "SERVER: Android/1.0 UPnP/1.1 MusicBeatSP/3.5.0\r\n" +
+            "SERVER: Android/1.0 UPnP/1.1 MusicBeatSP/3.5.1\r\n" +
             "ST: $target\r\n" +
             "USN: $usn\r\n\r\n"
     }
@@ -373,7 +373,7 @@ class DlnaRendererService : Service() {
                 "LOCATION: http://${host.hostAddress}:$port/device.xml\r\n" +
                 "NT: $target\r\n" +
                 "NTS: ssdp:alive\r\n" +
-                "SERVER: Android/1.0 UPnP/1.1 MusicBeatSP/3.5.0\r\n" +
+                "SERVER: Android/1.0 UPnP/1.1 MusicBeatSP/3.5.1\r\n" +
                 "USN: $usn\r\n\r\n"
             val bytes = message.toByteArray(StandardCharsets.ISO_8859_1)
             runCatching { socket.send(DatagramPacket(bytes, bytes.size, destination)) }
@@ -481,7 +481,7 @@ class DlnaRendererService : Service() {
     private fun deviceDescription(): String {
         val base = "http://${activeHost?.hostAddress}:${httpServer?.localPort}"
         return """<?xml version="1.0" encoding="utf-8"?>
-<root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>1</minor></specVersion><URLBase>$base/</URLBase><device><deviceType>$DEVICE_TYPE</deviceType><friendlyName>MusicBeatSP</friendlyName><manufacturer>MusicBeatSP</manufacturer><manufacturerURL>https://github.com/Kdroidwin/MusicBeatSP</manufacturerURL><modelDescription>MusicBeatSP UPnP MediaRenderer</modelDescription><modelName>MusicBeatSP</modelName><modelNumber>3.5.0</modelNumber><UDN>$udn</UDN><serviceList>
+<root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>1</minor></specVersion><URLBase>$base/</URLBase><device><deviceType>$DEVICE_TYPE</deviceType><friendlyName>MusicBeatSP</friendlyName><manufacturer>MusicBeatSP</manufacturer><manufacturerURL>https://github.com/Kdroidwin/MusicBeatSP</manufacturerURL><modelDescription>MusicBeatSP UPnP MediaRenderer</modelDescription><modelName>MusicBeatSP</modelName><modelNumber>3.5.1</modelNumber><UDN>$udn</UDN><serviceList>
 <service><serviceType>$AVT_TYPE</serviceType><serviceId>urn:upnp-org:serviceId:AVTransport</serviceId><SCPDURL>/scpd/avtransport.xml</SCPDURL><controlURL>/ctl/avtransport</controlURL><eventSubURL>/evt/avtransport</eventSubURL></service>
 <service><serviceType>$CONNECTION_TYPE</serviceType><serviceId>urn:upnp-org:serviceId:ConnectionManager</serviceId><SCPDURL>/scpd/connectionmanager.xml</SCPDURL><controlURL>/ctl/connectionmanager</controlURL><eventSubURL>/evt/connectionmanager</eventSubURL></service>
 <service><serviceType>$RENDERING_TYPE</serviceType><serviceId>urn:upnp-org:serviceId:RenderingControl</serviceId><SCPDURL>/scpd/renderingcontrol.xml</SCPDURL><controlURL>/ctl/renderingcontrol</controlURL><eventSubURL>/evt/renderingcontrol</eventSubURL></service>
