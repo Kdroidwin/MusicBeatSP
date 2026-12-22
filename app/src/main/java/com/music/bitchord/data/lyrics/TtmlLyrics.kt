@@ -60,18 +60,131 @@ object TtmlLyrics {
             if (namespaced.length > 0) namespaced else document.getElementsByTagName("p")
         }
 
+        val styles = elementsById(document, "style")
+        val regions = elementsById(document, "region")
+        val agents = elementsById(document, "agent")
+        val usedAgents = buildSet {
+            for (i in 0 until paragraphs.length) {
+                val paragraph = paragraphs.item(i) as? Element ?: continue
+                inheritedAttribute(paragraph, "agent").split(Regex("\\s+"))
+                    .map { it.removePrefix("#") }.filter(String::isNotBlank).forEach(::add)
+                val spans = paragraph.getElementsByTagNameNS("*", "span")
+                for (j in 0 until spans.length) {
+                    val span = spans.item(j) as? Element ?: continue
+                    attribute(span, "agent").split(Regex("\\s+"))
+                        .map { it.removePrefix("#") }.filter(String::isNotBlank).forEach(::add)
+                }
+            }
+        }
+        val hasDuet = usedAgents.size > 1
+        val voiceSides = mutableMapOf<String, LyricAlignment>()
+        var nextVoiceIsLeft = true
+        fun voiceSide(id: String): LyricAlignment = voiceSides.getOrPut(id) {
+            val type = agents[id]?.let { attribute(it, "type") }.orEmpty()
+            when {
+                type == "group" || id == "v1000" -> LyricAlignment.Center
+                else -> {
+                    val left = if (id == "v2000") false else nextVoiceIsLeft
+                    nextVoiceIsLeft = !left
+                    if (left) LyricAlignment.Start else LyricAlignment.End
+                }
+            }
+        }
+
         val lines = ArrayList<LyricLine>(paragraphs.length)
         for (i in 0 until paragraphs.length) {
             val paragraph = paragraphs.item(i) as? Element ?: continue
-            lineFrom(paragraph)?.let(lines::add)
+            val explicit = directAlignment(paragraph, styles, regions)
+            val inheritedSinger = inheritedAttribute(paragraph, "agent").trim().removePrefix("#")
+            val spans = paragraph.getElementsByTagNameNS("*", "span")
+            val spanSingers = (0 until spans.length).mapNotNull { index ->
+                (spans.item(index) as? Element)?.let {
+                    attribute(it, "agent").trim().removePrefix("#").takeIf(String::isNotEmpty)
+                }
+            }.distinct()
+            val singers = (listOf(inheritedSinger).filter(String::isNotEmpty) + spanSingers).distinct()
+            val splitVoices = singers.size > 1
+            for (singer in if (splitVoices) singers else listOf(singers.singleOrNull().orEmpty())) {
+                val side = explicit ?: when {
+                    singer.isNotEmpty() && hasDuet -> if (singer.split(Regex("\\s+")).size > 1) LyricAlignment.Center else voiceSide(singer)
+                    else -> inheritedAlignment(paragraph, styles, regions)
+                }
+                lineFrom(paragraph, singer.takeIf { splitVoices }, inheritedSinger)?.let { line ->
+                    lines += if (side == null) line else line.copy(alignment = side, positioned = true)
+                }
+            }
         }
         lines.sortedBy { it.timeMs }.withInstrumentalGaps()
     }.getOrDefault(emptyList())
 
-    private fun lineFrom(paragraph: Element): LyricLine? {
+    private fun elementsById(document: org.w3c.dom.Document, tag: String): Map<String, Element> {
+        val elements = document.getElementsByTagNameNS("*", tag)
+        return buildMap {
+            for (index in 0 until elements.length) {
+                val element = elements.item(index) as? Element ?: continue
+                val id = attribute(element, "id").removePrefix("#")
+                if (id.isNotBlank()) put(id, element)
+            }
+        }
+    }
+
+    private fun inheritedAttribute(element: Element, name: String): String {
+        var current: Element? = element
+        while (current != null) {
+            attribute(current, name).takeIf(String::isNotBlank)?.let { return it }
+            current = current.parentNode as? Element
+        }
+        return ""
+    }
+
+    private fun inheritedAlignment(
+        element: Element, styles: Map<String, Element>, regions: Map<String, Element>,
+    ): LyricAlignment? {
+        var current = element.parentNode as? Element
+        while (current != null) {
+            directAlignment(current, styles, regions)?.let { return it }
+            current = current.parentNode as? Element
+        }
+        return null
+    }
+
+    private fun directAlignment(
+        element: Element, styles: Map<String, Element>, regions: Map<String, Element>,
+    ): LyricAlignment? {
+        fun parseAlign(value: String): LyricAlignment? = when (value.trim().lowercase(java.util.Locale.ROOT)) {
+            "left", "start" -> LyricAlignment.Start
+            "center", "centre" -> LyricAlignment.Center
+            "right", "end" -> LyricAlignment.End
+            else -> null
+        }
+        fun styled(node: Element, seen: MutableSet<String>): LyricAlignment? {
+            parseAlign(attribute(node, "textAlign"))?.let { return it }
+            for (id in attribute(node, "style").trim().split(Regex("\\s+"))) {
+                val key = id.removePrefix("#")
+                if (key.isNotEmpty() && seen.add(key)) styles[key]?.let { styled(it, seen) }?.let { return it }
+            }
+            return null
+        }
+        styled(element, mutableSetOf())?.let { return it }
+        val region = regions[attribute(element, "region").removePrefix("#")] ?: return null
+        styled(region, mutableSetOf())?.let { return it }
+        // A narrow region positioned on either side also conveys placement.
+        fun percentX(value: String): Float? = value.trim().split(Regex("\\s+"))
+            .firstOrNull()?.takeIf { it.endsWith('%') }?.dropLast(1)?.toFloatOrNull()
+        val x = percentX(attribute(region, "origin")) ?: return null
+        val width = percentX(attribute(region, "extent")) ?: return null
+        if (width >= 90f) return null
+        return when {
+            x + width / 2 < 40f -> LyricAlignment.Start
+            x + width / 2 > 60f -> LyricAlignment.End
+            else -> LyricAlignment.Center
+        }
+    }
+
+    private fun lineFrom(paragraph: Element, targetSinger: String?, inheritedSinger: String): LyricLine? {
         val pieces = mutableListOf<Piece>()
         val backingPieces = mutableListOf<Piece>()
-        collect(paragraph, pieces, backingPieces)
+        collect(paragraph, pieces, backingPieces, targetSinger, inheritedSinger)
         val words = mergeIntoWords(pieces)
         val backing = mergeIntoWords(backingPieces).takeIf { it.isNotEmpty() }?.let {
             LyricLine(
@@ -86,7 +199,8 @@ object TtmlLyrics {
             // textContent is the whole paragraph, backing vocal included, so
             // there is nothing here to hang underneath — the bracket in the
             // text is all the separation the document gave.
-            val text = paragraph.textContent?.trim().orEmpty()
+            val text = if (targetSinger == null) paragraph.textContent?.trim().orEmpty() else
+                pieces.filterIsInstance<Piece.Text>().joinToString("") { it.text }.trim()
             val begin = time(attribute(paragraph, "begin")) ?: return null
             if (text.isEmpty()) return null
             // The paragraph's own end is the only thing that says when the
@@ -100,7 +214,7 @@ object TtmlLyrics {
         // lead-in is when the line should appear.
         val begin = time(attribute(paragraph, "begin")) ?: words.first().startMs
         return LyricLine(
-            timeMs = minOf(begin, words.first().startMs),
+            timeMs = if (targetSinger == null) minOf(begin, words.first().startMs) else words.first().startMs,
             text = words.joinToString(" ") { it.text },
             words = words,
             background = backing,
@@ -116,30 +230,44 @@ object TtmlLyrics {
      * Spans marked [BACKGROUND_ROLE] and everything under them go to
      * [backing] instead of [out], which is what keeps the two voices apart.
      */
-    private fun collect(node: Node, out: MutableList<Piece>, backing: MutableList<Piece>) {
+    private fun collect(
+        node: Node, out: MutableList<Piece>, backing: MutableList<Piece>,
+        targetSinger: String?, currentSinger: String,
+    ) {
         val children = node.childNodes
         for (i in 0 until children.length) {
             when (val child = children.item(i)) {
                 is Element -> {
                     val role = attribute(child, "role")
                     if (role in SKIPPED_ROLES) continue
+                    val singer = attribute(child, "agent").trim().removePrefix("#").ifBlank { currentSinger }
                     // Inside a backing span every leaf is backing, so the sink
                     // switches for the whole of that subtree — whether the
                     // span holds its own syllables or is a single timed leaf.
                     val sink = if (role == BACKGROUND_ROLE) backing else out
                     val begin = time(attribute(child, "begin"))
                     val end = time(attribute(child, "end"))
-                    if (begin != null && end != null && !hasTimedChild(child)) {
+                    if (begin != null && end != null && !hasTimedChild(child) &&
+                        (targetSinger == null || singer == targetSinger) &&
+                        (targetSinger == null || !hasAgentChild(child))
+                    ) {
                         sink += Piece.Timed(child.textContent.orEmpty(), begin, end)
                     } else {
-                        collect(child, sink, backing)
+                        collect(child, sink, backing, targetSinger, singer)
                     }
                 }
-                else -> if (child.nodeType == Node.TEXT_NODE) {
+                else -> if (child.nodeType == Node.TEXT_NODE && (targetSinger == null || currentSinger == targetSinger)) {
                     val text = child.textContent.orEmpty()
                     if (text.isNotEmpty()) out += Piece.Text(text)
                 }
             }
+        }
+    }
+
+    private fun hasAgentChild(element: Element): Boolean {
+        val spans = element.getElementsByTagNameNS("*", "span")
+        return (0 until spans.length).any { index ->
+            (spans.item(index) as? Element)?.let { attribute(it, "agent").isNotBlank() } == true
         }
     }
 

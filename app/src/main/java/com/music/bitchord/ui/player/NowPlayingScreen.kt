@@ -304,6 +304,7 @@ import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.lyrics.LrcParser
 import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.data.lyrics.LyricAlignment
 import com.music.bitchord.data.lyrics.LyricsStripText
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.lyrics.LyricsProviderState
@@ -5534,7 +5535,7 @@ private fun LyricsPanel(
         else null
     }
     val lyricsTextAlignment by AppSettings.lyricsTextAlignment.collectAsStateWithLifecycle()
-    val lyricTextAlign = when (lyricsTextAlignment) {
+    val defaultLyricTextAlign = when (lyricsTextAlignment) {
         LyricsTextAlignment.LEFT -> TextAlign.Left
         LyricsTextAlignment.CENTER -> TextAlign.Center
         LyricsTextAlignment.RIGHT -> TextAlign.Right
@@ -5718,7 +5719,18 @@ private fun LyricsPanel(
 
             val offset = if (activeLine < 0) 0 else index - activeLine
             val distance = abs(offset)
-            val isActive = isSynced && (index == activeLine || index == alsoActive)
+            val overlappingVoice by remember(line, clock, isSynced) {
+                derivedStateOf {
+                    isSynced && line.positioned && line.hasKnownEnd &&
+                        clock.doubleValue >= line.timeMs && clock.doubleValue < line.endMs
+                }
+            }
+            val isActive = isSynced && (index == activeLine || index == alsoActive || overlappingVoice)
+            val lyricTextAlign = if (!line.positioned) defaultLyricTextAlign else when (line.alignment) {
+                LyricAlignment.Start -> TextAlign.Left
+                LyricAlignment.Center -> TextAlign.Center
+                LyricAlignment.End -> TextAlign.Right
+            }
             val blur by animateDpAsState(
                 targetValue = when {
                     !isSynced || reduceDynamicBlur || !lyricsBlur || browsing || isActive -> 0.dp
@@ -5802,11 +5814,22 @@ private fun LyricsPanel(
                     // order alone still let the viewport crop the last glyph.
                     // This row has no background, so a rounded clip only risks
                     // masking glyphs at the line ends and serves no purpose.
-                    .padding(end = 20.dp)
+                    .padding(
+                        start = if (line.positioned && line.alignment == LyricAlignment.End) 20.dp else 0.dp,
+                        end = if (line.positioned && line.alignment == LyricAlignment.Center) 0.dp
+                            else if (line.positioned && line.alignment == LyricAlignment.End) 0.dp else 20.dp,
+                    )
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
+                        transformOrigin = TransformOrigin(
+                            if (!line.positioned) 0f else when (line.alignment) {
+                                LyricAlignment.Start -> 0f
+                                LyricAlignment.Center -> 0.5f
+                                LyricAlignment.End -> 1f
+                            },
+                            0.5f,
+                        )
                         alpha = lineAlpha
                     }
                     .blur(blur, BlurredEdgeTreatment.Unbounded)

@@ -41,8 +41,8 @@ data class LyricSyllable(
     }
 }
 
-/** Optional left/right alignment for duet lyrics that identify their singers. */
-enum class LyricAlignment { Start, End }
+/** Horizontal placement for lyrics that identify their singers or positions. */
+enum class LyricAlignment { Start, Center, End }
 
 /**
  * One synced line. [timeMs] is when it starts; a blank [text] is an
@@ -72,6 +72,8 @@ data class LyricLine(
     val sungUntilMs: Long? = null,
     val background: LyricLine? = null,
     val alignment: LyricAlignment = LyricAlignment.Start,
+    /** True when the provider explicitly supplies a position, including the left side. */
+    val positioned: Boolean = false,
 ) {
     val isGap: Boolean get() = text.isEmpty()
 
