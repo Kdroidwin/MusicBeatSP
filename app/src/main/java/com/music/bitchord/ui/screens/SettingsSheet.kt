@@ -196,6 +196,7 @@ import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.QueueArtworkMode
 import com.music.bitchord.data.settings.SponsorBlockCategory
 import com.music.bitchord.data.settings.DownloadStorageMode
 import com.music.bitchord.data.settings.HeadphoneBurnInSource
@@ -303,6 +304,19 @@ private data class SettingsSearchEntry(
 private fun QueueManagerAppearanceSettingsRows() {
     val useOriginalColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
     val useFrostedGlass by AppSettings.frostedQueueManager.collectAsStateWithLifecycle()
+    val artworkMode by AppSettings.queueArtworkMode.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.Album,
+        title = stringResource(R.string.queue_artwork_mode),
+        subtitle = stringResource(R.string.queue_artwork_mode_subtitle),
+    )
+    SegmentedControl(
+        options = queueArtworkModeLabels(),
+        selectedIndex = QueueArtworkMode.entries.indexOf(artworkMode),
+        onSelect = { AppSettings.setQueueArtworkMode(QueueArtworkMode.entries[it]) },
+        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+    )
+    RowDivider()
     SettingsRow(
         icon = Icons.Rounded.BlurOn,
         title = stringResource(R.string.queue_manager_original_colors),
@@ -335,7 +349,17 @@ private fun QueueManagerAppearanceSettingsRows() {
 private fun queueManagerAppearanceSearchEntries(): List<SettingsSearchEntry> {
     val useOriginalColors by AppSettings.queueManagerUsesOriginalMenuColors.collectAsStateWithLifecycle()
     val useFrostedGlass by AppSettings.frostedQueueManager.collectAsStateWithLifecycle()
+    val artworkMode by AppSettings.queueArtworkMode.collectAsStateWithLifecycle()
+    val artworkLabels = queueArtworkModeLabels()
     return listOf(
+        SettingsSearchEntry(
+            stringResource(R.string.queue_artwork_mode),
+            stringResource(R.string.queue_artwork_mode_subtitle),
+            listOf("queue", "cover", "artwork", "aspect ratio", "再生キュー", "アルバムアート", "枠", "正方形"),
+            valueLabel = artworkLabels[artworkMode.ordinal],
+        ) {
+            AppSettings.setQueueArtworkMode(QueueArtworkMode.entries[(artworkMode.ordinal + 1) % QueueArtworkMode.entries.size])
+        },
         SettingsSearchEntry(
             stringResource(R.string.queue_manager_original_colors),
             stringResource(R.string.queue_manager_original_colors_subtitle),
@@ -350,6 +374,13 @@ private fun queueManagerAppearanceSearchEntries(): List<SettingsSearchEntry> {
         ) { AppSettings.setFrostedQueueManager(!useFrostedGlass) },
     )
 }
+
+@Composable
+private fun queueArtworkModeLabels() = listOf(
+    stringResource(R.string.queue_artwork_square),
+    stringResource(R.string.queue_artwork_frame),
+    stringResource(R.string.queue_artwork_no_frame),
+)
 
 @Composable
 private fun searchArtistArtworkSearchEntries(): List<SettingsSearchEntry> {

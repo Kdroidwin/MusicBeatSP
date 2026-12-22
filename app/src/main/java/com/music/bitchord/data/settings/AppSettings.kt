@@ -154,6 +154,8 @@ enum class PlayerArtworkMode(val persistedValue: Int) {
 /** Solid fill used behind the optional retro player layout. */
 enum class RetroPlayerBackground { BLACK, ARTWORK_COLOR }
 
+enum class QueueArtworkMode { SQUARE, FRAME, NO_FRAME }
+
 /** When an untagged audio file may inherit a cover image from its parent folder. */
 enum class FolderArtworkFallbackMode(val persistedValue: Int) {
     DISABLED(0),
@@ -1005,6 +1007,7 @@ object AppSettings {
     val hideLocalQuickSearch = MutableStateFlow(false)
     val launcherIcon = MutableStateFlow(LauncherIcon.PINK)
     val frostedQueueManager = MutableStateFlow(true)
+    val queueArtworkMode = MutableStateFlow(QueueArtworkMode.SQUARE)
     /** Follows the active player-menu colour mode; off forces the current artwork palette. */
     val queueManagerUsesOriginalMenuColors = MutableStateFlow(true)
     val frostedPlayerDetails = MutableStateFlow(true)
@@ -2315,6 +2318,9 @@ object AppSettings {
             LauncherIcon.valueOf(prefs.getString(KEY_LAUNCHER_ICON, LauncherIcon.PINK.name) ?: LauncherIcon.PINK.name)
         }.getOrDefault(LauncherIcon.PINK)
         frostedQueueManager.value = prefs.getBoolean(KEY_FROSTED_QUEUE_MANAGER, true)
+        queueArtworkMode.value = runCatching {
+            QueueArtworkMode.valueOf(prefs.getString(KEY_QUEUE_ARTWORK_MODE, null) ?: QueueArtworkMode.SQUARE.name)
+        }.getOrDefault(QueueArtworkMode.SQUARE)
         queueManagerUsesOriginalMenuColors.value = prefs.getBoolean(KEY_QUEUE_MANAGER_ORIGINAL_MENU_COLORS, true)
         frostedPlayerDetails.value = prefs.getBoolean(KEY_FROSTED_PLAYER_DETAILS, true)
         playerPopupsUseArtworkColor.value = prefs.getBoolean(KEY_PLAYER_POPUPS_ARTWORK_COLOR, true)
@@ -3957,6 +3963,11 @@ object AppSettings {
     fun setFrostedQueueManager(value: Boolean) {
         frostedQueueManager.value = value
         prefs.edit().putBoolean(KEY_FROSTED_QUEUE_MANAGER, value).apply()
+    }
+
+    fun setQueueArtworkMode(value: QueueArtworkMode) {
+        queueArtworkMode.value = value
+        prefs.edit().putString(KEY_QUEUE_ARTWORK_MODE, value.name).apply()
     }
 
     fun setQueueManagerUsesOriginalMenuColors(value: Boolean) {
@@ -6982,6 +6993,7 @@ object AppSettings {
     private const val KEY_REVERB_AMOUNT = "reverb_amount"
     private const val KEY_LAUNCHER_ICON = "launcher_icon"
     private const val KEY_FROSTED_QUEUE_MANAGER = "frosted_queue_manager"
+    private const val KEY_QUEUE_ARTWORK_MODE = "queue_artwork_mode"
     private const val KEY_QUEUE_MANAGER_ORIGINAL_MENU_COLORS = "queue_manager_original_menu_colors"
     private const val KEY_FROSTED_PLAYER_DETAILS = "frosted_player_details"
     private const val KEY_PLAYER_POPUPS_ARTWORK_COLOR = "player_popups_artwork_color"

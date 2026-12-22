@@ -312,6 +312,7 @@ import com.music.bitchord.feature.lyrics.PlamoLyricsTranslation
 import com.music.bitchord.ui.components.LyricsLogConsole
 import com.music.bitchord.ui.player.components.DoubleTapSeekArea
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.QueueArtworkMode
 import com.music.bitchord.ui.theme.CustomFont
 import com.music.bitchord.data.settings.RetroPlayerBackground
 import com.music.bitchord.data.settings.LyricsTextAlignment
@@ -8263,15 +8264,7 @@ private fun InlineQueueRow(
             )
             Spacer(Modifier.width(4.dp))
         }
-        AsyncImage(
-            model = song.thumbnailUrl,
-            contentDescription = null,
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .thumbnailBorder(RoundedCornerShape(6.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
-        )
+        QueueArtwork(song.thumbnailUrl)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
@@ -8310,6 +8303,42 @@ private fun InlineQueueRow(
                 modifier = Modifier.size(18.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun QueueArtwork(url: String?) {
+    val mode by AppSettings.queueArtworkMode.collectAsStateWithLifecycle()
+    val shape = RoundedCornerShape(6.dp)
+    var aspect by remember(url) { mutableFloatStateOf(1f) }
+    val frame = when (mode) {
+        QueueArtworkMode.SQUARE -> Modifier.clip(shape).thumbnailBorder(shape)
+            .background(Color.White.copy(alpha = 0.08f))
+        QueueArtworkMode.FRAME -> if (kotlin.math.abs(aspect - 1f) > 0.02f) {
+            Modifier.clip(shape)
+                .background(Color.White.copy(alpha = 0.12f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.24f), shape)
+        } else Modifier.clip(shape)
+        QueueArtworkMode.NO_FRAME -> Modifier
+    }
+    Box(Modifier.size(44.dp).then(frame), contentAlignment = Alignment.Center) {
+        val imageModifier = if (mode == QueueArtworkMode.NO_FRAME) {
+            (if (aspect >= 1f) Modifier.fillMaxWidth() else Modifier.fillMaxHeight())
+                .aspectRatio(aspect).clip(shape)
+        } else Modifier.fillMaxSize()
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = if (mode == QueueArtworkMode.SQUARE) ContentScale.Crop else ContentScale.Fit,
+            modifier = imageModifier,
+            onSuccess = { result ->
+                val image = result.result.image
+                if (image.width > 0 && image.height > 0) {
+                    val ratio = image.width.toFloat() / image.height
+                    if (ratio.isFinite() && ratio in 0.1f..10f) aspect = ratio
+                }
+            },
+        )
     }
 }
 
