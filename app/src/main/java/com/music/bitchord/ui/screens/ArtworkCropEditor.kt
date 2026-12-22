@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.ArtworkDisplayCrop
+import com.music.bitchord.ui.components.ArtworkRevealContentScale
 import kotlin.math.roundToInt
 
 /** Edits a viewport in memory. The artwork source is never written to. */
@@ -58,15 +59,27 @@ fun ArtworkCropEditor(
             },
         contentAlignment = Alignment.Center,
     ) {
+        val revealFraction = if (current.zoom < 1f) {
+            ((1f - current.zoom) / (1f - ArtworkDisplayCrop.MIN_ZOOM)).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
         AsyncImage(
             model = image,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = if (current.zoom < 1f) {
+                ArtworkRevealContentScale(revealFraction)
+            } else {
+                ContentScale.Crop
+            },
+            alignment = if (current.zoom < 1f) Alignment.TopCenter else Alignment.Center,
             modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = current.zoom
-                scaleY = current.zoom
-                translationX = size.width * (current.zoom - 1f) / 2f * current.x
-                translationY = size.height * (current.zoom - 1f) / 2f * current.y
+                if (current.zoom >= 1f) {
+                    scaleX = current.zoom
+                    scaleY = current.zoom
+                    translationX = size.width * (current.zoom - 1f) / 2f * current.x
+                    translationY = size.height * (current.zoom - 1f) / 2f * current.y
+                }
             },
         )
     }

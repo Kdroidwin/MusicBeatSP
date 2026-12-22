@@ -309,6 +309,7 @@ import com.music.bitchord.data.lyrics.LyricsStripText
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.lyrics.LyricsProviderState
 import com.music.bitchord.feature.lyrics.PlamoLyricsTranslation
+import com.music.bitchord.ui.components.ArtworkRevealContentScale
 import com.music.bitchord.ui.components.LyricsLogConsole
 import com.music.bitchord.ui.player.components.DoubleTapSeekArea
 import com.music.bitchord.data.settings.AppSettings
@@ -2999,16 +3000,67 @@ fun NowPlayingScreen(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            // Fade the scrim with the cover. At sub-100% artwork
-                            // scale, let the existing artwork mesh/blur backdrop
-                            // show through the newly exposed area. Do not draw a
-                            // second copy of the cover behind the transformed one.
-                            val cropReveal = (
-                                (1f - (artworkCrop?.zoom ?: 1f)) /
-                                    (1f - ArtworkDisplayCrop.MIN_ZOOM)
-                                ).coerceIn(0f, 1f)
+                            // At exactly 100%, retain the existing crop and zoom.
+                            // Below 100%, interpolate toward the complete source
+                            // image so its edges become visible without layering
+                            // a second unscaled cover underneath it.
+                            val artworkDisplayZoom = artworkCrop?.zoom ?: 1f
                             val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
-                            val scrimAlpha = 0.18f * (1f - cropReveal * shown)
+                            val cropReveal = if (artworkDisplayZoom < 1f) {
+                                ((1f - artworkDisplayZoom) / (1f - ArtworkDisplayCrop.MIN_ZOOM))
+                                    .coerceIn(0f, 1f) * shown
+                            } else {
+                                0f
+                            }
+                            val heroBaseScale = if (aurisHeroMode) {
+                                with(density) {
+                                    aurisHeroArtworkScale(playerWidthPx, heroHeight.toPx(), heroArtworkZoom)
+                                }
+                            } else {
+                                heroArtworkZoom
+                            }
+                            val artworkContentScale = if (artworkDisplayZoom < 1f) {
+                                ArtworkRevealContentScale(
+                                    revealFraction = cropReveal,
+                                    baseZoom = 1f + (heroBaseScale - 1f) * shown,
+                                )
+                            } else {
+                                ContentScale.Crop
+                            }
+                            val artworkAlignment = if (artworkDisplayZoom < 1f) {
+                                Alignment.TopCenter
+                            } else {
+                                Alignment.Center
+                            }
+                            val artworkModifier = if (artworkDisplayZoom < 1f) {
+                                Modifier.fillMaxSize()
+                            } else {
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val crop = artworkCrop
+                                        val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * shown
+                                        scaleX = zoom
+                                        scaleY = zoom
+                                        translationX = size.width * (zoom - 1f) / 2f * (artworkCrop?.x ?: 0f)
+                                        translationY = size.height * (zoom - 1f) / 2f * (artworkCrop?.y ?: 0f)
+                                    }
+                                    .graphicsLayer {
+                                        val targetScale = if (aurisHeroMode) {
+                                            aurisHeroArtworkScale(size.width, size.height, heroArtworkZoom)
+                                        } else {
+                                            heroArtworkZoom
+                                        }
+                                        val cropScale = 1f + (targetScale - 1f) * shown
+                                        scaleX = cropScale
+                                        scaleY = cropScale
+                                        transformOrigin = TransformOrigin(0.5f, 0f)
+                                        if (aurisHeroMode) {
+                                            translationY = size.width * AURIS_FULL_BLEED_DRIFT * shown
+                                        }
+                                    }
+                            }
+                            val scrimAlpha = 0.18f * (1f - cropReveal)
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrimAlpha)))
                             if (!artLoaded && !canvasRendered) {
                                 Icon(
@@ -3023,41 +3075,18 @@ fun NowPlayingScreen(
                                     AsyncImage(
                                         model = previewRequest,
                                         contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = artworkContentScale,
+                                        alignment = artworkAlignment,
+                                        modifier = artworkModifier,
                                     )
                                 }
                             }
                             AsyncImage(
                                 model = artRequest,
                                 contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
-                                        val crop = artworkCrop
-                                        val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * shown
-                                        scaleX = zoom
-                                        scaleY = zoom
-                                        translationX = size.width * (zoom - 1f) / 2f * (crop?.x ?: 0f)
-                                        translationY = size.height * (zoom - 1f) / 2f * (crop?.y ?: 0f)
-                                    }
-                                    .graphicsLayer {
-                                        val targetScale = if (aurisHeroMode) {
-                                            aurisHeroArtworkScale(size.width, size.height, heroArtworkZoom)
-                                        } else {
-                                            heroArtworkZoom
-                                        }
-                                        val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
-                                        val cropScale = 1f + (targetScale - 1f) * shown
-                                        scaleX = cropScale
-                                        scaleY = cropScale
-                                        transformOrigin = TransformOrigin(0.5f, 0f)
-                                        if (aurisHeroMode) {
-                                            translationY = size.width * AURIS_FULL_BLEED_DRIFT * shown
-                                        }
-                                    },
+                                contentScale = artworkContentScale,
+                                alignment = artworkAlignment,
+                                modifier = artworkModifier,
                             )
                             if (aurisHeroMode) {
                                 HeroArtworkBottomBlur(
