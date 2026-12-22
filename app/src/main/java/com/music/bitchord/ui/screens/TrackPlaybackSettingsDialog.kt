@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -18,20 +19,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TrackPlaybackProfile
 import com.music.bitchord.data.settings.TrackPlaybackSettings
+import com.music.bitchord.ui.components.iosMenuPanel
+import com.music.bitchord.ui.theme.rememberArtworkPalette
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun TrackPlaybackSettingsDialog(
     song: Song,
+    hazeState: HazeState? = null,
     onDismiss: () -> Unit,
 ) {
     var profile by remember(song.videoId) {
@@ -42,8 +51,46 @@ fun TrackPlaybackSettingsDialog(
         kotlin.math.abs(options[index] - profile.crossfadeDurationMs)
     } ?: 0
     val secureStorageAvailable = TrackPlaybackSettings.secureStorageAvailable
+    val useArtworkColor by AppSettings.playlistPlaybackSettingsUseArtworkColor.collectAsStateWithLifecycle()
+    val roundedMenuStyle by AppSettings.playlistPlaybackSettingsSortStyle.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val palette = rememberArtworkPalette(imageUrl = song.artworkAt(512), dark = true)
+    val baseColors = MaterialTheme.colorScheme
+    val dialogColors = if (useArtworkColor) baseColors.copy(
+        primary = palette.accent,
+        onPrimary = if (palette.accent.luminance() > 0.52f) Color.Black else Color.White,
+        primaryContainer = palette.elevated,
+        onPrimaryContainer = palette.onBackground,
+        background = palette.background,
+        onBackground = palette.onBackground,
+        surface = palette.background,
+        onSurface = palette.onBackground,
+        surfaceVariant = palette.elevated,
+        onSurfaceVariant = palette.onBackgroundVariant,
+        outline = palette.divider,
+        outlineVariant = palette.divider,
+        surfaceContainerLow = palette.elevated,
+        surfaceContainerHigh = palette.background,
+        surfaceContainerHighest = palette.elevated,
+    ) else baseColors
+
+    MaterialTheme(colorScheme = dialogColors) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = if (roundedMenuStyle) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+        containerColor = if (roundedMenuStyle) Color.Transparent
+        else if (useArtworkColor) palette.background else baseColors.surfaceContainerHigh,
+        modifier = if (roundedMenuStyle) Modifier.iosMenuPanel(
+            translucent = true,
+            hazeState = hazeState,
+            fillOverride = if (useArtworkColor) {
+                palette.background.copy(alpha = if (reduceDynamicBlur) 1f else 0.80f)
+            } else null,
+            rimOverride = Color.Transparent,
+        ) else Modifier,
+        titleContentColor = if (useArtworkColor) palette.onBackground else baseColors.onSurface,
+        textContentColor = if (useArtworkColor) palette.onBackground else baseColors.onSurface,
+        iconContentColor = if (useArtworkColor) palette.accent else baseColors.primary,
         title = { Text(stringResource(R.string.track_playback_settings)) },
         text = {
             Column(
@@ -145,6 +192,7 @@ fun TrackPlaybackSettingsDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+    }
 }
 
 @Composable
