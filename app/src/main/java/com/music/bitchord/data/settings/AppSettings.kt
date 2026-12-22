@@ -6822,6 +6822,20 @@ object AppSettings {
         KEY_DOWNLOAD_DESTINATION_TREE_URI,
         KEY_FAVORITE_PLAYLIST_COVER_URI,
         KEY_FAVORITE_PLAYLIST_LOGO_URI,
+        // Remote endpoints and executable/integration switches stay bound to
+        // this device. Restoring them from an untrusted backup could combine
+        // the local encrypted credentials with an attacker-controlled server.
+        KEY_WEBDAV_URL,
+        KEY_SMB_HOST,
+        KEY_SMB_SHARE,
+        KEY_SMB_BASE_PATH,
+        KEY_LYRICS_EXTENSION_REPO_URL,
+        KEY_LYRICS_EXTENSIONS_ENABLED,
+        KEY_LYRICS_AUTO_UPDATE,
+        KEY_LAST_LYRICS_EXTENSION_SYNC,
+        KEY_DLNA_RENDERER_ENABLED,
+        KEY_SIGNATURE_API_ENABLED,
+        KEY_SIGNATURE_API_URL,
     )
 
     private val OBSOLETE_ONLINE_KEYS = setOf(

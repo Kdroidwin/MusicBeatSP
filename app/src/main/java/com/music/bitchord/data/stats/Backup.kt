@@ -419,13 +419,19 @@ object Backup {
 
     private fun verifyBackupSignature(file: BackupFile, password: CharArray?) {
         val fields = listOf(file.signature, file.signatureSalt)
-        if (fields.all { it == null }) return // Backward-compatible import of older backups.
+        // An unsigned backup is attacker-controlled input. Accepting it would
+        // make the signature meaningless because removing the three signature
+        // fields would bypass all integrity checks. Older unsigned exports are
+        // rejected explicitly; the user can create a fresh signed export.
+        require(fields.any { !it.isNullOrBlank() } && file.signatureIterations != null) {
+            "Unsigned backups are not accepted. Export a new signed backup from this device."
+        }
         require(fields.all { !it.isNullOrBlank() }) { "This backup has incomplete signature data" }
-        require(file.signatureIterations != null) { "This backup has incomplete signature data" }
         val key = requireNotNull(password) { "This signed backup requires its backup password" }
+        val iterations = requireNotNull(file.signatureIterations)
         val unsigned = file.copy(signature = null, signatureSalt = null, signatureIterations = null)
         val payload = json.encodeToString(BackupFile.serializer(), unsigned).toByteArray(StandardCharsets.UTF_8)
-        require(BackupSignatures.verify(file.signature!!, file.signatureSalt!!, file.signatureIterations!!, payload, key)) {
+        require(BackupSignatures.verify(file.signature!!, file.signatureSalt!!, iterations, payload, key)) {
             "Backup authentication failed. Check the password or whether the file was changed."
         }
     }
