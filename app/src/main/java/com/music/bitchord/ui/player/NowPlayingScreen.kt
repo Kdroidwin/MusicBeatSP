@@ -3006,9 +3006,20 @@ fun NowPlayingScreen(
                             // a second unscaled cover underneath it.
                             val artworkDisplayZoom = artworkCrop?.zoom ?: 1f
                             val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
+                            // A saved per-track/per-collection viewport belongs to
+                            // the expanded full-bleed player itself. Do not make it
+                            // wait for the artwork entrance animation to finish:
+                            // when that animation is held at zero (for example
+                            // while a clip or blur is still resolving), the old
+                            // `shown` value made both 90% and 120% render at 100%.
+                            // Keep using `shown` during the collapse so the existing
+                            // transition back to the compact cover stays unchanged.
+                            val artworkCropProgress = if (
+                                heroMode && !queueOpen && !lyricsOpen && p <= 0.001f
+                            ) 1f else shown
                             val cropReveal = if (artworkDisplayZoom < 1f) {
                                 ((1f - artworkDisplayZoom) / (1f - ArtworkDisplayCrop.MIN_ZOOM))
-                                    .coerceIn(0f, 1f) * shown
+                                    .coerceIn(0f, 1f) * artworkCropProgress
                             } else {
                                 0f
                             }
@@ -3022,7 +3033,7 @@ fun NowPlayingScreen(
                             val artworkContentScale = if (artworkDisplayZoom < 1f) {
                                 ArtworkRevealContentScale(
                                     revealFraction = cropReveal,
-                                    baseZoom = 1f + (heroBaseScale - 1f) * shown,
+                                    baseZoom = 1f + (heroBaseScale - 1f) * artworkCropProgress,
                                 )
                             } else {
                                 ContentScale.Crop
@@ -3039,11 +3050,11 @@ fun NowPlayingScreen(
                                     .fillMaxSize()
                                     .graphicsLayer {
                                         val crop = artworkCrop
-                                        val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * shown
+                                        val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * artworkCropProgress
                                         scaleX = zoom
                                         scaleY = zoom
-                                        translationX = size.width * (zoom - 1f) / 2f * (artworkCrop?.x ?: 0f)
-                                        translationY = size.height * (zoom - 1f) / 2f * (artworkCrop?.y ?: 0f)
+                                        translationX = size.width * (zoom - 1f) / 2f * (crop?.x ?: 0f)
+                                        translationY = size.height * (zoom - 1f) / 2f * (crop?.y ?: 0f)
                                     }
                                     .graphicsLayer {
                                         val targetScale = if (aurisHeroMode) {
@@ -3139,7 +3150,10 @@ fun NowPlayingScreen(
                                 .graphicsLayer {
                                     val crop = artworkCrop
                                     val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
-                                    val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * shown
+                                    val cropProgress = if (
+                                        heroMode && !queueOpen && !lyricsOpen && p <= 0.001f
+                                    ) 1f else shown
+                                    val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * cropProgress
                                     scaleX = zoom
                                     scaleY = zoom
                                     translationX = size.width * (zoom - 1f) / 2f * (crop?.x ?: 0f)
