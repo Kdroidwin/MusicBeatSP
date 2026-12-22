@@ -1877,6 +1877,7 @@
     <string name="go_to">Go to</string>
     <string name="tag_editor">Tag editor</string>
     <string name="tag_editor_more_options">More options</string>
+    <string name="tag_editor_swap_title_comment">Swap title and comment</string>
     <string name="tag_editor_search_online_image">Search online image</string>
     <string name="musicbrainz_search_action">Find metadata with MusicBrainz</string>
     <string name="musicbrainz_results_title">MusicBrainz matches</string>

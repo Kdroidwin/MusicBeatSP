@@ -1742,6 +1742,7 @@
     <string name="go_to">移動</string>
     <string name="tag_editor">タグ編集</string>
     <string name="tag_editor_more_options">その他の操作</string>
+    <string name="tag_editor_swap_title_comment">曲名とコメントを入れ替える</string>
     <string name="tag_editor_search_online_image">オンライン画像を検索</string>
     <string name="musicbrainz_search_action">MusicBrainzでタグ候補を検索</string>
     <string name="musicbrainz_results_title">MusicBrainzの候補</string>

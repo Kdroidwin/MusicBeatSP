@@ -94,6 +94,10 @@ fun TagEditorScreen(
                 onSurface = it.onBackground,
                 surfaceVariant = it.elevated,
                 onSurfaceVariant = it.onBackgroundVariant,
+                surfaceContainerLow = it.elevated,
+                surfaceContainer = it.background,
+                surfaceContainerHigh = it.elevated,
+                surfaceContainerHighest = it.elevated,
                 outline = it.divider,
             )
         } ?: baseScheme
@@ -312,6 +316,9 @@ private fun TagEditorScreenContent(
                     }
                 } else null,
                 onShowHistory = if (batch == null) ({ showTagHistory = true }) else null,
+                onSwapTitleAndComment = if (batch == null) {
+                    { viewModel.updateTags(tags.copy(title = tags.comment, comment = tags.title)) }
+                } else null,
                 onResetTags = { viewModel.resetTags() },
             )
         },

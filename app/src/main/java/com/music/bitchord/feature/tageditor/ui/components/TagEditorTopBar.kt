@@ -1,6 +1,7 @@
 package com.music.bitchord.feature.tageditor.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
@@ -19,8 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -30,6 +33,7 @@ fun TagEditorTopBar(
     onSearchOnlineImage: () -> Unit,
     onSearchMusicBrainz: (() -> Unit)? = null,
     onShowHistory: (() -> Unit)? = null,
+    onSwapTitleAndComment: (() -> Unit)? = null,
     onResetTags: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -62,6 +66,7 @@ fun TagEditorTopBar(
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
+                    modifier = Modifier.clip(RoundedCornerShape(24.dp)),
                 ) {
                     if (onSearchMusicBrainz != null) {
                         DropdownMenuItem(
@@ -78,6 +83,15 @@ fun TagEditorTopBar(
                             onClick = {
                                 menuOpen = false
                                 onShowHistory()
+                            },
+                        )
+                    }
+                    if (onSwapTitleAndComment != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.tag_editor_swap_title_comment)) },
+                            onClick = {
+                                menuOpen = false
+                                onSwapTitleAndComment()
                             },
                         )
                     }
