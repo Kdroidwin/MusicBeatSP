@@ -137,6 +137,7 @@ internal class PolicyRoutingDataSource(
                 .followRedirects(false)
                 .followSslRedirects(false)
                 .dns(PublicInternetDns)
+                .addNetworkInterceptor(PublicInternetDns.publicConnectionInterceptor())
                 .dispatcher(Dispatcher().apply { maxRequests = 8; maxRequestsPerHost = 4 })
                 .connectionPool(ConnectionPool(2, 1, TimeUnit.MINUTES))
                 .cookieJar(okhttp3.CookieJar.NO_COOKIES)

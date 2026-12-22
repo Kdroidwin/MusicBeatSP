@@ -1,6 +1,8 @@
 package com.music.bitchord.data.net
 
 import okhttp3.Dns
+import okhttp3.Interceptor
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -10,9 +12,27 @@ import java.net.UnknownHostException
 object PublicInternetDns : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
         val resolved = Dns.SYSTEM.lookup(hostname)
-        val public = resolved.filterNot(::isNonPublic)
+        val public = resolved.filter(::isPublicAddress)
         if (public.isEmpty()) throw UnknownHostException("Host does not resolve to a public address")
         return public
+    }
+
+    /** Returns true only for globally routable addresses permitted to untrusted transports. */
+    fun isPublicAddress(address: InetAddress): Boolean = !isNonPublic(address)
+
+    /**
+     * Network-interceptor guard for IP literals and redirects.
+     * OkHttp skips [lookup] when a URL already contains an IP address, so DNS
+     * filtering alone is not an SSRF boundary. Network interceptors run after
+     * the socket is connected and therefore inspect the actual peer address.
+     */
+    fun publicConnectionInterceptor(): Interceptor = Interceptor { chain ->
+        val address = chain.connection()?.socket()?.inetAddress
+            ?: throw IOException("Could not verify the remote address")
+        if (!isPublicAddress(address)) {
+            throw IOException("Connection to a private or reserved network address is blocked")
+        }
+        chain.proceed(chain.request())
     }
 
     private fun isNonPublic(address: InetAddress): Boolean {

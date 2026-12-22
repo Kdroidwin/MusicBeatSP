@@ -7550,13 +7550,14 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
             // Bluetooth accessories and Wear/media surfaces are often reported
-            // as untrusted controllers. Let them use transport and the single
-            // favorite action while keeping library browsing and every other
-            // app-specific command behind the trusted-controller boundary.
+            // as untrusted controllers. They may use transport, but favorites
+            // and every other app-specific command stay behind the trusted
+            // controller boundary so an arbitrary media client cannot mutate
+            // the user's library.
             val sessionCommandsBuilder = if (controller.isTrusted) {
                 MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
             } else {
-                SessionCommands.Builder().add(favoriteCommand)
+                SessionCommands.Builder()
             }
             // Standard transport/browser commands remain available to Android
             // media clients. App-specific commands can alter queue, favorites,

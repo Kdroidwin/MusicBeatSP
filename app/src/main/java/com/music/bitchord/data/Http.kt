@@ -300,6 +300,7 @@ object Http {
         .cookieJar(okhttp3.CookieJar.NO_COOKIES)
         .authenticator(okhttp3.Authenticator.NONE)
         .dns(PublicInternetDns)
+        .addNetworkInterceptor(PublicInternetDns.publicConnectionInterceptor())
         .addInterceptor { chain ->
             val request = chain.request()
             if (AppSettings.offlineMode.value) throw IOException("Offline mode is enabled")
@@ -398,6 +399,7 @@ object Http {
         // internet addresses so an HTTPS hostname cannot be pointed at a
         // device, router, or private service on the local network.
         .dns(PublicInternetDns)
+        .addNetworkInterceptor(PublicInternetDns.publicConnectionInterceptor())
         .retryOnConnectionFailure(true)
         .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
         .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))

@@ -307,7 +307,10 @@ object MusicLink {
         if (uri.toString().length > MAX_LOCAL_URI_LENGTH) return false
         return when (uri.scheme?.lowercase()) {
             "content" -> !uri.authority.isNullOrBlank() && uri.authority!!.length <= MAX_AUTHORITY_CHARS
-            "file" -> uri.path?.startsWith('/') == true && uri.authority.isNullOrEmpty()
+            // External intents must use a provider grant. A file:// URI can
+            // point at the app's private storage and bypass scoped-storage
+            // ownership checks when supplied by another application.
+            "file" -> false
             else -> false
         }
     }
