@@ -89,6 +89,15 @@ internal fun PeriodicBackupDialog(onDismiss: () -> Unit) {
             setupMessage = context.getString(R.string.periodic_backup_folder_permission_error)
         }
     }
+    val chooseM3uSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null && persistTreePermission(context, uri)) {
+            update({ it.copy(m3uSyncFolder = uri.toString()) }, PeriodicBackupKind.M3U_SYNC)
+            if (config.m3uSyncEnabled) PeriodicBackupScheduler.scheduleM3uSyncNow(context)
+            setupMessage = null
+        } else if (uri != null) {
+            setupMessage = context.getString(R.string.periodic_backup_folder_permission_error)
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -212,6 +221,46 @@ internal fun PeriodicBackupDialog(onDismiss: () -> Unit) {
                     )
                     Text(stringResource(R.string.periodic_backup_import_warning), style = MaterialTheme.typography.bodySmall)
                     config.lastImportStatus?.let { Text(stringResource(R.string.periodic_backup_last_import, it), style = MaterialTheme.typography.bodySmall) }
+
+                    HorizontalDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.periodic_backup_m3u_sync), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.periodic_backup_m3u_sync_description), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(
+                            checked = config.m3uSyncEnabled,
+                            onCheckedChange = { enabled ->
+                                if (!enabled || !config.m3uSyncFolder.isNullOrBlank()) {
+                                    update({ it.copy(m3uSyncEnabled = enabled) }, PeriodicBackupKind.M3U_SYNC)
+                                    if (enabled) PeriodicBackupScheduler.scheduleM3uSyncNow(context)
+                                    setupMessage = null
+                                } else {
+                                    setupMessage = context.getString(R.string.periodic_backup_m3u_sync_folder_required)
+                                }
+                            },
+                        )
+                    }
+                    TextButton(onClick = { chooseM3uSyncFolder.launch(null) }) {
+                        Text(
+                            stringResource(
+                                R.string.periodic_backup_m3u_sync_folder,
+                                folderDisplayName(context, config.m3uSyncFolder),
+                            ),
+                        )
+                    }
+                    IntervalMenu(
+                        title = stringResource(R.string.periodic_backup_interval),
+                        minutes = config.m3uSyncIntervalMinutes,
+                        onSelect = { interval -> update({ it.copy(m3uSyncIntervalMinutes = interval) }, PeriodicBackupKind.M3U_SYNC) },
+                    )
+                    if (config.m3uSyncEnabled && !config.m3uSyncFolder.isNullOrBlank()) {
+                        TextButton(onClick = { PeriodicBackupScheduler.scheduleM3uSyncNow(context) }) {
+                            Text(stringResource(R.string.periodic_backup_m3u_sync_now))
+                        }
+                    }
+                    Text(stringResource(R.string.periodic_backup_m3u_sync_privacy), style = MaterialTheme.typography.bodySmall)
+                    config.lastM3uSyncStatus?.let { Text(stringResource(R.string.periodic_backup_m3u_sync_status, it), style = MaterialTheme.typography.bodySmall) }
 
                     HorizontalDivider()
                     TextButton(onClick = { showPasswordDialog = true; password = ""; passwordConfirm = ""; passwordError = null }) {

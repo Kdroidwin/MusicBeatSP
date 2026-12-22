@@ -28,6 +28,8 @@ data class LocalPlaylist(
     val editedSongMetadata: Map<String, LocalPlaylistSongMetadata> = emptyMap(),
     /** When present, membership is computed from rules instead of [songIds]. */
     val smartDefinition: SmartPlaylistDefinition? = null,
+    /** Stable identity shared by M3U sync peers; null until automatic M3U sync is enabled. */
+    val m3uSyncId: String? = null,
 )
 
 @Serializable

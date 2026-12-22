@@ -951,6 +951,13 @@
     <string name="periodic_backup_import_folder">読み込み元フォルダ：%1$s</string>
     <string name="periodic_backup_import_warning">インポートすると、設定、プレイリスト、お気に入り、保存キュー、再生履歴など、MusicBeatバックアップの対象データがすべて置き換わります。各端末で同じパスワードを使ってください。内容が変わっていないバックアップは再読み込みしません。</string>
     <string name="periodic_backup_last_import">前回の読み込み：%1$s</string>
+    <string name="periodic_backup_m3u_sync">M3Uプレイリストの自動同期</string>
+    <string name="periodic_backup_m3u_sync_description">Syncthingで同期するフォルダ内に、プレイリストとお気に入りをM3U形式で読み書きします。各端末のSyncthingでも同じフォルダを同期してください。初期設定はオフです。</string>
+    <string name="periodic_backup_m3u_sync_folder">Syncthingのフォルダ：%1$s</string>
+    <string name="periodic_backup_m3u_sync_folder_required">M3U同期を有効にする前に、読み書きできるSyncthingのフォルダを選択してください。</string>
+    <string name="periodic_backup_m3u_sync_now">今すぐM3Uを同期</string>
+    <string name="periodic_backup_m3u_sync_privacy">曲の参照には端末内の完全なパスではなく、ファイル名と曲名・アーティスト名を使います。オンライン専用の曲は各端末内に残ります。同期済みプレイリストの削除は、小さな削除マーカーを通じて他端末にも反映されます。</string>
+    <string name="periodic_backup_m3u_sync_status">M3U同期：%1$s</string>
     <string name="periodic_backup_change_password">保存したバックアップパスワードを変更</string>
     <string name="periodic_backup_set_password">バックアップパスワードを設定</string>
     <string name="periodic_backup_password_title">定期バックアップ用パスワード</string>

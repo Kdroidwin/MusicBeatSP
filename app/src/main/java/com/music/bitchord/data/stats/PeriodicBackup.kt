@@ -32,6 +32,7 @@ import javax.crypto.spec.GCMParameterSpec
 internal enum class PeriodicBackupKind(val wireValue: String) {
     EXPORT("export"),
     IMPORT("import"),
+    M3U_SYNC("m3u_sync"),
 }
 
 internal enum class PeriodicBackupFileMode(val storedValue: String) {
@@ -51,6 +52,11 @@ internal data class PeriodicBackupConfig(
     val keepFileCount: Int = 10,
     val lastExportStatus: String? = null,
     val lastImportStatus: String? = null,
+    val m3uSyncEnabled: Boolean = false,
+    val m3uSyncFolder: String? = null,
+    val m3uSyncIntervalMinutes: Int = 60,
+    val lastM3uSyncStatus: String? = null,
+    val m3uSyncKnownIds: Set<String> = emptySet(),
     val lastImportedFingerprint: String? = null,
     val lastExportedFingerprint: String? = null,
 )
@@ -74,6 +80,11 @@ internal object PeriodicBackupStore {
             keepFileCount = prefs.getInt("keep_count", 10).coerceIn(1, 100),
             lastExportStatus = prefs.getString("last_export_status", null),
             lastImportStatus = prefs.getString("last_import_status", null),
+            m3uSyncEnabled = prefs.getBoolean("m3u_sync_enabled", false),
+            m3uSyncFolder = prefs.getString("m3u_sync_folder", null),
+            m3uSyncIntervalMinutes = prefs.getInt("m3u_sync_interval", 60).validatedInterval(),
+            lastM3uSyncStatus = prefs.getString("last_m3u_sync_status", null),
+            m3uSyncKnownIds = prefs.getStringSet("m3u_sync_known_ids", emptySet()).orEmpty().toSet(),
             lastImportedFingerprint = prefs.getString("last_import_fingerprint", null),
             lastExportedFingerprint = prefs.getString("last_export_fingerprint", null),
         )
@@ -92,6 +103,11 @@ internal object PeriodicBackupStore {
             .putInt("keep_count", updated.keepFileCount.coerceIn(1, 100))
             .putOptionalString("last_export_status", updated.lastExportStatus)
             .putOptionalString("last_import_status", updated.lastImportStatus)
+            .putBoolean("m3u_sync_enabled", updated.m3uSyncEnabled)
+            .putOptionalString("m3u_sync_folder", updated.m3uSyncFolder)
+            .putInt("m3u_sync_interval", updated.m3uSyncIntervalMinutes.validatedInterval())
+            .putOptionalString("last_m3u_sync_status", updated.lastM3uSyncStatus)
+            .putStringSet("m3u_sync_known_ids", updated.m3uSyncKnownIds)
             .putOptionalString("last_import_fingerprint", updated.lastImportedFingerprint)
             .putOptionalString("last_export_fingerprint", updated.lastExportedFingerprint)
             .commit()
@@ -113,6 +129,7 @@ internal object PeriodicBackupStore {
                     lastImportStatus = status,
                     lastImportedFingerprint = fingerprint ?: current.lastImportedFingerprint,
                 )
+                PeriodicBackupKind.M3U_SYNC -> current.copy(lastM3uSyncStatus = status)
             }
         }
     }
@@ -237,18 +254,20 @@ internal val PERIODS_MINUTES = listOf(5, 10, 30, 60, 360, 720, 1440, 10_080, 43_
 internal object PeriodicBackupScheduler {
     private const val EXPORT_WORK = "musicbeat-periodic-backup-export-v1"
     private const val IMPORT_WORK = "musicbeat-periodic-backup-import-v1"
+    private const val M3U_SYNC_WORK = "musicbeat-periodic-m3u-sync-v1"
     private const val INPUT_KIND = "kind"
 
     fun reconcile(context: Context) {
         schedule(context, PeriodicBackupKind.EXPORT, replace = false)
         schedule(context, PeriodicBackupKind.IMPORT, replace = false)
+        schedule(context, PeriodicBackupKind.M3U_SYNC, replace = false)
     }
 
     fun schedule(context: Context, kind: PeriodicBackupKind, replace: Boolean = true) {
         val config = PeriodicBackupStore.load(context)
         val enabled = kind.isEnabled(config)
         val folder = kind.folder(config)
-        if (!enabled || folder.isNullOrBlank() || !PeriodicBackupSecretStore.hasPassword(context)) {
+        if (!enabled || folder.isNullOrBlank() || (kind != PeriodicBackupKind.M3U_SYNC && !PeriodicBackupSecretStore.hasPassword(context))) {
             WorkManager.getInstance(context).cancelUniqueWork(kind.workName())
             return
         }
@@ -261,9 +280,19 @@ internal object PeriodicBackupScheduler {
         WorkManager.getInstance(context).enqueueUniqueWork(kind.workName(), policy, request)
     }
 
+    fun scheduleM3uSyncNow(context: Context) {
+        val config = PeriodicBackupStore.load(context)
+        if (!config.m3uSyncEnabled || config.m3uSyncFolder.isNullOrBlank()) return
+        val request = OneTimeWorkRequestBuilder<PeriodicBackupWorker>()
+            .setInputData(Data.Builder().putString(INPUT_KIND, PeriodicBackupKind.M3U_SYNC.wireValue).build())
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(M3U_SYNC_WORK, ExistingWorkPolicy.REPLACE, request)
+    }
+
     internal fun scheduleNext(context: Context, kind: PeriodicBackupKind) {
         val config = PeriodicBackupStore.load(context)
-        if (!kind.isEnabled(config) || kind.folder(config).isNullOrBlank() || !PeriodicBackupSecretStore.hasPassword(context)) return
+        if (!kind.isEnabled(config) || kind.folder(config).isNullOrBlank() || (kind != PeriodicBackupKind.M3U_SYNC && !PeriodicBackupSecretStore.hasPassword(context))) return
         val request = OneTimeWorkRequestBuilder<PeriodicBackupWorker>()
             .setInputData(Data.Builder().putString(INPUT_KIND, kind.wireValue).build())
             .setInitialDelay(kind.interval(config).toLong(), java.util.concurrent.TimeUnit.MINUTES)
@@ -272,16 +301,29 @@ internal object PeriodicBackupScheduler {
             .enqueueUniqueWork(kind.workName(), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
-    private fun PeriodicBackupKind.isEnabled(config: PeriodicBackupConfig) =
-        if (this == PeriodicBackupKind.EXPORT) config.exportEnabled else config.importEnabled
+    private fun PeriodicBackupKind.isEnabled(config: PeriodicBackupConfig) = when (this) {
+        PeriodicBackupKind.EXPORT -> config.exportEnabled
+        PeriodicBackupKind.IMPORT -> config.importEnabled
+        PeriodicBackupKind.M3U_SYNC -> config.m3uSyncEnabled
+    }
 
-    private fun PeriodicBackupKind.folder(config: PeriodicBackupConfig) =
-        if (this == PeriodicBackupKind.EXPORT) config.exportFolder else config.importFolder
+    private fun PeriodicBackupKind.folder(config: PeriodicBackupConfig) = when (this) {
+        PeriodicBackupKind.EXPORT -> config.exportFolder
+        PeriodicBackupKind.IMPORT -> config.importFolder
+        PeriodicBackupKind.M3U_SYNC -> config.m3uSyncFolder
+    }
 
-    private fun PeriodicBackupKind.interval(config: PeriodicBackupConfig) =
-        if (this == PeriodicBackupKind.EXPORT) config.exportIntervalMinutes else config.importIntervalMinutes
+    private fun PeriodicBackupKind.interval(config: PeriodicBackupConfig) = when (this) {
+        PeriodicBackupKind.EXPORT -> config.exportIntervalMinutes
+        PeriodicBackupKind.IMPORT -> config.importIntervalMinutes
+        PeriodicBackupKind.M3U_SYNC -> config.m3uSyncIntervalMinutes
+    }
 
-    private fun PeriodicBackupKind.workName() = if (this == PeriodicBackupKind.EXPORT) EXPORT_WORK else IMPORT_WORK
+    private fun PeriodicBackupKind.workName() = when (this) {
+        PeriodicBackupKind.EXPORT -> EXPORT_WORK
+        PeriodicBackupKind.IMPORT -> IMPORT_WORK
+        PeriodicBackupKind.M3U_SYNC -> M3U_SYNC_WORK
+    }
 }
 
 internal class PeriodicBackupWorker(
@@ -301,6 +343,7 @@ internal class PeriodicBackupWorker(
                 when (kind) {
                     PeriodicBackupKind.EXPORT -> export()
                     PeriodicBackupKind.IMPORT -> importLatest()
+                    PeriodicBackupKind.M3U_SYNC -> syncM3u()
                 }
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -319,9 +362,17 @@ internal class PeriodicBackupWorker(
 
     private fun isConfigured(kind: PeriodicBackupKind): Boolean {
         val config = PeriodicBackupStore.load(applicationContext)
-        val enabled = if (kind == PeriodicBackupKind.EXPORT) config.exportEnabled else config.importEnabled
-        val folder = if (kind == PeriodicBackupKind.EXPORT) config.exportFolder else config.importFolder
-        return enabled && !folder.isNullOrBlank() && PeriodicBackupSecretStore.hasPassword(applicationContext)
+        val enabled = when (kind) {
+            PeriodicBackupKind.EXPORT -> config.exportEnabled
+            PeriodicBackupKind.IMPORT -> config.importEnabled
+            PeriodicBackupKind.M3U_SYNC -> config.m3uSyncEnabled
+        }
+        val folder = when (kind) {
+            PeriodicBackupKind.EXPORT -> config.exportFolder
+            PeriodicBackupKind.IMPORT -> config.importFolder
+            PeriodicBackupKind.M3U_SYNC -> config.m3uSyncFolder
+        }
+        return enabled && !folder.isNullOrBlank() && (kind == PeriodicBackupKind.M3U_SYNC || PeriodicBackupSecretStore.hasPassword(applicationContext))
     }
 
     private suspend fun export() {
@@ -411,6 +462,19 @@ internal class PeriodicBackupWorker(
         } finally {
             password.fill('\u0000')
         }
+    }
+
+    private suspend fun syncM3u() {
+        val folder = requireNotNull(PeriodicBackupStore.load(applicationContext).m3uSyncFolder)
+        val result = com.music.bitchord.feature.localmusic.data.M3uPlaylistSync.sync(
+            applicationContext,
+            Uri.parse(folder),
+        )
+        PeriodicBackupStore.updateStatus(
+            applicationContext,
+            PeriodicBackupKind.M3U_SYNC,
+            "Synced ${result.importedPlaylists} received, ${result.exportedPlaylists} sent, ${result.blockedPlaylists} waiting for local track matches at ${Instant.now()}",
+        )
     }
 
     private fun pruneBackups(root: DocumentFile, maxFiles: Int) {

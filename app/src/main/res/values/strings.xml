@@ -1065,6 +1065,13 @@
     <string name="periodic_backup_import_folder">Import folder: %1$s</string>
     <string name="periodic_backup_import_warning">Import replaces all data covered by a MusicBeat backup, including settings, playlists, favorites, saved queues, and listening history. Use the same backup password on every device. Repeated copies of unchanged data are skipped.</string>
     <string name="periodic_backup_last_import">Last import: %1$s</string>
+    <string name="periodic_backup_m3u_sync">Automatic M3U playlist sync</string>
+    <string name="periodic_backup_m3u_sync_description">Reads and writes saved playlists and favorites as M3U files in a folder synchronized by Syncthing. Enable Syncthing for this same folder on each device. Off by default.</string>
+    <string name="periodic_backup_m3u_sync_folder">Syncthing folder: %1$s</string>
+    <string name="periodic_backup_m3u_sync_folder_required">Choose a readable and writable Syncthing folder before enabling M3U sync.</string>
+    <string name="periodic_backup_m3u_sync_now">Sync M3U now</string>
+    <string name="periodic_backup_m3u_sync_privacy">Track references use file names and title/artist tags rather than full device paths. Online-only playlist entries stay local to each device. Deleting a synced playlist propagates through a small deletion marker.</string>
+    <string name="periodic_backup_m3u_sync_status">M3U sync: %1$s</string>
     <string name="periodic_backup_change_password">Change saved backup password</string>
     <string name="periodic_backup_set_password">Set backup password</string>
     <string name="periodic_backup_password_title">Password for scheduled backups</string>

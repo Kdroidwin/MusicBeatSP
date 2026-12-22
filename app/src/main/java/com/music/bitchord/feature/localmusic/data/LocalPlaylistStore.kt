@@ -24,17 +24,21 @@ import java.util.UUID
 object LocalPlaylistStore {
 
     private const val FILE_NAME = "local_playlists.json"
+    private const val SYNC_PREFS = "local_playlist_m3u_sync"
+    private const val PENDING_DELETIONS = "pending_deletions"
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
     private val serializer = ListSerializer(LocalPlaylist.serializer())
     private val scope = CoroutineScope(Dispatchers.IO)
     private val persistMutex = Mutex()
 
     private lateinit var storageFile: File
+    private lateinit var syncPreferences: android.content.SharedPreferences
     private val _playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
     val playlists: StateFlow<List<LocalPlaylist>> = _playlists.asStateFlow()
 
     fun init(context: Context) {
         storageFile = File(context.filesDir, FILE_NAME)
+        syncPreferences = context.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
         load()
     }
 
@@ -130,8 +134,36 @@ object LocalPlaylistStore {
     }
 
     fun deletePlaylist(id: String) {
+        val removed = _playlists.value.firstOrNull { it.id == id }
+        removed?.m3uSyncId?.let(::recordM3uSyncDeletion)
         _playlists.value = _playlists.value.filterNot { it.id == id }
         persist()
+    }
+
+    private fun recordM3uSyncDeletion(syncId: String) {
+        if (!::syncPreferences.isInitialized || !syncId.matches(Regex("[A-Za-z0-9_-]{1,64}"))) return
+        val pending = syncPreferences.getStringSet(PENDING_DELETIONS, emptySet()).orEmpty().toMutableSet()
+        pending += syncId
+        syncPreferences.edit().putStringSet(PENDING_DELETIONS, pending).apply()
+    }
+
+    fun pendingM3uSyncDeletions(): Set<String> = if (::syncPreferences.isInitialized) {
+        syncPreferences.getStringSet(PENDING_DELETIONS, emptySet()).orEmpty().toSet()
+    } else emptySet()
+
+    fun clearM3uSyncDeletion(syncId: String) {
+        if (!::syncPreferences.isInitialized) return
+        val pending = syncPreferences.getStringSet(PENDING_DELETIONS, emptySet()).orEmpty().toMutableSet()
+        if (pending.remove(syncId)) syncPreferences.edit().putStringSet(PENDING_DELETIONS, pending).apply()
+    }
+
+    /** Removes a remotely deleted synced playlist without creating another deletion event. */
+    fun removeSyncedPlaylist(syncId: String) {
+        val next = _playlists.value.filterNot { it.m3uSyncId == syncId || it.id == syncId }
+        if (next != _playlists.value) {
+            _playlists.value = next
+            persist()
+        }
     }
 
     /** Moves a playlist in the collection order without touching its track order. */
@@ -314,5 +346,72 @@ object LocalPlaylistStore {
     fun importPlaylists(incoming: List<LocalPlaylist>) {
         _playlists.value = incoming
         persist()
+    }
+
+    /** Assigns the portable M3U identity without changing a playlist's local identity. */
+    fun setM3uSyncId(id: String, syncId: String) {
+        val safeSyncId = syncId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,64}")) } ?: return
+        var changed = false
+        _playlists.value = _playlists.value.map { playlist ->
+            if (playlist.id != id || playlist.smartDefinition != null || playlist.m3uSyncId == safeSyncId) {
+                playlist
+            } else {
+                changed = true
+                playlist.copy(m3uSyncId = safeSyncId)
+            }
+        }
+        if (changed) persist()
+    }
+
+    /** Merges an M3U snapshot by its portable ID while keeping local artwork preferences. */
+    fun upsertSyncedPlaylist(
+        syncId: String,
+        name: String,
+        songIds: List<String>,
+        songMetadata: Map<String, LocalPlaylistSongMetadata>,
+        coverUrl: String?,
+    ): LocalPlaylist? {
+        if (!syncId.matches(Regex("[A-Za-z0-9_-]{1,64}"))) return null
+        val normalizedIds = songIds.filter(String::isNotBlank).distinct()
+        val current = _playlists.value
+        val existing = current.firstOrNull { it.m3uSyncId == syncId || it.id == syncId }
+        if (existing?.smartDefinition != null) return null
+        val normalizedName = name.trim().take(200).ifBlank { existing?.name ?: "Synced Playlist" }
+        val incomingMetadata = songMetadata.filterKeys { it in normalizedIds }
+        val normalizedMetadata = incomingMetadata.mapValues { (id, incoming) ->
+            existing?.songMetadata?.get(id)?.let { previous ->
+                previous.copy(
+                    title = incoming.title,
+                    artist = incoming.artist,
+                    thumbnailUrl = incoming.thumbnailUrl ?: previous.thumbnailUrl,
+                )
+            } ?: incoming
+        }
+        val normalizedCover = coverUrl ?: existing?.coverUrl
+        if (existing != null && existing.name == normalizedName && existing.songIds == normalizedIds &&
+            existing.songMetadata == normalizedMetadata && existing.coverUrl == normalizedCover && existing.m3uSyncId == syncId
+        ) return existing
+        val updated = if (existing != null) {
+            existing.copy(
+                name = normalizedName,
+                songIds = normalizedIds,
+                songMetadata = normalizedMetadata,
+                editedSongMetadata = existing.editedSongMetadata.filterKeys { it in normalizedIds },
+                coverUrl = normalizedCover,
+                m3uSyncId = syncId,
+            )
+        } else {
+            LocalPlaylist(
+                id = UUID.randomUUID().toString(),
+                name = normalizedName,
+                songIds = normalizedIds,
+                songMetadata = normalizedMetadata,
+                coverUrl = normalizedCover,
+                m3uSyncId = syncId,
+            )
+        }
+        _playlists.value = if (existing == null) current + updated else current.map { if (it.id == existing.id) updated else it }
+        persist()
+        return updated
     }
 }
