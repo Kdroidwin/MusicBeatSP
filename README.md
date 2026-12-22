@@ -247,6 +247,15 @@ YouTube Music PoToken support requires `YOUTUBE_PO_TOKEN_API_KEY` in `local.prop
 
 The Linux edition is a dedicated offline fork of BitChord's Compose Desktop app, included under [`linux-offline/`](linux-offline/README.md). It scans and plays local files, reads embedded and sidecar artwork, keeps a persistent queue and playlists, and keeps BitChord's desktop player UI. Network catalogs, accounts, online lyrics fallback, Canvas, and Listen Together are disabled in this build. The AppImage build and local source-tree details are documented in [`linux-offline/README.md`](linux-offline/README.md).
 
+## Security and binary provenance
+
+- Untrusted legacy modules and lyric extensions use a public-internet transport. Both DNS answers and the address of the connected socket are checked, so an IP-literal URL or a redirect cannot bypass the private-network boundary. The newer ADDON API does not execute downloaded JavaScript.
+- The DLNA/UPnP renderer is disabled by default, binds only to an active Wi-Fi or Ethernet interface, accepts subscriptions only from the same LAN, limits active subscriptions, and re-checks callback addresses before every notification. It still has no user authentication; enable it only on a trusted local network.
+- External `file://` intents are rejected. Import/open flows must use a scoped `content://` provider grant so another app cannot point MusicBeatSP at its private files.
+- Release builds are produced in a read-only build job. The GitHub token is not persisted by checkout; only the separate publication job receives `contents: write`.
+- API keys and client credentials included in an Android APK are public by definition. Last.fm, Musixmatch, Tidal/Zarz, and other provider values must be scoped, rate-limited, and revocable at their provider; moving them to CI alone cannot make an installed APK secret.
+- The optional prebuilt Master Sound Revive libraries are not source-auditable. Their current hashes and the missing provenance/license metadata are recorded in [`licenses/mastersoundreviveSDK.md`](licenses/mastersoundreviveSDK.md).
+
 ## Credits and attribution
 
 - **[BitChord](https://github.com/kushagrasinghx/BitChord)** — Created by [Kushagra Singh](https://github.com/kushagrasinghx). MusicBeatSP retains and builds on the project's UI and playback foundation.
