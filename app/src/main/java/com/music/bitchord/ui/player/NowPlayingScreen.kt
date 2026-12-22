@@ -3780,6 +3780,8 @@ fun NowPlayingScreen(
                             else -> Icons.Rounded.MoreHoriz
                         },
                         contentDescription = stringResource(R.string.more),
+                        scale = quickActionScale,
+                        glass = quickActionGlass,
                         showDisc = !hidePlayerQuickActionCircles,
                         onClick = onOpenMenu,
                     )
