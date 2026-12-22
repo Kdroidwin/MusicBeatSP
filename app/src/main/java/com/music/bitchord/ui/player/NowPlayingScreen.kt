@@ -3121,6 +3121,11 @@ fun NowPlayingScreen(
                     // through panel collapse, while the still sleeve continues
                     // smoothly to the thumbnail.
                     heroClip?.let { clip ->
+                        val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
+                        val cropProgress = if (
+                            heroMode && !queueOpen && !lyricsOpen && p <= 0.001f
+                        ) 1f else shown
+                        val crop = artworkCrop
                         CanvasArtworkPlayer(
                             canvas = clip,
                             isPlaying = isPlaying,
@@ -3137,6 +3142,9 @@ fun NowPlayingScreen(
                                     heroArtworkZoom
                                 }
                             },
+                            artworkViewportZoom = 1f + ((crop?.zoom ?: 1f) - 1f) * cropProgress,
+                            artworkViewportX = crop?.x ?: 0f,
+                            artworkViewportY = crop?.y ?: 0f,
                             modifier = Modifier
                                 .layout { measurable, constraints ->
                                     val width = playerWidthPx.roundToInt().coerceAtLeast(1)
@@ -3147,18 +3155,6 @@ fun NowPlayingScreen(
                                     }
                                 }
                                 .clipToBounds()
-                                .graphicsLayer {
-                                    val crop = artworkCrop
-                                    val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
-                                    val cropProgress = if (
-                                        heroMode && !queueOpen && !lyricsOpen && p <= 0.001f
-                                    ) 1f else shown
-                                    val zoom = 1f + ((crop?.zoom ?: 1f) - 1f) * cropProgress
-                                    scaleX = zoom
-                                    scaleY = zoom
-                                    translationX = size.width * (zoom - 1f) / 2f * (crop?.x ?: 0f)
-                                    translationY = size.height * (zoom - 1f) / 2f * (crop?.y ?: 0f)
-                                }
                                 .hazeSource(playerHaze),
                         )
                     }

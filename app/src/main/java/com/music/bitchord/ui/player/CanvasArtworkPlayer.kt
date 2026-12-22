@@ -130,6 +130,10 @@ fun CanvasArtworkPlayer(
     onCoverChanged: (Float) -> Unit = {},
     /** Additional crop applied inside TextureView's own transform, avoiding a Compose layer over video. */
     extraZoom: Float = 1f,
+    /** Per-track/collection artwork viewport, applied by TextureView rather than a Compose layer. */
+    artworkViewportZoom: Float = 1f,
+    artworkViewportX: Float = 0f,
+    artworkViewportY: Float = 0f,
     /**
      * Share of the clip's height, measured up from its bottom edge, over which
      * it dissolves to nothing — 0 for a hard edge. See [setBottomFade] for why
@@ -372,7 +376,14 @@ fun CanvasArtworkPlayer(
             // Set on the view itself. A Compose alpha layer over a TextureView
             // is not reliably composited, and this is the same fade either way.
             view.alpha = alpha
-            view.centerCrop(bounds, clipAspect, extraZoom)
+            view.centerCrop(
+                bounds = bounds,
+                clipAspect = clipAspect,
+                extraZoom = extraZoom,
+                artworkViewportZoom = artworkViewportZoom,
+                artworkViewportX = artworkViewportX,
+                artworkViewportY = artworkViewportY,
+            )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 view.setBottomFade(bottomFade, bounds, bottomFadeEased)
             } else {
@@ -425,17 +436,46 @@ private const val FRAME_CAPTURE_PX = 128
  * transform: scale the axis that came up short until the clip covers the view
  * at its true aspect, and let the overflow fall outside the clip.
  */
-private fun TextureView.centerCrop(bounds: IntSize, clipAspect: Float, extraZoom: Float) {
+private fun TextureView.centerCrop(
+    bounds: IntSize,
+    clipAspect: Float,
+    extraZoom: Float,
+    artworkViewportZoom: Float,
+    artworkViewportX: Float,
+    artworkViewportY: Float,
+) {
     if (bounds.width == 0 || bounds.height == 0 || clipAspect <= 0f) return
     val viewAspect = bounds.width.toFloat() / bounds.height
     val pivotX = bounds.width / 2f
     val pivotY = bounds.height / 2f
     val zoom = if (extraZoom.isFinite()) extraZoom.coerceIn(1f, 1.5f) else 1f
+    val viewportZoom = if (artworkViewportZoom.isFinite()) artworkViewportZoom.coerceIn(0.8f, 4f) else 1f
+    val cropScaleX = if (clipAspect > viewAspect) clipAspect / viewAspect else 1f
+    val cropScaleY = if (clipAspect > viewAspect) 1f else viewAspect / clipAspect
+    val fitScaleX = if (clipAspect > viewAspect) 1f else clipAspect / viewAspect
+    val fitScaleY = if (clipAspect > viewAspect) viewAspect / clipAspect else 1f
+    val reveal = if (viewportZoom < 1f) {
+        ((1f - viewportZoom) / 0.2f).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val scaleX = if (viewportZoom < 1f) {
+        (cropScaleX + (fitScaleX - cropScaleX) * reveal) * zoom
+    } else {
+        cropScaleX * zoom * viewportZoom
+    }
+    val scaleY = if (viewportZoom < 1f) {
+        (cropScaleY + (fitScaleY - cropScaleY) * reveal) * zoom
+    } else {
+        cropScaleY * zoom * viewportZoom
+    }
     val matrix = Matrix().apply {
-        if (clipAspect > viewAspect) {
-            setScale((clipAspect / viewAspect) * zoom, zoom, pivotX, pivotY)
-        } else {
-            setScale(zoom, (viewAspect / clipAspect) * zoom, pivotX, pivotY)
+        setScale(scaleX, scaleY, pivotX, pivotY)
+        if (viewportZoom > 1f) {
+            postTranslate(
+                bounds.width * (viewportZoom - 1f) / 2f * artworkViewportX.coerceIn(-1f, 1f),
+                bounds.height * (viewportZoom - 1f) / 2f * artworkViewportY.coerceIn(-1f, 1f),
+            )
         }
     }
     setTransform(matrix)
