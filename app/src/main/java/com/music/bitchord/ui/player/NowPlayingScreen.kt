@@ -3002,6 +3002,17 @@ fun NowPlayingScreen(
                             // the masked layer creates a dark horizontal band at
                             // the sleeve edge over the artwork-derived backdrop.
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+                            // A zoom below 1x reveals space outside the transformed
+                            // foreground. Fill that space with the untransformed
+                            // source artwork instead of exposing the black scrim.
+                            if ((artworkCrop?.zoom ?: 1f) < 1f) {
+                                AsyncImage(
+                                    model = artRequest,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                             if (!artLoaded && !canvasRendered) {
                                 Icon(
                                     imageVector = BitChordIcons.MusicNote,

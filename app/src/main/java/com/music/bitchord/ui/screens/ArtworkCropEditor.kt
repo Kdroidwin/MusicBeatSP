@@ -59,6 +59,14 @@ fun ArtworkCropEditor(
             },
         contentAlignment = Alignment.Center,
     ) {
+        if (current.zoom < 1f) {
+            AsyncImage(
+                model = image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         AsyncImage(
             model = image,
             contentDescription = null,
