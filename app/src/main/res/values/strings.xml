@@ -2783,6 +2783,8 @@
     <string name="pause_on_output_device_change_subtitle">Disconnecting external audio (USB-DAC, headphones, Bluetooth) always pauses automatically; enable to also pause when connecting or switching devices</string>
     <string name="dlna_renderer">DLNA / UPnP Renderer</string>
     <string name="dlna_renderer_subtitle">Allow devices on the current Wi-Fi or Ethernet network to control playback. There is no pairing; use trusted networks only. Off by default.</string>
+    <string name="dlna_renderer_warning_title">Enable DLNA / UPnP Renderer?</string>
+    <string name="dlna_renderer_warning_message">This feature is experimental and may have security risks. While enabled, devices on the current Wi-Fi or Ethernet network can control playback without pairing. Use it only on a trusted network, and keep it off on public networks.</string>
     <string name="dlna_renderer_active_notification">Ready on trusted Wi-Fi or Ethernet; anyone on this network may control playback</string>
     <string name="downmix_settings_title">Downmix</string>
     <string name="downmix_settings_subtitle">7.1.4ch → 2ch custom matrix, live meters, Mute/Solo &amp; preamp</string>

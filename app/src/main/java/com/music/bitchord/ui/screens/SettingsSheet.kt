@@ -627,11 +627,31 @@ private fun playerDetailsMenuSearchEntries(
 @Composable
 private fun downmixAndPauseSearchEntries(): List<SettingsSearchEntry> {
     var showDownmix by remember { mutableStateOf(false) }
+    var showDlnaWarning by remember { mutableStateOf(false) }
     val downmixEnabled by AppSettings.multichannelDownmixEnabled.collectAsStateWithLifecycle()
     val preampDb by AppSettings.multichannelDownmixPreampDb.collectAsStateWithLifecycle()
     val pauseEnabled by AppSettings.pauseOnOutputDeviceChange.collectAsStateWithLifecycle()
     val dlnaEnabled by AppSettings.dlnaRendererEnabled.collectAsStateWithLifecycle()
+    val dlnaWarningAcknowledged by AppSettings.dlnaRendererWarningAcknowledged.collectAsStateWithLifecycle()
     DownmixSettingsSheetHost(visible = showDownmix, onDismiss = { showDownmix = false })
+    DlnaRendererWarningDialog(
+        visible = showDlnaWarning,
+        onDismiss = { showDlnaWarning = false },
+        onConfirm = {
+            showDlnaWarning = false
+            AppSettings.acknowledgeDlnaRendererWarning()
+            AppSettings.setDlnaRendererEnabled(true)
+        },
+    )
+    val toggleDlnaRenderer = {
+        if (dlnaEnabled) {
+            AppSettings.setDlnaRendererEnabled(false)
+        } else if (dlnaWarningAcknowledged) {
+            AppSettings.setDlnaRendererEnabled(true)
+        } else {
+            showDlnaWarning = true
+        }
+    }
     return listOf(
         SettingsSearchEntry(
             title = stringResource(R.string.downmix_settings_title),
@@ -652,7 +672,7 @@ private fun downmixAndPauseSearchEntries(): List<SettingsSearchEntry> {
             subtitle = stringResource(R.string.dlna_renderer_subtitle),
             keywords = listOf("DLNA", "UPnP", "renderer", "media renderer", "network player", "DLNA再生先", "ネットワーク再生"),
             checked = dlnaEnabled,
-            activate = { AppSettings.setDlnaRendererEnabled(!dlnaEnabled) },
+            activate = toggleDlnaRenderer,
         ),
     )
 }
@@ -696,6 +716,24 @@ private fun PauseOnOutputDeviceChangeRow() {
 @Composable
 private fun DlnaRendererRow() {
     val enabled by AppSettings.dlnaRendererEnabled.collectAsStateWithLifecycle()
+    val warningAcknowledged by AppSettings.dlnaRendererWarningAcknowledged.collectAsStateWithLifecycle()
+    var showWarning by remember { mutableStateOf(false) }
+    val setEnabled: (Boolean) -> Unit = { value ->
+        if (value && !warningAcknowledged) {
+            showWarning = true
+        } else {
+            AppSettings.setDlnaRendererEnabled(value)
+        }
+    }
+    DlnaRendererWarningDialog(
+        visible = showWarning,
+        onDismiss = { showWarning = false },
+        onConfirm = {
+            showWarning = false
+            AppSettings.acknowledgeDlnaRendererWarning()
+            AppSettings.setDlnaRendererEnabled(true)
+        },
+    )
     SettingsRow(
         icon = Icons.Rounded.Cast,
         title = stringResource(R.string.dlna_renderer),
@@ -703,14 +741,38 @@ private fun DlnaRendererRow() {
         trailing = {
             Switch(
                 checked = enabled,
-                onCheckedChange = AppSettings::setDlnaRendererEnabled,
+                onCheckedChange = setEnabled,
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = MaterialTheme.colorScheme.primary,
                     checkedBorderColor = MaterialTheme.colorScheme.primary,
                 ),
             )
         },
-        onClick = { AppSettings.setDlnaRendererEnabled(!enabled) },
+        onClick = { setEnabled(!enabled) },
+    )
+}
+
+@Composable
+private fun DlnaRendererWarningDialog(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    if (!visible) return
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dlna_renderer_warning_title)) },
+        text = { Text(stringResource(R.string.dlna_renderer_warning_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.enable))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
     )
 }
 

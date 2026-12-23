@@ -1136,6 +1136,8 @@ object AppSettings {
 
     /** Advertises the phone as a local UPnP/DLNA MediaRenderer while enabled. */
     val dlnaRendererEnabled = MutableStateFlow(false)
+    /** Persisted acknowledgement for the one-time warning before enabling DLNA. */
+    val dlnaRendererWarningAcknowledged = MutableStateFlow(false)
 
     /** Optional playback visualization controls; both are off until enabled by the listener. */
     val showAnalogDigitalPeakMeter = MutableStateFlow(false)
@@ -2403,7 +2405,15 @@ object AppSettings {
         liquidGlassLegacy.value = prefs.getBoolean(KEY_LIQUID_GLASS_LEGACY, false) && !liquidGlass.value
         liquidGlassApple.value = prefs.getBoolean(KEY_LIQUID_GLASS_APPLE, false) &&
             !liquidGlass.value && !liquidGlassLegacy.value
-        dlnaRendererEnabled.value = prefs.getBoolean(KEY_DLNA_RENDERER_ENABLED, false)
+        dlnaRendererWarningAcknowledged.value =
+            prefs.getBoolean(KEY_DLNA_RENDERER_WARNING_ACKNOWLEDGED, false)
+        val storedDlnaRendererEnabled = prefs.getBoolean(KEY_DLNA_RENDERER_ENABLED, false)
+        dlnaRendererEnabled.value = storedDlnaRendererEnabled && dlnaRendererWarningAcknowledged.value
+        if (storedDlnaRendererEnabled && !dlnaRendererWarningAcknowledged.value) {
+            // Older installs may have enabled this before the warning existed.
+            // Require a fresh, informed opt-in instead of silently keeping it on.
+            prefs.edit().putBoolean(KEY_DLNA_RENDERER_ENABLED, false).apply()
+        }
         showAnalogDigitalPeakMeter.value = prefs.getBoolean(KEY_ANALOG_DIGITAL_PEAK_METER, false)
         showSpectrumAnalyzer.value = prefs.getBoolean(KEY_SPECTRUM_ANALYZER, false)
         milkDropVisualizerEnabled.value = prefs.getBoolean(KEY_MILKDROP_VISUALIZER, false)
@@ -4226,8 +4236,14 @@ object AppSettings {
     }
 
     fun setDlnaRendererEnabled(value: Boolean) {
+        if (value && !dlnaRendererWarningAcknowledged.value) return
         dlnaRendererEnabled.value = value
         prefs.edit().putBoolean(KEY_DLNA_RENDERER_ENABLED, value).apply()
+    }
+
+    fun acknowledgeDlnaRendererWarning() {
+        dlnaRendererWarningAcknowledged.value = true
+        prefs.edit().putBoolean(KEY_DLNA_RENDERER_WARNING_ACKNOWLEDGED, true).apply()
     }
 
     fun setShowAnalogDigitalPeakMeter(value: Boolean) {
@@ -6844,6 +6860,7 @@ object AppSettings {
         KEY_LYRICS_AUTO_UPDATE,
         KEY_LAST_LYRICS_EXTENSION_SYNC,
         KEY_DLNA_RENDERER_ENABLED,
+        KEY_DLNA_RENDERER_WARNING_ACKNOWLEDGED,
         KEY_SIGNATURE_API_ENABLED,
         KEY_SIGNATURE_API_URL,
     )
@@ -7104,6 +7121,7 @@ object AppSettings {
     private const val KEY_LIQUID_GLASS_LEGACY = "liquid_glass_legacy"
     private const val KEY_LIQUID_GLASS_APPLE = "liquid_glass_apple"
     private const val KEY_DLNA_RENDERER_ENABLED = "dlna_renderer_enabled"
+    private const val KEY_DLNA_RENDERER_WARNING_ACKNOWLEDGED = "dlna_renderer_warning_acknowledged"
     private const val KEY_ANALOG_DIGITAL_PEAK_METER = "show_analog_digital_peak_meter"
     private const val KEY_SPECTRUM_ANALYZER = "show_spectrum_analyzer"
     private const val KEY_MILKDROP_VISUALIZER = "milkdrop_visualizer_enabled"

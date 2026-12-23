@@ -2756,6 +2756,8 @@
     <string name="pause_on_output_device_change_subtitle">USB-DAC・イヤホン・Bluetooth の切断時は常に自動一時停止します。オンにすると、新しい機器への接続・切替時も自動一時停止します</string>
     <string name="dlna_renderer">DLNA / UPnP Renderer</string>
     <string name="dlna_renderer_subtitle">現在のWi-FiまたはEthernet上の端末から再生を操作できます。ペアリングはないため、信頼できるネットワークだけで使ってください。初期設定はオフです。</string>
+    <string name="dlna_renderer_warning_title">DLNA / UPnP Rendererを有効にしますか？</string>
+    <string name="dlna_renderer_warning_message">この設定は実験段階です。セキュリティ上の問題がある可能性があります。有効中は現在のWi-FiまたはEthernet上の端末がペアリングなしで再生を操作できます。信頼できるネットワークだけで使用し、公共ネットワークではOFFにしてください。</string>
     <string name="dlna_renderer_active_notification">信頼できるWi-FiまたはEthernetで待機中。このネットワーク上の端末が再生を操作できます</string>
     <string name="downmix_settings_title">ダウンミックス</string>
     <string name="downmix_settings_subtitle">7.1.4ch → 2ch 自前マトリクス、リアルタイム音量メーター、ミュート/ソロ、プリアンプ</string>
