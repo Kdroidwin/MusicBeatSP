@@ -10,9 +10,9 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Portable backup authentication derived from the password already required for export. */
 internal object BackupSignatures {
-    private const val ITERATIONS = 240_000
+    private const val ITERATIONS = 600_000
     private const val MIN_ITERATIONS = 120_000
-    private const val MAX_ITERATIONS = 350_000
+    private const val MAX_ITERATIONS = 1_200_000
     private const val SALT_BYTES = 16
     private const val KEY_BITS = 256
     private val random = SecureRandom()

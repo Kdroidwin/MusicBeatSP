@@ -20,9 +20,9 @@ internal object ListeningHistoryCrypto {
     private const val LOCAL_MAGIC = "MBLH\u0001"
     private const val GCM_TAG_BITS = 128
     private const val GCM_IV_BYTES = 12
-    private const val BACKUP_KDF_ITERATIONS = 240_000
+    private const val BACKUP_KDF_ITERATIONS = 600_000
     private const val MIN_BACKUP_KDF_ITERATIONS = 120_000
-    private const val MAX_BACKUP_KDF_ITERATIONS = 350_000
+    private const val MAX_BACKUP_KDF_ITERATIONS = 1_200_000
     private const val SALT_BYTES = 16
     private const val MAX_ENCRYPTED_FIELD_CHARS = 180 * 1024 * 1024
 
@@ -127,6 +127,9 @@ internal object ListeningHistoryCrypto {
 data class EncryptedListeningBackup(
     val version: Int = 1,
     val kdf: String = "PBKDF2-HMAC-SHA256",
+    // Keep the legacy default for v1 backups that omitted this field because
+    // kotlinx.serialization does not encode default-valued properties by default.
+    // New backups explicitly write BACKUP_KDF_ITERATIONS from encryptForBackup().
     val kdfIterations: Int = 240_000,
     val salt: String,
     val iv: String,
