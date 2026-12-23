@@ -2641,7 +2641,7 @@
     <string name="pioneer_msr_unavailable">MSR requires an ARM32/ARM64 device using 4 KB memory pages.</string>
     <string name="pioneer_msr_library_title">Pioneer MSR DSP library</string>
     <string name="pioneer_msr_library_missing">The APK does not include the library. Select the previously bundled ARM .so. Only a file with the approved ABI-specific SHA-256 value is accepted.</string>
-    <string name="pioneer_msr_library_selected">The library's ABI and SHA-256 were verified before it was copied to app-private storage. Restart the app before replacing it after loading.</string>
+    <string name="pioneer_msr_library_selected">The ABI and SHA-256 of the selected library were verified before it was copied to app-private storage. Restart the app before replacing it after loading.</string>
     <string name="pioneer_msr_library_warning_title">Select a native library?</string>
     <string name="pioneer_msr_library_warning_message">The selected .so is executable native code and runs with the same permissions as the app. It is accepted only when its SHA-256 exactly matches a previously bundled ABI-specific file. This confirms byte identity, not the publisher, license, or safety. The file is copied to app-private storage and loaded only when MSR is enabled.</string>
     <string name="pioneer_msr_choose_library">Choose file</string>
