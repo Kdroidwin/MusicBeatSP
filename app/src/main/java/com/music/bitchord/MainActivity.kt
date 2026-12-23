@@ -5163,6 +5163,7 @@ private fun BitChordApp(
                 if (appleMusicStyleMenus) {
                     AppleMusicTrackActionsMenu(
                         song = song,
+                        playbackTrackId = if (menuFromPlayer) originalSong.videoId else song.videoId,
                         open = showAppleMenu,
                         showPlayerActions = menuFromPlayer,
                         onDismiss = {
@@ -5274,6 +5275,7 @@ private fun BitChordApp(
                 if (!appleMusicStyleMenus || showLegacyActions) {
                 LocalSongActionsSheet(
                     song = song,
+                    playbackTrackId = if (menuFromPlayer) originalSong.videoId else song.videoId,
                     onDismissRequest = {
                         songActions = null
                         showLegacyActions = false

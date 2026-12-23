@@ -84,6 +84,7 @@ import androidx.compose.ui.res.pluralStringResource
 @Composable
 fun AppleMusicTrackActionsMenu(
     song: Song,
+    playbackTrackId: String = song.videoId,
     open: Boolean,
     showPlayerActions: Boolean,
     onDismiss: () -> Unit,
@@ -105,7 +106,7 @@ fun AppleMusicTrackActionsMenu(
     onShareNowPlaying: (() -> Unit)? = null,
     onMore: () -> Unit,
 ) {
-    var showTrackPlaybackSettings by remember(song.videoId) { mutableStateOf(false) }
+    var showTrackPlaybackSettings by remember(playbackTrackId) { mutableStateOf(false) }
     val hiddenPlayerActions by AppSettings.hiddenPlayerDetailsActions.collectAsStateWithLifecycle()
     val playerActionOrder by AppSettings.playerDetailsActionOrder.collectAsStateWithLifecycle()
     val menu: @Composable () -> Unit = {
@@ -227,7 +228,7 @@ fun AppleMusicTrackActionsMenu(
         menu()
     }
     if (showTrackPlaybackSettings) {
-        TrackPlaybackSettingsDialog(song) {
+        TrackPlaybackSettingsDialog(song, trackId = playbackTrackId) {
             showTrackPlaybackSettings = false
             onDismiss()
         }

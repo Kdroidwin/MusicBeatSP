@@ -41,10 +41,28 @@ import dev.chrisbanes.haze.HazeState
 fun TrackPlaybackSettingsDialog(
     song: Song,
     hazeState: HazeState? = null,
+    trackId: String = song.videoId,
     onDismiss: () -> Unit,
 ) {
-    var profile by remember(song.videoId) {
-        mutableStateOf(TrackPlaybackSettings.profileFor(song.videoId) ?: TrackPlaybackProfile())
+    var profile by remember(trackId, song.videoId) {
+        mutableStateOf(
+            TrackPlaybackSettings.profileFor(trackId)?.let { current ->
+                // Before the player action menu kept the queue's media ID, a
+                // stale local-library row could be used as the settings key.
+                // Recover that artwork override once and let the next save
+                // write it under the ID the player actually reads.
+                val legacyArtworkCrop = song.videoId
+                    .takeIf { it != trackId }
+                    ?.let(TrackPlaybackSettings::profileFor)
+                    ?.artworkCrop
+                if (current.artworkCrop == null && legacyArtworkCrop != null) {
+                    current.copy(artworkCrop = legacyArtworkCrop)
+                } else current
+            } ?: song.videoId
+                .takeIf { it != trackId }
+                ?.let(TrackPlaybackSettings::profileFor)
+                ?: TrackPlaybackProfile(),
+        )
     }
     val options = AppSettings.crossfadeDurationOptionsMs
     val selectedCrossfade = options.indices.minByOrNull { index ->
@@ -186,7 +204,7 @@ fun TrackPlaybackSettingsDialog(
             TextButton(
                 enabled = secureStorageAvailable,
                 onClick = {
-                    if (TrackPlaybackSettings.save(song.videoId, profile)) onDismiss()
+                    if (TrackPlaybackSettings.save(trackId, profile)) onDismiss()
                 },
             ) { Text(stringResource(R.string.save)) }
         },

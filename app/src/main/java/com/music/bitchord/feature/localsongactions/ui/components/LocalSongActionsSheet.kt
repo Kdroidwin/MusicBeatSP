@@ -90,6 +90,7 @@ import java.util.Locale
 @Composable
 fun LocalSongActionsSheet(
     song: Song,
+    playbackTrackId: String = song.videoId,
     onGoToAlbum: () -> Unit,
     onGoToArtist: () -> Unit,
     onAddToPlaylist: () -> Unit,
@@ -133,7 +134,7 @@ fun LocalSongActionsSheet(
     val embedDragHandle = showPlayerActions || useArtworkBackdrop
     val hideEmbeddedDragHandle = showPlayerActions && hidePlayerPopupHandles
     var pickingSleepTimer by remember { mutableStateOf(false) }
-    var showTrackPlaybackSettings by remember(song.videoId) { mutableStateOf(false) }
+    var showTrackPlaybackSettings by remember(playbackTrackId) { mutableStateOf(false) }
     val hiddenActions by AppSettings.hiddenPlayerDetailsActions.collectAsStateWithLifecycle()
     val actionOrder by AppSettings.playerDetailsActionOrder.collectAsStateWithLifecycle()
     val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
@@ -440,7 +441,7 @@ fun LocalSongActionsSheet(
         }
     }
     if (showTrackPlaybackSettings) {
-        TrackPlaybackSettingsDialog(song) {
+        TrackPlaybackSettingsDialog(song, trackId = playbackTrackId) {
             showTrackPlaybackSettings = false
             onDismissRequest()
         }
