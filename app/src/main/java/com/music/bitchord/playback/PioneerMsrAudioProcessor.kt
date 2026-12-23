@@ -1,6 +1,9 @@
 package com.music.bitchord.playback
 
+import android.content.Context
+import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.system.Os
 import android.system.OsConstants
 import androidx.media3.common.C
@@ -8,34 +11,178 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import jp.pioneer.itp.android.stellanovaplayer.common.MSRUtility
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** Loads the optional ARM-only DSP without making unsupported builds fail at class initialization. */
+/** Loads a user-selected, ABI-matched ARM DSP library from app-private storage. */
 internal object PioneerMsrNative {
     private val usesSupportedPageSize = runCatching {
         Os.sysconf(OsConstants._SC_PAGESIZE) == 4_096L
     }.getOrDefault(false)
-    val isAvailable: Boolean = usesSupportedPageSize && Build.SUPPORTED_ABIS.any {
-        it == "arm64-v8a" || it == "armeabi-v7a"
+    private val runtimeAbi: String? = when {
+        Process.is64Bit() && "arm64-v8a" in Build.SUPPORTED_ABIS -> "arm64-v8a"
+        !Process.is64Bit() && "armeabi-v7a" in Build.SUPPORTED_ABIS -> "armeabi-v7a"
+        else -> null
     }
+    val isDeviceSupported: Boolean = usesSupportedPageSize && runtimeAbi != null
+
+    @Volatile
+    private var appContext: Context? = null
+
+    private val _libraryAvailable = MutableStateFlow(false)
+    val libraryAvailable = _libraryAvailable.asStateFlow()
+
+    val isAvailable: Boolean
+        get() = isDeviceSupported && _libraryAvailable.value
 
     @Volatile
     private var loadAttempted = false
     @Volatile
     private var loadSucceeded = false
 
+    @Volatile
+    private var installedLibrary: File? = null
+
+    fun initialize(context: Context) {
+        val app = context.applicationContext
+        appContext = app
+        installedLibrary = libraryFile(app).takeIf { it.isFile && it.canRead() && isValidElf(it, runtimeAbi) }
+        _libraryAvailable.value = installedLibrary != null && isDeviceSupported
+    }
+
+    /** Copies a user-selected native library into private storage and makes it immutable before use. */
+    fun importLibrary(context: Context, uri: Uri): Result<Unit> = runCatching {
+        check(isDeviceSupported) { "MSR is not supported by this device ABI or page size" }
+        synchronized(this) {
+            check(!loadAttempted) { "Restart the app before replacing a library that may already be loaded" }
+            val app = context.applicationContext
+            val directory = libraryFile(app).parentFile ?: error("Could not create private MSR library directory")
+            check(directory.exists() || directory.mkdirs()) { "Could not create private MSR library directory" }
+            val staged = File(directory, "libmastersoundreviveSDK.so.pending")
+            val destination = libraryFile(app)
+            val previous = File(directory, "libmastersoundreviveSDK.so.previous")
+            try {
+                if (staged.exists()) {
+                    Os.chmod(staged.absolutePath, ELF_READ_WRITE_MODE)
+                    check(staged.delete()) { "Could not remove an incomplete previous import" }
+                }
+                if (previous.exists()) {
+                    Os.chmod(previous.absolutePath, ELF_READ_WRITE_MODE)
+                    check(previous.delete()) { "Could not remove an obsolete previous library" }
+                }
+                val input = app.contentResolver.openInputStream(uri) ?: error("Could not open the selected file")
+                FileOutputStream(staged).use { output ->
+                    // Android 14+ requires dynamically loaded code to be read-only.
+                    // Open first, mark it read-only, then write through the already-open descriptor.
+                    Os.chmod(staged.absolutePath, ELF_READ_ONLY_MODE)
+                    input.use { source ->
+                        val buffer = ByteArray(32 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val read = source.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            check(total <= MAX_LIBRARY_BYTES) { "Selected library is larger than the allowed limit" }
+                            output.write(buffer, 0, read)
+                        }
+                        output.fd.sync()
+                    }
+                }
+                check(isValidElf(staged, runtimeAbi)) {
+                    "The selected file is not a compatible ${runtimeAbi ?: "ARM"} ELF library"
+                }
+                Os.chmod(staged.absolutePath, ELF_READ_ONLY_MODE)
+                val hadPreviousLibrary = destination.exists()
+                if (hadPreviousLibrary) {
+                    check(destination.renameTo(previous)) { "Could not preserve the previous library" }
+                }
+                if (!staged.renameTo(destination)) {
+                    if (hadPreviousLibrary) previous.renameTo(destination)
+                    error("Could not install the selected library")
+                }
+                installedLibrary = destination
+                _libraryAvailable.value = true
+                if (previous.exists()) {
+                    runCatching {
+                        Os.chmod(previous.absolutePath, ELF_READ_WRITE_MODE)
+                        previous.delete()
+                    }
+                }
+            } finally {
+                if (staged.exists()) {
+                    Os.chmod(staged.absolutePath, ELF_READ_WRITE_MODE)
+                    staged.delete()
+                }
+            }
+        }
+    }
+
+    fun removeLibrary(): Result<Unit> = runCatching {
+        synchronized(this) {
+            check(!loadAttempted) { "Restart the app before removing a library that may already be loaded" }
+            val file = installedLibrary ?: appContext?.let(::libraryFile)
+            if (file != null && file.exists()) {
+                check(file.delete()) { "Could not remove the selected library" }
+            }
+            installedLibrary = null
+            _libraryAvailable.value = false
+        }
+    }
+
     @Synchronized
     fun create(): MSRUtility? {
+        val library = installedLibrary ?: return null
         if (!isAvailable || (loadAttempted && !loadSucceeded)) return null
         if (!loadAttempted) {
             loadAttempted = true
-            loadSucceeded = runCatching { System.loadLibrary("mastersoundreviveSDK") }.isSuccess
+            loadSucceeded = runCatching { System.load(library.absolutePath) }.isSuccess
         }
         return if (loadSucceeded) runCatching { MSRUtility() }.getOrNull() else null
     }
+
+    private fun libraryFile(context: Context): File =
+        File(context.noBackupFilesDir, "native-libraries/pioneer-msr/libmastersoundreviveSDK.so")
+
+    private fun isValidElf(file: File, abi: String?): Boolean {
+        if (abi == null || !file.isFile || file.length() !in 20L..MAX_LIBRARY_BYTES) return false
+        val header = ByteArray(20)
+        return runCatching {
+            FileInputStream(file).use { input ->
+                var offset = 0
+                while (offset < header.size) {
+                    val read = input.read(header, offset, header.size - offset)
+                    if (read < 0) return false
+                    offset += read
+                }
+            }
+            if (header[0] != 0x7f.toByte() || header[1] != 'E'.code.toByte() ||
+                header[2] != 'L'.code.toByte() || header[3] != 'F'.code.toByte()
+            ) return false
+            val expectedClass = if (abi == "arm64-v8a") ELF_CLASS_64 else ELF_CLASS_32
+            if ((header[4].toInt() and 0xff) != expectedClass || (header[5].toInt() and 0xff) != ELF_LITTLE_ENDIAN) return false
+            val elfType = (header[16].toInt() and 0xff) or ((header[17].toInt() and 0xff) shl 8)
+            if (elfType != ELF_TYPE_SHARED_OBJECT) return false
+            val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
+            machine == if (abi == "arm64-v8a") ELF_MACHINE_AARCH64 else ELF_MACHINE_ARM
+        }.getOrDefault(false)
+    }
+
+    private const val MAX_LIBRARY_BYTES = 128L * 1024 * 1024
+    private const val ELF_CLASS_32 = 1
+    private const val ELF_CLASS_64 = 2
+    private const val ELF_LITTLE_ENDIAN = 1
+    private const val ELF_TYPE_SHARED_OBJECT = 3
+    private const val ELF_MACHINE_ARM = 40
+    private const val ELF_MACHINE_AARCH64 = 183
+    private const val ELF_READ_ONLY_MODE = 0x124 // 0444
+    private const val ELF_READ_WRITE_MODE = 0x1a4 // 0644
 }
 
 /**

@@ -2610,8 +2610,16 @@
     <string name="dar_pcm_upsampling">DAR PCMアップサンプリング</string>
     <string name="dar_pcm_upsampling_subtitle">UCRTのFIRアップサンプラーでPCM再生を最大4倍・192 kHzまで変換します。ビットパーフェクト出力では迂回します。初期設定はオフです。</string>
     <string name="pioneer_msr">Pioneer MSR音質復元</string>
-    <string name="pioneer_msr_subtitle">32～48 kHzのステレオPCMをMSR DSPで処理し、24-bit/96 kHzで出力します。ARM端末と出力先のPCM 24-bit/96 kHz対応が必要です。非対応の出力先では通常再生に自動で切り替えます。ビットパーフェクト再生では無効です。初期設定はオフです。</string>
+    <string name="pioneer_msr_subtitle">選択したPioneer MSR DSPライブラリで32～48 kHzのステレオPCMを処理し、24-bit/96 kHzで出力します。ARM端末と出力先のPCM 24-bit/96 kHz対応が必要です。非対応の出力先では通常再生に自動で切り替えます。ビットパーフェクト再生では無効です。初期設定はオフです。</string>
     <string name="pioneer_msr_unavailable">MSRには4 KBページサイズのARM32/ARM64端末が必要です。</string>
+    <string name="pioneer_msr_library_title">Pioneer MSR DSPライブラリ</string>
+    <string name="pioneer_msr_library_missing">APKにはライブラリを含めていません。信頼できる入手元から、この端末に合うARM用.soを選択してください。選択するまでMSRは使用できません。</string>
+    <string name="pioneer_msr_library_selected">互換ライブラリをアプリ専用領域へコピーしました。読み込み後に差し替える場合はアプリを再起動してください。</string>
+    <string name="pioneer_msr_library_warning_title">ネイティブライブラリを選択しますか？</string>
+    <string name="pioneer_msr_library_warning_message">選択する.soは実行可能なネイティブコードで、アプリと同じ権限で動作します。信頼できる入手元の互換ファイルだけを選択してください。MusicBeatSPはファイルの提供元や安全性を検証できません。ファイルはアプリ専用領域へコピーされ、MSRを有効にしたときに読み込まれます。</string>
+    <string name="pioneer_msr_choose_library">ファイルを選択</string>
+    <string name="pioneer_msr_library_imported">Pioneer MSRライブラリを読み込み用に取り込みました。</string>
+    <string name="pioneer_msr_library_import_failed">Pioneer MSRライブラリを取り込めませんでした。</string>
     <string name="audio_offload_disabled_by_msr">Pioneer MSRの使用中はオーディオオフロードを無効にします。</string>
     <string name="audio_offload_disabled_by_dsp">DAR PCMアップサンプリング中はオーディオオフロードを無効にします。</string>
     <string name="sony_dsee_hx">Sony DSEE HX</string>

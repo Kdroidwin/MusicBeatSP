@@ -498,13 +498,23 @@ private fun darPcmUpsamplingSearchEntry(enabled: Boolean): SettingsSearchEntry =
 )
 
 @Composable
-private fun pioneerMsrSearchEntry(enabled: Boolean, available: Boolean): SettingsSearchEntry = SettingsSearchEntry(
+private fun pioneerMsrSearchEntry(
+    enabled: Boolean,
+    deviceSupported: Boolean,
+    libraryAvailable: Boolean,
+): SettingsSearchEntry = SettingsSearchEntry(
     title = stringResource(R.string.pioneer_msr),
-    subtitle = stringResource(if (available) R.string.pioneer_msr_subtitle else R.string.pioneer_msr_unavailable),
+    subtitle = stringResource(
+        when {
+            !deviceSupported -> R.string.pioneer_msr_unavailable
+            !libraryAvailable -> R.string.pioneer_msr_library_missing
+            else -> R.string.pioneer_msr_subtitle
+        },
+    ),
     keywords = listOf("Pioneer", "MSR", "Master Sound Revive", "PCM", "96 kHz", "音質復元", "ハイレゾ"),
-    checked = enabled && available,
-    enabled = available,
-    activate = { if (available) AppSettings.setPioneerMsrEnabled(!enabled) },
+    checked = enabled && deviceSupported && libraryAvailable,
+    enabled = deviceSupported && libraryAvailable,
+    activate = { if (deviceSupported && libraryAvailable) AppSettings.setPioneerMsrEnabled(!enabled) },
 )
 
 @Composable
@@ -773,6 +783,70 @@ private fun DlnaRendererWarningDialog(
                 Text(stringResource(R.string.cancel))
             }
         },
+    )
+}
+
+@Composable
+private fun PioneerMsrLibraryRow(deviceSupported: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val libraryAvailable by PioneerMsrNative.libraryAvailable.collectAsStateWithLifecycle()
+    var showImportWarning by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { PioneerMsrNative.importLibrary(context, uri) }
+            result.onSuccess {
+                Toast.makeText(context, R.string.pioneer_msr_library_imported, Toast.LENGTH_SHORT).show()
+            }.onFailure { error ->
+                val message = error.message?.takeIf(String::isNotBlank)
+                    ?: context.getString(R.string.pioneer_msr_library_import_failed)
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    if (showImportWarning) {
+        AlertDialog(
+            onDismissRequest = { showImportWarning = false },
+            title = { Text(stringResource(R.string.pioneer_msr_library_warning_title)) },
+            text = { Text(stringResource(R.string.pioneer_msr_library_warning_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showImportWarning = false
+                    picker.launch(arrayOf("*/*"))
+                }) {
+                    Text(stringResource(R.string.pioneer_msr_choose_library))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportWarning = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    SettingsRow(
+        icon = Icons.Rounded.AudioFile,
+        title = stringResource(R.string.pioneer_msr_library_title),
+        subtitle = stringResource(
+            when {
+                !deviceSupported -> R.string.pioneer_msr_unavailable
+                libraryAvailable -> R.string.pioneer_msr_library_selected
+                else -> R.string.pioneer_msr_library_missing
+            },
+        ),
+        enabled = deviceSupported,
+        trailing = {
+            TextButton(
+                enabled = deviceSupported,
+                onClick = { showImportWarning = true },
+            ) {
+                Text(stringResource(R.string.pioneer_msr_choose_library))
+            }
+        },
+        onClick = { if (deviceSupported) showImportWarning = true },
     )
 }
 
@@ -3020,8 +3094,10 @@ fun SettingsScreen(
     val resamplerCutoffHz by AppSettings.resamplerCutoffHz.collectAsStateWithLifecycle()
     val darPcmUpsamplingEnabled by AppSettings.darPcmUpsamplingEnabled.collectAsStateWithLifecycle()
     val pioneerMsrEnabled by AppSettings.pioneerMsrEnabled.collectAsStateWithLifecycle()
+    val pioneerMsrLibraryAvailable by PioneerMsrNative.libraryAvailable.collectAsStateWithLifecycle()
+    val pioneerMsrDeviceSupported = PioneerMsrNative.isDeviceSupported
     val dseeHxEnabled by AppSettings.dseeHxEnabled.collectAsStateWithLifecycle()
-    val pioneerMsrAvailable = PioneerMsrNative.isAvailable
+    val pioneerMsrAvailable = pioneerMsrDeviceSupported && pioneerMsrLibraryAvailable
     val dsdPlaybackEnabled by AppSettings.dsdPlaybackEnabled.collectAsStateWithLifecycle()
     val ffmpegUnsupportedAudioTranscodeEnabled by AppSettings.ffmpegUnsupportedAudioTranscodeEnabled.collectAsStateWithLifecycle()
     val inAppVideoPlaybackEnabled by AppSettings.inAppVideoPlaybackEnabled.collectAsStateWithLifecycle()
@@ -4595,7 +4671,7 @@ fun SettingsScreen(
             pioneerMsrEnabled = pioneerMsrEnabled && pioneerMsrAvailable,
             dseeHxEnabled = dseeHxEnabled,
         ) +
-        pioneerMsrSearchEntry(pioneerMsrEnabled, pioneerMsrAvailable) +
+        pioneerMsrSearchEntry(pioneerMsrEnabled, pioneerMsrDeviceSupported, pioneerMsrLibraryAvailable) +
         dseeHxSearchEntry(dseeHxEnabled) +
         listOf(
             SettingsSearchEntry(
@@ -6035,7 +6111,13 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
                 title = stringResource(R.string.pioneer_msr),
-                subtitle = stringResource(if (pioneerMsrAvailable) R.string.pioneer_msr_subtitle else R.string.pioneer_msr_unavailable),
+                subtitle = stringResource(
+                    when {
+                        !pioneerMsrDeviceSupported -> R.string.pioneer_msr_unavailable
+                        !pioneerMsrLibraryAvailable -> R.string.pioneer_msr_library_missing
+                        else -> R.string.pioneer_msr_subtitle
+                    },
+                ),
                 enabled = pioneerMsrAvailable,
                 trailing = {
                     Switch(
@@ -6050,6 +6132,8 @@ fun SettingsScreen(
                 },
                 onClick = { if (pioneerMsrAvailable) AppSettings.setPioneerMsrEnabled(!pioneerMsrEnabled) },
             )
+            RowDivider()
+            PioneerMsrLibraryRow(deviceSupported = pioneerMsrDeviceSupported)
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,

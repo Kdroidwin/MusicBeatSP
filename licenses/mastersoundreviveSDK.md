@@ -1,19 +1,15 @@
-# Master Sound Revive SDK binary notice
+# Pioneer Master Sound Revive SDK notice
 
-MusicBeatSP currently ships the following prebuilt native libraries for the
-optional Pioneer Stellanova Master Sound Revive path:
+The repository and APK do not include the Pioneer Stellanova Master Sound
+Revive native SDK. Its implementation is not source-auditable here, and this
+repository has no signed manifest or license/provenance information that would
+authorize redistribution.
 
-| ABI | SHA-256 |
-| --- | --- |
-| `armeabi-v7a` | `b9a1be3387cd16d066f1fd0c766545de0d8e51bb3c9ab76a0773ac64764a154a` |
-| `arm64-v8a` | `5c3da849f7e71df6d884c63abc80c78e610c03ee5fb4d8cf965d9a65b02d4b73` |
+On a supported ARM device, a listener may explicitly select a compatible
+native `.so` file from a source they trust. The app checks the ELF ABI and
+stores a read-only copy in its private, non-backed-up app directory. The file
+is executable native code, not a model, and runs with the app's permissions.
+The app cannot verify its provider or safety. It is loaded only if the listener
+enables MSR and the output route meets the capability checks.
 
-The repository does not contain source code, a signed release manifest, or
-licensing/provenance metadata for these two binaries. They are therefore
-treated as opaque, optional runtime inputs: the app loads them only when the
-user enables MSR and the route meets the documented capability checks. Do not
-claim that the binaries are auditable or redistribute them under an assumed
-license. Before publishing a release, record the supplier, license terms, and
-the exact upstream artifact that produced the hashes above.
-
-This notice documents the current state; it is not a license for the binary.
+This notice is not a license for any external SDK file.

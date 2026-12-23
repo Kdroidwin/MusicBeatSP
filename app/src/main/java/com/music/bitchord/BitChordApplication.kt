@@ -15,6 +15,7 @@ import com.music.bitchord.data.canvas.CanvasCache
 import com.music.bitchord.data.canvas.SpotifyToken
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.LastPlayed
+import com.music.bitchord.playback.PioneerMsrNative
 import com.music.bitchord.playback.OriginalVersion
 import com.music.bitchord.playback.SavedQueueStore
 import com.music.bitchord.data.innertube.Innertube
@@ -49,6 +50,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // Load network and playback preferences before asynchronous session
         // restoration can make a request.
         AppSettings.init(this)
+        PioneerMsrNative.initialize(this)
         KugeciWebViewFetcher.initialize(this)
         ArtistArtworkStore.init(this)
         ArtistPageModeStore.init(this)
