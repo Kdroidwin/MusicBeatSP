@@ -65,6 +65,7 @@ class DlnaRendererService : Service() {
         4, 8, 30L, TimeUnit.SECONDS, LinkedBlockingQueue(24),
     ) { task -> Thread(task, "MusicBeat-DLNA").apply { isDaemon = true } }
     private val serverLock = Any()
+    private val acceptedHttpClients = mutableSetOf<Socket>()
     private var httpServer: ServerSocket? = null
     private var ssdpSocket: MulticastSocket? = null
     private var activeHost: Inet4Address? = null
@@ -108,17 +109,18 @@ class DlnaRendererService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        enterForeground()
-        alive.set(true)
-        registerNetworkCallback()
-        connectPlaybackSession()
-        workers.execute(::networkStartupLoop)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!AppSettings.dlnaRendererEnabled.value) {
             stopSelf(startId)
             return START_NOT_STICKY
+        }
+        if (alive.compareAndSet(false, true)) {
+            enterForeground()
+            registerNetworkCallback()
+            connectPlaybackSession()
+            workers.execute(::networkStartupLoop)
         }
         return START_STICKY
     }
@@ -145,9 +147,17 @@ class DlnaRendererService : Service() {
         controllerFuture = future
         future.addListener(
             {
+                if (!alive.get()) {
+                    MediaController.releaseFuture(future)
+                    return@addListener
+                }
                 val controller = runCatching { future.get() }.getOrNull()
                 if (controller == null) {
                     Log.w(TAG, "Could not connect to the local media session")
+                    return@addListener
+                }
+                if (!alive.get()) {
+                    controller.release()
                     return@addListener
                 }
                 mediaController = controller
@@ -207,6 +217,7 @@ class DlnaRendererService : Service() {
     }
 
     private fun ensureNetworkServer() = synchronized(serverLock) {
+        if (!alive.get()) return@synchronized
         if (httpServer?.isClosed == false && ssdpSocket?.isClosed == false) return@synchronized
         val (host, networkInterface) = chooseLocalNetwork()
             ?: throw IOException("No local Wi-Fi or Ethernet address is available")
@@ -239,6 +250,8 @@ class DlnaRendererService : Service() {
         runCatching { activeInterface?.let { ssdpSocket?.leaveGroup(InetSocketAddress(SSDP_GROUP, SSDP_PORT), it) } }
         runCatching { ssdpSocket?.close() }
         runCatching { httpServer?.close() }
+        acceptedHttpClients.toList().forEach { client -> runCatching { client.close() } }
+        acceptedHttpClients.clear()
         ssdpSocket = null
         httpServer = null
         activeHost = null
@@ -285,11 +298,24 @@ class DlnaRendererService : Service() {
         while (alive.get() && !server.isClosed) {
             try {
                 val client = server.accept().apply { soTimeout = HTTP_READ_TIMEOUT_MS }
+                val registered = synchronized(serverLock) {
+                    if (alive.get() && httpServer === server) {
+                        acceptedHttpClients += client
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (!registered) {
+                    runCatching { client.close() }
+                    continue
+                }
                 try {
                     workers.execute { handleHttp(client) }
                 } catch (_: RejectedExecutionException) {
                     // A burst of slow local clients must not terminate the
                     // accept loop or grow an unbounded request queue.
+                    synchronized(serverLock) { acceptedHttpClients.remove(client) }
                     runCatching { client.close() }
                 }
             } catch (_: SocketTimeoutException) {
@@ -390,73 +416,79 @@ class DlnaRendererService : Service() {
     }
 
     private fun handleHttp(client: Socket) {
-        client.use { socket ->
-            try {
-                val remote = socket.inetAddress ?: return
-                if (!sameLan(remote)) {
-                    writeResponse(socket, 403, "Forbidden", "text/plain", "Local network only")
-                    return
-                }
-                val input = BufferedInputStream(socket.getInputStream())
-                val output = BufferedOutputStream(socket.getOutputStream())
-                val requestLine = readLine(input) ?: return
-                val parts = requestLine.split(' ', limit = 3)
-                if (parts.size < 2) {
-                    writeResponse(socket, 400, "Bad Request", "text/plain", "")
-                    return
-                }
-                val method = parts[0].uppercase(Locale.ROOT)
-                val path = Uri.parse(parts[1]).encodedPath.orEmpty()
-                val headers = linkedMapOf<String, String>()
-                var headerBytes = 0
-                var headerCount = 0
-                while (true) {
-                    val line = readLine(input) ?: return
-                    headerBytes += line.length + 2
-                    headerCount++
-                    if (headerBytes > MAX_HTTP_HEADER_BYTES || headerCount > MAX_HTTP_HEADER_COUNT) {
-                        writeResponse(output, 431, "Request Header Fields Too Large", "text/plain", "")
+        try {
+            client.use { socket ->
+                try {
+                    val remote = socket.inetAddress ?: return
+                    if (!sameLan(remote)) {
+                        writeResponse(socket, 403, "Forbidden", "text/plain", "Local network only")
                         return
                     }
-                    if (line.isEmpty()) break
-                    val split = line.indexOf(':')
-                    if (split > 0) headers[line.substring(0, split).trim().lowercase(Locale.ROOT)] = line.substring(split + 1).trim()
-                }
-                when (method) {
-                    "GET", "HEAD" -> handleGet(path, method == "HEAD", output)
-                    "POST" -> {
-                        if (headers.containsKey("transfer-encoding")) {
-                            writeResponse(output, 400, "Bad Request", "text/plain", "")
-                            return
-                        }
-                        val size = headers["content-length"]?.toIntOrNull()
-                            ?: run { writeResponse(output, 411, "Length Required", "text/plain", ""); return }
-                        if (size < 0) {
-                            writeResponse(output, 400, "Bad Request", "text/plain", "")
-                            return
-                        }
-                        if (size > MAX_SOAP_BYTES) {
-                            writeResponse(output, 413, "Payload Too Large", "text/plain", "")
-                            return
-                        }
-                        val body = ByteArray(size)
-                        var offset = 0
-                        while (offset < size) {
-                            val count = input.read(body, offset, size - offset)
-                            if (count < 0) throw IOException("Incomplete SOAP request")
-                            offset += count
-                        }
-                        val reply = handleSoap(path, headers, String(body, StandardCharsets.UTF_8), remote)
-                        writeResponse(output, reply.status, reply.reason, "text/xml; charset=\"utf-8\"", reply.body)
+                    val input = BufferedInputStream(socket.getInputStream())
+                    val output = BufferedOutputStream(socket.getOutputStream())
+                    val requestLine = readLine(input) ?: return
+                    val parts = requestLine.split(' ', limit = 3)
+                    if (parts.size < 2) {
+                        writeResponse(socket, 400, "Bad Request", "text/plain", "")
+                        return
                     }
-                    "SUBSCRIBE" -> handleSubscribe(path, headers, remote, output)
-                    "UNSUBSCRIBE" -> handleUnsubscribe(headers, output)
-                    else -> writeResponse(output, 405, "Method Not Allowed", "text/plain", "")
+                    val method = parts[0].uppercase(Locale.ROOT)
+                    val path = Uri.parse(parts[1]).encodedPath.orEmpty()
+                    val headers = linkedMapOf<String, String>()
+                    var headerBytes = 0
+                    var headerCount = 0
+                    while (true) {
+                        val line = readLine(input) ?: return
+                        headerBytes += line.length + 2
+                        headerCount++
+                        if (headerBytes > MAX_HTTP_HEADER_BYTES || headerCount > MAX_HTTP_HEADER_COUNT) {
+                            writeResponse(output, 431, "Request Header Fields Too Large", "text/plain", "")
+                            return
+                        }
+                        if (line.isEmpty()) break
+                        val split = line.indexOf(':')
+                        if (split > 0) headers[line.substring(0, split).trim().lowercase(Locale.ROOT)] = line.substring(split + 1).trim()
+                    }
+                    if (!alive.get()) return
+                    when (method) {
+                        "GET", "HEAD" -> handleGet(path, method == "HEAD", output)
+                        "POST" -> {
+                            if (headers.containsKey("transfer-encoding")) {
+                                writeResponse(output, 400, "Bad Request", "text/plain", "")
+                                return
+                            }
+                            val size = headers["content-length"]?.toIntOrNull()
+                                ?: run { writeResponse(output, 411, "Length Required", "text/plain", ""); return }
+                            if (size < 0) {
+                                writeResponse(output, 400, "Bad Request", "text/plain", "")
+                                return
+                            }
+                            if (size > MAX_SOAP_BYTES) {
+                                writeResponse(output, 413, "Payload Too Large", "text/plain", "")
+                                return
+                            }
+                            val body = ByteArray(size)
+                            var offset = 0
+                            while (offset < size) {
+                                val count = input.read(body, offset, size - offset)
+                                if (count < 0) throw IOException("Incomplete SOAP request")
+                                offset += count
+                            }
+                            if (!alive.get()) return
+                            val reply = handleSoap(path, headers, String(body, StandardCharsets.UTF_8), remote)
+                            writeResponse(output, reply.status, reply.reason, "text/xml; charset=\"utf-8\"", reply.body)
+                        }
+                        "SUBSCRIBE" -> handleSubscribe(path, headers, remote, output)
+                        "UNSUBSCRIBE" -> handleUnsubscribe(headers, output)
+                        else -> writeResponse(output, 405, "Method Not Allowed", "text/plain", "")
+                    }
+                } catch (error: Exception) {
+                    if (alive.get()) Log.w(TAG, "UPnP HTTP request failed", error)
+                    runCatching { writeResponse(socket, 500, "Internal Server Error", "text/plain", "") }
                 }
-            } catch (error: Exception) {
-                if (alive.get()) Log.w(TAG, "UPnP HTTP request failed", error)
-                runCatching { writeResponse(socket, 500, "Internal Server Error", "text/plain", "") }
             }
+        } finally {
+            synchronized(serverLock) { acceptedHttpClients.remove(client) }
         }
     }
 
@@ -488,6 +520,7 @@ class DlnaRendererService : Service() {
     }
 
     private fun handleSoap(path: String, headers: Map<String, String>, body: String, remote: InetAddress): HttpReply {
+        if (!alive.get()) return HttpReply(503, "Service Unavailable", "")
         if (body.length > MAX_SOAP_BYTES) return HttpReply(413, "Payload Too Large", "")
         val actionHeader = headers["soapaction"].orEmpty().trim().trim('"')
         val action = actionHeader.substringAfterLast('#').ifBlank { return fault(401, "Invalid Action") }
@@ -668,9 +701,10 @@ class DlnaRendererService : Service() {
         else -> throw UnsupportedOperationException("Invalid Action")
     }
 
-    private fun handleRenderingControl(action: String, values: Map<String, String>): String {
+    private fun handleRenderingControl(action: String, values: Map<String, String>): String = synchronized(serverLock) {
+        if (!alive.get()) return@synchronized ""
         val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-        return when (action) {
+        when (action) {
             "GetVolume" -> outputArgs("CurrentVolume" to getVolumePercent(audio).toString())
             "SetVolume" -> {
                 val percent = values["DesiredVolume"]?.toIntOrNull()?.coerceIn(0, 100)
@@ -723,8 +757,10 @@ class DlnaRendererService : Service() {
     }
 
     private fun runOnPlayer(action: (MediaController) -> Unit): Boolean {
+        if (!alive.get()) return false
         val ready = mediaController ?: return false
         if (Looper.myLooper() == Looper.getMainLooper()) {
+            if (!alive.get()) return false
             action(ready)
             return true
         }
@@ -732,7 +768,7 @@ class DlnaRendererService : Service() {
         var succeeded = false
         mainHandler.post {
             try {
-                mediaController?.let { action(it); succeeded = true }
+                if (alive.get()) mediaController?.let { action(it); succeeded = true }
             } catch (error: Exception) {
                 Log.w(TAG, "MediaSession command from UPnP failed", error)
             } finally {
@@ -743,12 +779,16 @@ class DlnaRendererService : Service() {
     }
 
     private fun <T> queryPlayer(default: T, query: (MediaController) -> T): T {
+        if (!alive.get()) return default
         val ready = mediaController ?: return default
-        if (Looper.myLooper() == Looper.getMainLooper()) return runCatching { query(ready) }.getOrDefault(default)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            if (!alive.get()) return default
+            return runCatching { query(ready) }.getOrDefault(default)
+        }
         val latch = CountDownLatch(1)
         var result = default
         mainHandler.post {
-            try { mediaController?.let { result = query(it) } } catch (error: Exception) {
+            try { if (alive.get()) mediaController?.let { result = query(it) } } catch (error: Exception) {
                 Log.w(TAG, "Could not read the local playback state", error)
             } finally { latch.countDown() }
         }
@@ -889,15 +929,18 @@ class DlnaRendererService : Service() {
         // New UPnP subscriptions receive a renderer-generated SID. Do not
         // reflect an untrusted request header into the later NOTIFY request.
         val sid = "uuid:${UUID.randomUUID()}"
-        synchronized(subscriptions) {
-            val now = System.currentTimeMillis()
-            subscriptions.removeAll { it.expiresAt < now }
-            if (subscriptions.none { it.sid == sid } && subscriptions.size >= MAX_SUBSCRIPTIONS) {
-                writeResponse(output, 429, "Too Many Requests", "text/plain", "")
-                return
+        synchronized(serverLock) {
+            if (!alive.get()) return
+            synchronized(subscriptions) {
+                val now = System.currentTimeMillis()
+                subscriptions.removeAll { it.expiresAt < now }
+                if (subscriptions.none { it.sid == sid } && subscriptions.size >= MAX_SUBSCRIPTIONS) {
+                    writeResponse(output, 429, "Too Many Requests", "text/plain", "")
+                    return
+                }
+                subscriptions.removeAll { it.sid == sid }
+                subscriptions += Subscription(sid, callback, type, now + subscriptionTimeoutMs(headers["timeout"]))
             }
-            subscriptions.removeAll { it.sid == sid }
-            subscriptions += Subscription(sid, callback, type, now + subscriptionTimeoutMs(headers["timeout"]))
         }
         val bytes = "HTTP/1.1 200 OK\r\nSID: $sid\r\nTIMEOUT: Second-${subscriptionTimeoutSeconds(headers["timeout"])}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             .toByteArray(StandardCharsets.ISO_8859_1)
@@ -922,6 +965,7 @@ class DlnaRendererService : Service() {
     private fun subscriptionTimeoutMs(value: String?): Long = subscriptionTimeoutSeconds(value) * 1_000L
 
     private fun notifySubscriptions() {
+        if (!alive.get()) return
         val current = synchronized(subscriptions) {
             val now = System.currentTimeMillis()
             subscriptions.removeAll { it.expiresAt < now }
@@ -931,6 +975,7 @@ class DlnaRendererService : Service() {
     }
 
     private fun sendSubscriptionEvent(sid: String) {
+        if (!alive.get()) return
         val subscription = synchronized(subscriptions) { subscriptions.firstOrNull { it.sid == sid } } ?: return
         val uri = Uri.parse(subscription.callback)
         val host = uri.host ?: return
@@ -957,6 +1002,7 @@ class DlnaRendererService : Service() {
         try {
             workers.execute {
                 runCatching {
+                    if (!alive.get()) return@runCatching
                     Socket().use { socket ->
                         socket.connect(InetSocketAddress(host, port), 1_500)
                         socket.soTimeout = 1_500
