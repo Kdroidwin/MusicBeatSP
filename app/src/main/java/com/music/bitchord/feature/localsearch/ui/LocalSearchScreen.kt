@@ -98,6 +98,12 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.distinctUntilChanged
 import dev.chrisbanes.haze.HazeState
 
+private val lyricSearchTimestamp = Regex("""(?:\[|<)\d{1,3}:\d{2}(?:[.:]\d{1,3})?(?:\]|>)""")
+
+private fun normalizeLyricsSearchText(value: String): String =
+    lyricSearchTimestamp.replace(value, "")
+        .filterNot { it.isWhitespace() || it == '\uFEFF' }
+
 @Composable
 fun LocalSearchScreen(
     songs: List<Song>,
@@ -295,7 +301,8 @@ fun LocalSearchScreen(
                 listState.scrollToItem(0)
                 try {
                     coroutineScope {
-                        val needle = currentQuery.trim()
+                        val needle = normalizeLyricsSearchText(currentQuery)
+                        if (needle.isEmpty()) return@coroutineScope emptyList<LocalSearchResult>()
                         val matches = mutableListOf<LocalSearchResult>()
                         // TagLib metadata reads are native calls, so keep their
                         // concurrency deliberately bounded. Publish each small
@@ -308,7 +315,7 @@ fun LocalSearchScreen(
                                     readPermits.withPermit {
                                         try {
                                             val lyrics = LocalLyricsManager.readSearchableLyrics(context, song)
-                                            if (lyrics.contains(needle, ignoreCase = true)) {
+                                            if (normalizeLyricsSearchText(lyrics).contains(needle, ignoreCase = true)) {
                                                 LocalSearchResult.Track(song)
                                             } else {
                                                 null

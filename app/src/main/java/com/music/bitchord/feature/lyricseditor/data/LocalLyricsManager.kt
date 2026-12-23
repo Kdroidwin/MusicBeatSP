@@ -86,18 +86,20 @@ object LocalLyricsManager {
         synchronized(searchCacheLock) {
             searchableLyricsCache[cacheKey]?.let { return@withContext it }
         }
-        val sources = listOf(
-            LyricsEditorSource.Embedded,
-            LyricsEditorSource.File,
-            LyricsEditorSource.Downloaded,
-        )
         val content = buildList {
-            for (source in sources) {
+            readSearchableEmbeddedLyrics(context, song)
+                .take(MAX_SEARCH_LYRICS_CHARS)
+                .trim()
+                .takeIf(String::isNotBlank)
+                ?.let(::add)
+            for (source in listOf(LyricsEditorSource.File, LyricsEditorSource.Downloaded)) {
                 val lyrics = readLyrics(context, song, source).take(MAX_SEARCH_LYRICS_CHARS).trim()
                 if (lyrics.isNotBlank()) add(lyrics)
             }
         }.distinct().joinToString("\n")
-        if (content.length <= MAX_SEARCH_CACHE_CHARS) {
+        // Do not pin a missing-lyrics result for the rest of the process.
+        // Sidecar files may be added outside the app after an earlier scan.
+        if (content.isNotBlank() && content.length <= MAX_SEARCH_CACHE_CHARS) {
             synchronized(searchCacheLock) {
                 searchableLyricsCache.put(cacheKey, content)?.let { searchableLyricsCacheChars -= it.length }
                 searchableLyricsCacheChars += content.length
@@ -587,6 +589,28 @@ object LocalLyricsManager {
         }.getOrDefault("")
     }
 
+    /** Collect both the app's word-timed tag and the standard lyrics tag for full-text search. */
+    private fun readSearchableEmbeddedLyrics(context: Context, song: Song): String = runCatching {
+        val pfd = openFileDescriptor(context, song, "r") ?: return ""
+        pfd.use { desc ->
+            if (isWaveSong(song)) {
+                WavId3Lyrics.readFields(desc.fileDescriptor)?.let { fields ->
+                    val lyrics = listOfNotNull(fields.enhanced, fields.standard)
+                        .filter(String::isNotBlank)
+                        .distinct()
+                        .joinToString("\n")
+                    if (lyrics.isNotBlank()) return@use lyrics
+                }
+            }
+            val properties = TagLib.getMetadata(desc.dup().detachFd(), false)?.propertyMap.orEmpty()
+            listOf(WORD_LYRICS_FIELD, "LYRICS", "UNSYNCEDLYRICS")
+                .flatMap { properties[it].orEmpty().asList() }
+                .filter(String::isNotBlank)
+                .distinct()
+                .joinToString("\n")
+        }
+    }.getOrDefault("")
+
     private fun saveEmbeddedLyrics(context: Context, song: Song, lyricsText: String): Boolean {
         val trimmedLyrics = lyricsText.trim()
         val enhancedLines = EnhancedLrc.parse(trimmedLyrics)
@@ -833,7 +857,7 @@ object LocalLyricsManager {
         }
     }
 
-    private fun searchableLyricsCacheKey(song: Song): String = buildString {
+    private fun searchableLyricsCacheIdentity(song: Song): String = buildString {
         append(song.localUri.orEmpty())
         append('\u0000')
         append(song.videoId)
@@ -843,10 +867,32 @@ object LocalLyricsManager {
         append(song.localDateModifiedSeconds ?: 0L)
     }
 
+    private fun searchableLyricsCacheKey(song: Song): String = buildString {
+        val audioFile = song.localPath?.let(::File)
+        val lyricsFile = audioFile?.let { file ->
+            file.parentFile?.let { parent -> File(parent, "${file.nameWithoutExtension}.lrc") }
+        }
+        append(searchableLyricsCacheIdentity(song))
+        append('\u0000')
+        append(audioFile?.lastModified() ?: 0L)
+        append(':')
+        append(audioFile?.length() ?: 0L)
+        append('\u0000')
+        append(lyricsFile?.lastModified() ?: 0L)
+        append(':')
+        append(lyricsFile?.length() ?: 0L)
+    }
+
     private fun invalidateSearchableLyrics(song: Song) {
         synchronized(searchCacheLock) {
-            searchableLyricsCache.remove(searchableLyricsCacheKey(song))?.let {
-                searchableLyricsCacheChars = (searchableLyricsCacheChars - it.length).coerceAtLeast(0)
+            val prefix = searchableLyricsCacheIdentity(song) + '\u0000'
+            val iterator = searchableLyricsCache.entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                if (entry.key.startsWith(prefix)) {
+                    searchableLyricsCacheChars = (searchableLyricsCacheChars - entry.value.length).coerceAtLeast(0)
+                    iterator.remove()
+                }
             }
         }
     }
