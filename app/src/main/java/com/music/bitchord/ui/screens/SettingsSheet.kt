@@ -799,8 +799,12 @@ private fun PioneerMsrLibraryRow(deviceSupported: Boolean) {
             result.onSuccess {
                 Toast.makeText(context, R.string.pioneer_msr_library_imported, Toast.LENGTH_SHORT).show()
             }.onFailure { error ->
-                val message = error.message?.takeIf(String::isNotBlank)
-                    ?: context.getString(R.string.pioneer_msr_library_import_failed)
+                val message = if (error.message.orEmpty().startsWith("The selected file does not match an approved Pioneer MSR")) {
+                    context.getString(R.string.pioneer_msr_library_not_approved)
+                } else {
+                    error.message?.takeIf(String::isNotBlank)
+                        ?: context.getString(R.string.pioneer_msr_library_import_failed)
+                }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }

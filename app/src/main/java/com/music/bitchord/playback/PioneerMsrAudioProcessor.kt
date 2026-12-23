@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.Locale
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.floor
@@ -96,7 +98,7 @@ internal object PioneerMsrNative {
                     }
                 }
                 check(isValidElf(staged, runtimeAbi)) {
-                    "The selected file is not a compatible ${runtimeAbi ?: "ARM"} ELF library"
+                    "The selected file does not match an approved Pioneer MSR ${runtimeAbi ?: "ARM"} library"
                 }
                 Os.chmod(staged.absolutePath, ELF_READ_ONLY_MODE)
                 val hadPreviousLibrary = destination.exists()
@@ -170,9 +172,28 @@ internal object PioneerMsrNative {
             val elfType = (header[16].toInt() and 0xff) or ((header[17].toInt() and 0xff) shl 8)
             if (elfType != ELF_TYPE_SHARED_OBJECT) return false
             val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
-            machine == if (abi == "arm64-v8a") ELF_MACHINE_AARCH64 else ELF_MACHINE_ARM
+            if (machine != if (abi == "arm64-v8a") ELF_MACHINE_AARCH64 else ELF_MACHINE_ARM) return false
+            sha256(file) == APPROVED_LIBRARY_SHA256[abi]
         }.getOrDefault(false)
     }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
+    }
+
+    private val APPROVED_LIBRARY_SHA256 = mapOf(
+        "arm64-v8a" to "5c3da849f7e71df6d884c63abc80c78e610c03ee5fb4d8cf965d9a65b02d4b73",
+        "armeabi-v7a" to "b9a1be3387cd16d066f1fd0c766545de0d8e51bb3c9ab76a0773ac64764a154a",
+    )
 
     private const val MAX_LIBRARY_BYTES = 128L * 1024 * 1024
     private const val ELF_CLASS_32 = 1
