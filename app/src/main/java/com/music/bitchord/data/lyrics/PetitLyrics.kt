@@ -1,15 +1,12 @@
 package com.music.bitchord.data.lyrics
 
+import com.music.bitchord.data.xml.SafeXmlParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.w3c.dom.Element
-import org.xml.sax.InputSource
-import java.io.StringReader
 import java.text.Normalizer
 import java.util.Base64
 import java.util.Locale
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.abs
 
 /**
@@ -403,17 +400,8 @@ object PetitLyrics {
             .map { LyricLine(timeMs = 0L, text = it) }
             .toList()
 
-    private fun newXmlDocument(xml: String): org.w3c.dom.Document? = runCatching {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = false
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-            runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
-            runCatching { isExpandEntityReferences = false }
-        }
-        factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
-    }.getOrNull()
+    private fun newXmlDocument(xml: String): org.w3c.dom.Document? =
+        SafeXmlParser.parse(xml, namespaceAware = false)
 
     private fun Element.childText(tagName: String): String {
         val children = childNodes

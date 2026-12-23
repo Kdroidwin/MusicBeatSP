@@ -139,8 +139,9 @@ internal object WorldRadioRepository {
                     if (!response.isSuccessful) return@use null
                     val body = response.body ?: return@use null
                     if (body.contentLength() > MAX_RESPONSE_BYTES) return@use null
-                    val bytes = body.source().readByteArray(MAX_RESPONSE_BYTES + 1)
-                    if (bytes.size.toLong() > MAX_RESPONSE_BYTES) return@use null
+                    val source = body.source()
+                    if (source.request(MAX_RESPONSE_BYTES + 1L)) return@use null
+                    val bytes = source.readByteArray()
                     val payload = String(bytes, Charsets.UTF_8)
                     val array = JSONArray(payload)
                     buildList<WorldRadioStation> {
@@ -174,8 +175,9 @@ internal object WorldRadioRepository {
                 if (!response.isSuccessful) return@use emptyList()
                 val body = response.body ?: return@use emptyList()
                 if (body.contentLength() > 256 * 1024) return@use emptyList()
-                val bytes = body.source().readByteArray(256 * 1024 + 1L)
-                if (bytes.size > 256 * 1024) return@use emptyList()
+                val source = body.source()
+                if (source.request(256 * 1024 + 1L)) return@use emptyList()
+                val bytes = source.readByteArray()
                 val servers = JSONArray(String(bytes, Charsets.UTF_8))
                 buildList {
                     for (index in 0 until servers.length()) {

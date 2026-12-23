@@ -1,6 +1,7 @@
 package com.music.bitchord.data.webdav
 
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.xml.SafeXmlParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
@@ -21,7 +22,6 @@ import java.io.ByteArrayOutputStream
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Locale
-import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Minimal WebDAV client: PROPFIND directory listings over the shared
@@ -107,7 +107,16 @@ object WebDavClient {
                 if (!WebDavAuth.isAllowedUrl(parsed)) continue
                 if (!visited.add(dir.lowercase())) continue
                 visitedCount++
-                val entries = propfind(dir, username, password).getOrThrow()
+                val listingResult = propfind(dir, username, password)
+                if (listingResult.isFailure) {
+                    // Keep already discovered branches when one nested
+                    // collection is unavailable or exceeds the response cap.
+                    // A failed root still means there is no usable listing,
+                    // so preserve the original error in that case.
+                    if (visitedCount == 1) listingResult.getOrThrow()
+                    continue
+                }
+                val entries = listingResult.getOrThrow()
                 for (entry in entries) {
                     if (entry.isCollection) {
                         val childDirectory = if (entry.url.endsWith('/')) entry.url else "${entry.url}/"
@@ -267,18 +276,7 @@ object WebDavClient {
     fun parseMultistatus(xml: String, dirUrl: String): List<Entry> {
         if (xml.isBlank()) return emptyList()
         if (xml.toByteArray(Charsets.UTF_8).size > MAX_XML_BYTES) return emptyList()
-        val doc = runCatching {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = true
-                isXIncludeAware = false
-                setExpandEntityReferences(false)
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                setFeature("http://xml.org/sax/features/external-general-entities", false)
-                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-                setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-            }
-            factory.newDocumentBuilder().parse(xml.byteInputStream(Charsets.UTF_8))
-        }.getOrNull() ?: return emptyList()
+        val doc = SafeXmlParser.parse(xml, namespaceAware = true) ?: return emptyList()
         val responses = doc.getElementsByTagNameNS("*", "response")
         val out = ArrayList<Entry>(minOf(responses.length, MAX_ENTRIES_PER_DIRECTORY))
         for (i in 0 until minOf(responses.length, MAX_ENTRIES_PER_DIRECTORY)) {

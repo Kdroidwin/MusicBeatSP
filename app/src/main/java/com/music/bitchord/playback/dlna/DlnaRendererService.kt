@@ -32,6 +32,7 @@ import com.music.bitchord.MainActivity
 import com.music.bitchord.R
 import com.music.bitchord.data.net.PublicInternetDns
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.xml.SafeXmlParser
 import com.music.bitchord.playback.PlaybackService
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -54,11 +55,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
-import org.xml.sax.InputSource
-import java.io.StringReader
 
 /** Local UPnP AV MediaRenderer that forwards incoming transport commands to the app session. */
 class DlnaRendererService : Service() {
@@ -756,18 +753,9 @@ class DlnaRendererService : Service() {
     }
 
     private fun parseActionArguments(body: String, action: String): Map<String, String>? = runCatching {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setXIncludeAware(false)
-            isExpandEntityReferences = false
-        }
-        val document = factory.newDocumentBuilder().parse(InputSource(StringReader(body)))
+        val document = SafeXmlParser.parse(body, namespaceAware = true) ?: return@runCatching null
         val node = document.getElementsByTagNameNS("*", action).item(0) as? Element ?: return null
-        buildMap {
+        buildMap<String, String> {
             val children = node.childNodes
             for (i in 0 until children.length) {
                 val child = children.item(i) as? Element ?: continue
@@ -780,16 +768,7 @@ class DlnaRendererService : Service() {
     private fun parseDidl(raw: String): TrackMetadata {
         if (raw.isBlank() || raw == "NOT_IMPLEMENTED") return TrackMetadata()
         return runCatching {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = true
-                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                setFeature("http://xml.org/sax/features/external-general-entities", false)
-                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-                setXIncludeAware(false)
-                isExpandEntityReferences = false
-            }
-            val document = factory.newDocumentBuilder().parse(InputSource(StringReader(raw)))
+            val document = SafeXmlParser.parse(raw, namespaceAware = true) ?: return@runCatching TrackMetadata()
             fun text(name: String): String = document.getElementsByTagNameNS("*", name).item(0)?.textContent?.trim().orEmpty().take(500)
             val resource = document.getElementsByTagNameNS("*", "res").item(0) as? Element
             val protocolInfo = resource?.getAttribute("protocolInfo").orEmpty()

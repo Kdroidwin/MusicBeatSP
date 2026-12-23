@@ -1,10 +1,8 @@
 package com.music.bitchord.data.lyrics
 
+import com.music.bitchord.data.xml.SafeXmlParser
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import java.io.StringReader
-import javax.xml.parsers.DocumentBuilderFactory
-import org.xml.sax.InputSource
 
 /**
  * Apple Music's word-timed lyric format.
@@ -43,19 +41,7 @@ object TtmlLyrics {
     private const val BACKGROUND_ROLE = "x-bg"
 
     fun parse(ttml: String): List<LyricLine> = runCatching {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            isXIncludeAware = false
-            isExpandEntityReferences = false
-            // Lyrics come from remote providers. Never allow external entity,
-            // schema, or DTD resolution while parsing a document.
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-            runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
-            runCatching { setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
-        }
-        val document = factory.newDocumentBuilder().parse(InputSource(StringReader(ttml)))
+        val document = SafeXmlParser.parse(ttml, namespaceAware = true) ?: return@runCatching emptyList()
         val paragraphs = document.getElementsByTagNameNS("*", "p").let { namespaced ->
             if (namespaced.length > 0) namespaced else document.getElementsByTagName("p")
         }
