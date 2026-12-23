@@ -534,7 +534,7 @@
     <string name="liquid_glass_legacy">Liquid Glass (old)</string>
     <string name="liquid_glass_legacy_subtitle">Use a heavier frosted surface and flat tab highlight, without lens refraction.</string>
     <string name="liquid_glass_apple">Liquid Glass (Apple style)</string>
-    <string name="liquid_glass_apple_subtitle">Use BitChord’s upstream Apple-inspired refracting glass material and lifted tab indicator. Android 12+ only.</string>
+    <string name="liquid_glass_apple_subtitle">Use BitChord’s upstream Apple-inspired refracting glass material and lifted tab indicator. Turns off the classic navigation bar. Android 12+ only.</string>
     <string name="analog_digital_peak_meter">Analog + digital peak meter</string>
     <string name="spectrum_analyzer">Spectrum analyzer</string>
     <string name="milkdrop_visualizer">MilkDrop Visualizer</string>

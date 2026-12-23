@@ -2131,7 +2131,7 @@
     <string name="liquid_glass_legacy">Liquid Glass（旧）</string>
     <string name="liquid_glass_legacy_subtitle">ぼかしを強めた濃いガラス面を使います。屈折レンズは使わず、選択表示はフラットです。</string>
     <string name="liquid_glass_apple">Liquid Glass（Apple風）</string>
-    <string name="liquid_glass_apple_subtitle">BitChord上流と同じ屈折するガラス面と浮き上がるタブ選択表示を使います。Android 12以降が必要です。</string>
+    <string name="liquid_glass_apple_subtitle">BitChord上流と同じ屈折するガラス面と浮き上がるタブ選択表示を使います。ONにするとクラシックナビゲーションバーをOFFにします。Android 12以降が必要です。</string>
     <string name="analog_digital_peak_meter">アナログ＋デジタルピークメーター</string>
     <string name="spectrum_analyzer">スペクトラムアナライザー</string>
     <string name="milkdrop_visualizer">MilkDrop Visualizer</string>

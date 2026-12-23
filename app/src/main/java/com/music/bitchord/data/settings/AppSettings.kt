@@ -2407,7 +2407,11 @@ object AppSettings {
         showAnalogDigitalPeakMeter.value = prefs.getBoolean(KEY_ANALOG_DIGITAL_PEAK_METER, false)
         showSpectrumAnalyzer.value = prefs.getBoolean(KEY_SPECTRUM_ANALYZER, false)
         milkDropVisualizerEnabled.value = prefs.getBoolean(KEY_MILKDROP_VISUALIZER, false)
-        classicNavBar.value = prefs.getBoolean(KEY_CLASSIC_NAV_BAR, false)
+        val storedClassicNavBar = prefs.getBoolean(KEY_CLASSIC_NAV_BAR, false)
+        classicNavBar.value = storedClassicNavBar && !liquidGlassApple.value
+        if (storedClassicNavBar && liquidGlassApple.value) {
+            prefs.edit().putBoolean(KEY_CLASSIC_NAV_BAR, false).apply()
+        }
         settingsHierarchicalNavigation.value = prefs.getBoolean(KEY_SETTINGS_HIERARCHICAL_NAVIGATION, false)
         settingsBitChordCategoryStyle.value = prefs.getBoolean(KEY_SETTINGS_BITCHORD_CATEGORY_STYLE, true)
         hideNavigationBarLabels.value = prefs.getBoolean(KEY_HIDE_NAVIGATION_BAR_LABELS, false)
@@ -4211,11 +4215,13 @@ object AppSettings {
         if (value) {
             liquidGlass.value = false
             liquidGlassLegacy.value = false
+            classicNavBar.value = false
         }
         prefs.edit()
             .putBoolean(KEY_LIQUID_GLASS_APPLE, value)
             .putBoolean(KEY_LIQUID_GLASS, if (value) false else liquidGlass.value)
             .putBoolean(KEY_LIQUID_GLASS_LEGACY, if (value) false else liquidGlassLegacy.value)
+            .putBoolean(KEY_CLASSIC_NAV_BAR, if (value) false else classicNavBar.value)
             .apply()
     }
 
@@ -4241,7 +4247,11 @@ object AppSettings {
 
     fun setClassicNavBar(value: Boolean) {
         classicNavBar.value = value
-        prefs.edit().putBoolean(KEY_CLASSIC_NAV_BAR, value).apply()
+        if (value && liquidGlassApple.value) liquidGlassApple.value = false
+        prefs.edit()
+            .putBoolean(KEY_CLASSIC_NAV_BAR, value)
+            .putBoolean(KEY_LIQUID_GLASS_APPLE, if (value) false else liquidGlassApple.value)
+            .apply()
     }
 
     fun setSettingsHierarchicalNavigation(value: Boolean) {
