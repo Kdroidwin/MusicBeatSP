@@ -53,9 +53,14 @@ internal class DlnaHttpDataSource : DataSource {
         }
         val host = uri.host?.takeIf(String::isNotBlank)
             ?: throw IOException("DLNA stream has no host")
-        if (!DlnaLanAddress.isHostOnLocalLan(host)) {
-            throw IOException("DLNA cleartext streams are limited to this local network")
+        val authority = uri.encodedAuthority.orEmpty()
+        if (authority.contains('@') || DlnaUriSafety.hasControlCharacters(authority) ||
+            host.any { it.code <= 0x20 || it.code >= 0x7f }
+        ) {
+            throw IOException("DLNA stream authority contains invalid characters")
         }
+        val path = DlnaUriSafety.requestTarget(uri)
+            ?: throw IOException("DLNA URI contains characters invalid in an HTTP request target")
         val port = if (uri.port > 0) uri.port else 80
         val address = DlnaLanAddress.resolveLocalLanAddress(host)
             ?: throw IOException("DLNA host is not on the connected local network")
@@ -68,10 +73,6 @@ internal class DlnaHttpDataSource : DataSource {
             }
             val source = BufferedInputStream(connection.getInputStream(), 32 * 1024)
             val sink = BufferedOutputStream(connection.getOutputStream(), 8 * 1024)
-            val path = buildString {
-                append(uri.encodedPath?.takeIf(String::isNotEmpty) ?: "/")
-                uri.encodedQuery?.let { append('?').append(it) }
-            }
             val hostHeader = if (port == 80) host else "$host:$port"
             val headers = linkedMapOf(
                 "Host" to hostHeader,
@@ -273,21 +274,62 @@ internal const val DLNA_HTTP_SCHEME = "musicbeatdlna"
 /** Marker routed through a credential-free, public-DNS-only HTTPS client. */
 internal const val DLNA_HTTPS_SCHEME = "musicbeatdlnahttps"
 
+internal object DlnaUriSafety {
+    private const val MAX_REQUEST_TARGET_LENGTH = 8_192
+
+    fun hasControlCharacters(value: String): Boolean {
+        if (value.any { char -> char.code in 0x00..0x1f || char.code in 0x7f..0x9f }) return true
+        var index = 0
+        while (index + 2 < value.length) {
+            if (value[index] == '%') {
+                val firstByte = value.substring(index + 1, index + 3).toIntOrNull(16)
+                if (firstByte != null && (firstByte in 0x00..0x1f || firstByte in 0x7f..0x9f)) return true
+                if (firstByte == 0xc2 && index + 5 < value.length && value[index + 3] == '%') {
+                    val secondByte = value.substring(index + 4, index + 6).toIntOrNull(16)
+                    if (secondByte != null && secondByte in 0x80..0x9f) return true
+                }
+                index++
+            } else {
+                index++
+            }
+        }
+        return false
+    }
+
+    /** Returns an origin-form target safe to place directly in an HTTP/1.1 request line. */
+    fun requestTarget(uri: Uri): String? {
+        val path = uri.encodedPath?.takeIf(String::isNotEmpty) ?: "/"
+        if (!path.startsWith('/')) return null
+        val target = uri.encodedQuery?.let { "$path?$it" } ?: path
+        if (target.length > MAX_REQUEST_TARGET_LENGTH || hasControlCharacters(target) ||
+            target.any { it.code <= 0x20 || it.code in 0x7f..0x9f || it.code > 0x7e }
+        ) return null
+        return target
+    }
+
+    fun isForbiddenAddress(address: InetAddress): Boolean =
+        address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress || address.isMulticastAddress
+}
+
 internal object DlnaLanAddress {
-    fun isHostOnLocalLan(host: String): Boolean = resolveLocalLanAddress(host) != null
+    @Volatile
+    private var activeInterface: NetworkInterface? = null
+
+    fun bind(networkInterface: NetworkInterface?) {
+        activeInterface = networkInterface
+    }
 
     fun resolveLocalLanAddress(host: String): InetAddress? {
         val addresses = runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
-        val interfaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
+        val iface = activeInterface ?: return null
         return addresses.firstOrNull { candidate ->
-            candidate is Inet4Address && interfaces.any { iface ->
-                runCatching {
-                    iface.isUp && iface.interfaceAddresses.any { entry ->
-                        val local = entry.address
-                        local is Inet4Address && inPrefix(local.address, candidate.address, entry.networkPrefixLength.toInt())
-                    }
-                }.getOrDefault(false)
-            }
+            candidate is Inet4Address && !DlnaUriSafety.isForbiddenAddress(candidate) && runCatching {
+                iface.isUp && !iface.isLoopback && !iface.isVirtual && iface.interfaceAddresses.any { entry ->
+                    val local = entry.address
+                    local is Inet4Address && !DlnaUriSafety.isForbiddenAddress(local) &&
+                        inPrefix(local.address, candidate.address, entry.networkPrefixLength.toInt())
+                }
+            }.getOrDefault(false)
         }
     }
 

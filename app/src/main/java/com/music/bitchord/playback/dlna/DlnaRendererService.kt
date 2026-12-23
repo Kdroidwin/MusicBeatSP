@@ -227,6 +227,7 @@ class DlnaRendererService : Service() {
         ssdpSocket = ssdp
         activeHost = host
         activeInterface = networkInterface
+        DlnaLanAddress.bind(networkInterface)
         workers.execute { acceptHttp(http) }
         workers.execute { receiveSsdp(ssdp) }
         sendAliveAnnouncements()
@@ -242,6 +243,7 @@ class DlnaRendererService : Service() {
         httpServer = null
         activeHost = null
         activeInterface = null
+        DlnaLanAddress.bind(null)
         synchronized(subscriptions) { subscriptions.clear() }
         multicastLock?.let { lock ->
             if (lock.isHeld) runCatching { lock.release() }
@@ -515,10 +517,22 @@ class DlnaRendererService : Service() {
         return HttpReply(200, "OK", soapEnvelope("${action}Response", serviceType, output))
     }
 
+    private fun validatedMediaUri(value: String): String {
+        if (value.length > MAX_URI_LENGTH) throw IllegalArgumentException("URI is too long")
+        if (DlnaUriSafety.hasControlCharacters(value)) {
+            throw IllegalArgumentException("URI must not contain control characters")
+        }
+        val normalized = value.trim()
+        if (normalized.isEmpty()) throw IllegalArgumentException("Media URI is empty")
+        if (DlnaUriSafety.requestTarget(Uri.parse(normalized)) == null) {
+            throw IllegalArgumentException("URI contains characters invalid in an HTTP request target")
+        }
+        return normalized
+    }
+
     private fun handleAvTransport(action: String, values: Map<String, String>, remote: InetAddress): String = when (action) {
         "SetAVTransportURI" -> {
-            val rawUri = values["CurrentURI"].orEmpty().trim()
-            if (rawUri.length > MAX_URI_LENGTH) throw IllegalArgumentException("URI is too long")
+            val rawUri = validatedMediaUri(values["CurrentURI"].orEmpty())
             val parsed = Uri.parse(rawUri)
             val scheme = parsed.scheme?.lowercase(Locale.ROOT)
             if (scheme !in setOf("http", "https")) throw IllegalArgumentException("Only HTTP(S) media URIs are supported")
@@ -546,16 +560,21 @@ class DlnaRendererService : Service() {
             ""
         }
         "SetNextAVTransportURI" -> {
-            val rawUri = values["NextURI"].orEmpty().trim()
+            val rawUri = values["NextURI"].orEmpty()
+            if (DlnaUriSafety.hasControlCharacters(rawUri)) {
+                throw IllegalArgumentException("URI must not contain control characters")
+            }
             if (rawUri.isNotBlank()) {
-                if (rawUri.length > MAX_URI_LENGTH) throw IllegalArgumentException("URI is too long")
-                val uri = Uri.parse(rawUri)
+                val safeRawUri = validatedMediaUri(rawUri)
+                val uri = Uri.parse(safeRawUri)
                 val scheme = uri.scheme?.lowercase(Locale.ROOT)
                 if (scheme !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.encodedAuthority?.contains('@') == true) throw IllegalArgumentException("Invalid next URI")
                 if (scheme == "http" && !isHostOnSameLan(uri.host!!, remote)) throw IllegalArgumentException("Cleartext media must be on the sender's local network")
                 if (scheme == "https" && !isPublicHttpsHost(uri.host!!)) throw IllegalArgumentException("HTTPS media must resolve to a public Internet address")
+                nextUri = safeRawUri
+            } else {
+                nextUri = ""
             }
-            nextUri = rawUri
             nextMetadata = parseDidl(values["NextURIMetaData"].orEmpty())
             ""
         }
@@ -832,7 +851,12 @@ class DlnaRendererService : Service() {
             "/evt/renderingcontrol" -> "renderingcontrol"
             else -> { writeResponse(output, 404, "Not Found", "text/plain", ""); return }
         }
-        val callback = headers["callback"]?.trim()?.removePrefix("<")?.substringBefore('>')
+        val callbackHeader = headers["callback"]
+        if (callbackHeader != null && DlnaUriSafety.hasControlCharacters(callbackHeader)) {
+            writeResponse(output, 412, "Precondition Failed", "text/plain", "")
+            return
+        }
+        val callback = callbackHeader?.trim()?.removePrefix("<")?.substringBefore('>')
         val existingSid = headers["sid"]
         if (!existingSid.isNullOrBlank()) {
             val renewed = synchronized(subscriptions) {
@@ -855,13 +879,16 @@ class DlnaRendererService : Service() {
         }
         val callbackUri = Uri.parse(callback)
         if (callbackUri.scheme != "http" || callbackUri.host.isNullOrBlank() ||
+            DlnaUriSafety.requestTarget(callbackUri) == null ||
             (callbackUri.port != -1 && callbackUri.port !in 1..65_535) ||
             !sameLan(remote) || !isHostOnSameLan(callbackUri.host!!, remote)
         ) {
             writeResponse(output, 412, "Precondition Failed", "text/plain", "")
             return
         }
-        val sid = headers["sid"] ?: "uuid:${UUID.randomUUID()}"
+        // New UPnP subscriptions receive a renderer-generated SID. Do not
+        // reflect an untrusted request header into the later NOTIFY request.
+        val sid = "uuid:${UUID.randomUUID()}"
         synchronized(subscriptions) {
             val now = System.currentTimeMillis()
             subscriptions.removeAll { it.expiresAt < now }
@@ -915,7 +942,10 @@ class DlnaRendererService : Service() {
             return
         }
         val port = if (uri.port > 0) uri.port else 80
-        val path = uri.encodedPath?.takeIf(String::isNotBlank) ?: "/"
+        val path = DlnaUriSafety.requestTarget(uri) ?: run {
+            synchronized(subscriptions) { subscriptions.removeAll { it.sid == sid } }
+            return
+        }
         val state = playerState()
         val position = playerSnapshot()?.position ?: 0L
         val xml = when (subscription.service) {
@@ -943,7 +973,7 @@ class DlnaRendererService : Service() {
     }
 
     private fun sameLan(address: InetAddress): Boolean {
-        if (address.isLoopbackAddress) return false
+        if (DlnaUriSafety.isForbiddenAddress(address)) return false
         // The renderer is deliberately bound to one user-visible Wi-Fi or
         // Ethernet interface. Do not let a matching prefix on a VPN, cellular,
         // or another interface authorize a request to that socket.
@@ -961,8 +991,9 @@ class DlnaRendererService : Service() {
     private fun isHostOnSameLan(host: String, sender: InetAddress): Boolean {
         val addresses = runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
         val iface = activeInterface ?: return false
+        if (DlnaUriSafety.isForbiddenAddress(sender)) return false
         return addresses.any { candidate ->
-            candidate is Inet4Address && runCatching {
+            candidate is Inet4Address && !DlnaUriSafety.isForbiddenAddress(candidate) && runCatching {
                 iface.isUp && !iface.isLoopback && !iface.isVirtual && iface.interfaceAddresses.any { entry ->
                     val local = entry.address
                     local is Inet4Address && inPrefix(local.address, sender.address, entry.networkPrefixLength.toInt()) &&
