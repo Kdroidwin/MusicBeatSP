@@ -171,7 +171,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve("image_cache"))
+                    .directory(persistentImageCacheDirectory(context))
                     .maxSizeBytes(100L * 1024 * 1024)
                     .build()
             }
@@ -179,6 +179,28 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             // it scrolls; a short fade reads as them developing.
             .crossfade(200)
             .build()
+
+    /**
+     * Artwork is reused across app launches. Android may clear cacheDir while
+     * the app is idle, which made artist/album artwork appear to be fetched
+     * again after a while. Keep Coil's bounded cache in noBackupFilesDir instead
+     * and migrate the existing cache once before Coil opens the new directory.
+     */
+    private fun persistentImageCacheDirectory(context: PlatformContext): java.io.File {
+        val destination = context.noBackupFilesDir.resolve("image_cache")
+        val legacy = context.cacheDir.resolve("image_cache")
+        if (!destination.exists() && legacy.isDirectory) {
+            destination.parentFile?.mkdirs()
+            val moved = runCatching { legacy.renameTo(destination) }.getOrDefault(false)
+            if (!moved) {
+                runCatching {
+                    legacy.copyRecursively(destination, overwrite = true)
+                    legacy.deleteRecursively()
+                }
+            }
+        }
+        return destination
+    }
 
     private fun initLastfm() {
         val sessionKey = AppSettings.lastfmSessionKey.value
