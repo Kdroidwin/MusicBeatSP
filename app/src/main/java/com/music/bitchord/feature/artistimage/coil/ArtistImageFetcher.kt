@@ -10,6 +10,7 @@ import coil3.request.SuccessResult
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.feature.artistimage.data.DeezerArtistService
+import com.music.bitchord.feature.artistimage.data.ArtistThumbnailUrlCache
 import com.music.bitchord.feature.artistimage.model.ArtistImage
 
 /**
@@ -32,7 +33,10 @@ class ArtistImageFetcher(
             image.allowOnlineLookup &&
             AppSettings.youtubeMusicNetworkAllowed
         ) {
-            YtMusicRepository.findArtistPage(image.name).getOrNull()?.thumbnailUrl
+            ArtistThumbnailUrlCache.get(options.context, image.name)
+                ?: YtMusicRepository.findArtistPage(image.name).getOrNull()?.thumbnailUrl?.also { url ->
+                    ArtistThumbnailUrlCache.put(options.context, image.name, url)
+                }
         } else {
             null
         }
@@ -75,6 +79,9 @@ class ArtistImageFetcher(
                     isSampled = result.isSampled,
                     dataSource = result.dataSource,
                 )
+            }
+            if (target == youtubeMusicUrl) {
+                ArtistThumbnailUrlCache.remove(options.context, image.name)
             }
         }
         return null
