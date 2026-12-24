@@ -136,7 +136,7 @@ fun LyricsEditorScreen(
     val baseColorScheme = MaterialTheme.colorScheme
     val lyricsEditorUsesArtworkColor by AppSettings.lyricsEditorUsesArtworkColor.collectAsState()
     val artworkColorScheme = if (lyricsEditorUsesArtworkColor) {
-        rememberPlayerBackdropColorScheme(song.artworkAt(CARD_ART_PX))
+        rememberPlayerBackdropColorScheme(song.artworkAt(CARD_ART_PX)) ?: baseColorScheme
     } else null
     val editorColorScheme = artworkColorScheme ?: baseColorScheme
 

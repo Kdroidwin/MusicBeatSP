@@ -143,14 +143,17 @@ fun GlassNavBar(
     val usePlayerBackgroundColor by AppSettings.navigationBarPlayerBackgroundColor.collectAsStateWithLifecycle()
     val showMiniArtworkOutline by AppSettings.miniPlayerArtworkOutline.collectAsStateWithLifecycle()
     val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
-    val artworkThemeActive = themeMode == ThemeMode.ARTWORK && song?.thumbnailUrl != null
+    // Local songs may only expose their embedded sleeve through artworkAt().
+    // Treat that as a valid artwork theme source too, matching MainActivity.
+    val artworkThemeArtwork = song?.playerArtworkAt(ROW_ART_PX)
+    val artworkThemeActive = themeMode == ThemeMode.ARTWORK && artworkThemeArtwork != null
     val navigationArtworkPalette = rememberArtworkPalette(
-        imageUrl = song?.thumbnailUrl?.takeIf { artworkThemeActive },
+        imageUrl = artworkThemeArtwork.takeIf { artworkThemeActive },
         dark = isDark,
         artPx = ROW_ART_PX,
     )
     val miniArtworkPalette = rememberArtworkPalette(
-        imageUrl = song?.thumbnailUrl?.takeIf { useArtworkColor },
+        imageUrl = song?.playerArtworkAt(ROW_ART_PX)?.takeIf { useArtworkColor },
         artPx = ROW_ART_PX,
     )
     val playerBackgroundColors = if (usePlayerBackgroundColor && song != null) {

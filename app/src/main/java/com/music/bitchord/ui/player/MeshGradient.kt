@@ -235,13 +235,12 @@ fun rememberArtworkColors(imageUrl: String?, canvasFrame: Bitmap? = null): MeshP
             val result = SingletonImageLoader.get(context).execute(request)
             (result as? SuccessResult)?.image?.toBitmap()
         }.getOrNull()
-        // Keep this theme in sync with the player backdrop's fallback swatches
-        // when an artwork URI cannot be decoded (for example, revoked access).
-        // A failed or temporarily unreadable cover still needs the same
-        // established fallback palette as the first frame. Mark the lookup
-        // complete so themes do not fall back to the app's black AMOLED
-        // surfaces while artwork-backed chrome is waiting for its next update.
-        palette = MeshPalette(bitmap?.let(::paletteOf) ?: FallbackColors, isResolved = true)
+        // Keep the expanded player backdrop's established fallback swatches
+        // available when an artwork URI cannot be decoded (for example,
+        // revoked access). Leave the lookup unresolved in that case: compact
+        // player chrome must keep the active app theme instead of turning these
+        // generic swatches into a near-black artwork-derived surface.
+        palette = MeshPalette(bitmap?.let(::paletteOf) ?: FallbackColors, isResolved = bitmap != null)
     }
 
     LaunchedEffect(canvasFrame) {

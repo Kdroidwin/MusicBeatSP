@@ -161,7 +161,7 @@ fun PopupNavigationBar(
     val matchColorSurface = matchMiniPlayerColor || playerBackgroundColors != null
     val showArtworkOutline by AppSettings.miniPlayerArtworkOutline.collectAsStateWithLifecycle()
     val artworkPalette = rememberArtworkPalette(
-        imageUrl = song?.thumbnailUrl?.takeIf { matchArtwork },
+        imageUrl = song?.playerArtworkAt(ROW_ART_PX)?.takeIf { matchArtwork },
         artPx = ROW_ART_PX,
     )
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -389,7 +389,7 @@ fun FloatingBottomBar(
     val matchColorSurface = matchMiniPlayerColor || playerBackgroundColors != null
     val showArtworkOutline by AppSettings.miniPlayerArtworkOutline.collectAsStateWithLifecycle()
     val artworkPalette = rememberArtworkPalette(
-        imageUrl = song?.thumbnailUrl?.takeIf { matchArtwork },
+        imageUrl = song?.playerArtworkAt(ROW_ART_PX)?.takeIf { matchArtwork },
         artPx = ROW_ART_PX,
     )
     val container = when {

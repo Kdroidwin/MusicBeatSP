@@ -174,7 +174,11 @@ fun MiniPlayer(
     val swipeUpExpands by AppSettings.miniPlayerSwipeUpExpands.collectAsStateWithLifecycle()
     val swipeDownDismisses by AppSettings.miniPlayerSwipeDownDismisses.collectAsStateWithLifecycle()
     val artworkPalette = rememberArtworkPalette(
-        imageUrl = savedDownloadArtwork.takeIf { useArtworkColor },
+        // The mini-player may show a local embedded cover when its online
+        // thumbnail is absent or stale. Sample the exact source currently
+        // rendered by AsyncImage so the surface tint cannot fall back to the
+        // app's near-black theme while the visible cover is available.
+        imageUrl = artworkModel.takeIf { useArtworkColor },
         artPx = ROW_ART_PX,
     )
     val playerBackgroundColors = if (usePlayerBackgroundColor) {

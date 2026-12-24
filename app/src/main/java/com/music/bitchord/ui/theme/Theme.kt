@@ -248,11 +248,14 @@ fun BitChordTheme(
 
 /**
  * The same artwork-derived Material colors used by Player Colors / Player background,
- * available to optional surfaces without changing the app's selected theme.
+ * available to optional surfaces without changing the app's selected theme. Returns
+ * null until artwork colors resolve so compact chrome can retain the active theme.
  */
 @Composable
-fun rememberPlayerBackdropColorScheme(artworkUrl: String?): ColorScheme {
+fun rememberPlayerBackdropColorScheme(artworkUrl: String?): ColorScheme? {
+    if (artworkUrl.isNullOrBlank()) return null
     val mesh = rememberArtworkColors(artworkUrl)
+    if (!mesh.isResolved) return null
     val base = MaterialTheme.colorScheme
     return remember(base, mesh) {
         playerScreenColorScheme(base, mesh.colors)
