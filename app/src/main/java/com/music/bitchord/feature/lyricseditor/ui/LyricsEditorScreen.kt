@@ -85,7 +85,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.lyrics.LyricsTimestampRemoval
 import com.music.bitchord.data.lyrics.LyricsStrictness
@@ -108,6 +110,7 @@ import com.music.bitchord.feature.lyricseditor.ui.viewmodel.LyricsEditorViewMode
 import com.music.bitchord.feature.lyrics.manager.LyricsExtensionManager
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.theme.SystemBarIcons
+import com.music.bitchord.ui.theme.rememberPlayerBackdropColorScheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -129,6 +132,50 @@ fun LyricsEditorScreen(
     onSyncNext: (() -> Unit)? = null,
     openDownloadSheetOnLaunch: Boolean = false,
     autoSearchOnDownloadSheetLaunch: Boolean = false,
+) {
+    val baseColorScheme = MaterialTheme.colorScheme
+    val lyricsEditorUsesArtworkColor by AppSettings.lyricsEditorUsesArtworkColor.collectAsState()
+    val artworkColorScheme = if (lyricsEditorUsesArtworkColor) {
+        rememberPlayerBackdropColorScheme(song.artworkAt(CARD_ART_PX))
+    } else null
+    val editorColorScheme = artworkColorScheme ?: baseColorScheme
+
+    MaterialTheme(colorScheme = editorColorScheme) {
+        LyricsEditorScreenContent(
+            song = song,
+            onBackClick = onBackClick,
+            modifier = modifier,
+            viewModel = viewModel,
+            onLyricsSaved = onLyricsSaved,
+            playbackPositionMs = playbackPositionMs,
+            playbackDurationMs = playbackDurationMs,
+            playbackIsPlaying = playbackIsPlaying,
+            onSyncPlaybackToggle = onSyncPlaybackToggle,
+            onSyncSeek = onSyncSeek,
+            onSyncPrevious = onSyncPrevious,
+            onSyncNext = onSyncNext,
+            openDownloadSheetOnLaunch = openDownloadSheetOnLaunch,
+            autoSearchOnDownloadSheetLaunch = autoSearchOnDownloadSheetLaunch,
+        )
+    }
+}
+
+@Composable
+private fun LyricsEditorScreenContent(
+    song: Song,
+    onBackClick: () -> Unit,
+    modifier: Modifier,
+    viewModel: LyricsEditorViewModel,
+    onLyricsSaved: ((String) -> Unit)?,
+    playbackPositionMs: Long,
+    playbackDurationMs: Long,
+    playbackIsPlaying: Boolean,
+    onSyncPlaybackToggle: (() -> Unit)?,
+    onSyncSeek: ((Long) -> Unit)?,
+    onSyncPrevious: (() -> Unit)?,
+    onSyncNext: (() -> Unit)?,
+    openDownloadSheetOnLaunch: Boolean,
+    autoSearchOnDownloadSheetLaunch: Boolean,
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     SystemBarIcons(dark = !isDarkTheme)

@@ -1089,6 +1089,34 @@ private fun QueueHeaderControlSettingsRows() {
 }
 
 @Composable
+private fun LyricsEditorArtworkColorSettingsRow() {
+    val enabled by AppSettings.lyricsEditorUsesArtworkColor.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.Palette,
+        title = stringResource(R.string.lyrics_editor_artwork_color),
+        subtitle = stringResource(R.string.lyrics_editor_artwork_color_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setLyricsEditorUsesArtworkColor,
+            )
+        },
+        onClick = { AppSettings.setLyricsEditorUsesArtworkColor(!enabled) },
+    )
+}
+
+@Composable
+private fun lyricsEditorArtworkColorSearchEntry(): SettingsSearchEntry {
+    val enabled by AppSettings.lyricsEditorUsesArtworkColor.collectAsStateWithLifecycle()
+    return SettingsSearchEntry(
+        title = stringResource(R.string.lyrics_editor_artwork_color),
+        subtitle = stringResource(R.string.lyrics_editor_artwork_color_subtitle),
+        keywords = listOf("lyrics", "editor", "album art", "artwork color", "歌詞", "エディター", "アルバムアート", "色"),
+        checked = enabled,
+    ) { AppSettings.setLyricsEditorUsesArtworkColor(!enabled) }
+}
+
+@Composable
 private fun supplementalSettingsSearchEntries(
     hierarchicalNavigation: Boolean,
     bitChordCategoryStyle: Boolean,
@@ -3948,6 +3976,7 @@ fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.persistent_local_artwork), stringResource(R.string.persistent_local_artwork_subtitle), listOf("artwork", "album art", "storage", "playlist", "full screen", "画像", "ストレージ", "プレイリスト", "全画面アート"), persistentLocalArtwork) { AppSettings.setPersistentLocalArtwork(!persistentLocalArtwork) },
         SettingsSearchEntry(stringResource(R.string.synced_lyrics), stringResource(R.string.synced_lyrics_subtitle), listOf("lyrics", "歌詞", "同期"), syncedLyrics) { AppSettings.setSyncedLyrics(!syncedLyrics) },
         SettingsSearchEntry(stringResource(R.string.show_lyrics_source_switcher), stringResource(R.string.show_lyrics_source_switcher_subtitle), listOf("lyrics", "source", "provider", "globe", "歌詞", "ソース", "地球儀"), showLyricsSourceSwitcher) { AppSettings.setShowLyricsSourceSwitcher(!showLyricsSourceSwitcher) },
+        lyricsEditorArtworkColorSearchEntry(),
         SettingsSearchEntry(stringResource(R.string.lyrics_globe_opens_search), stringResource(R.string.lyrics_globe_opens_search_subtitle), listOf("lyrics", "search", "globe", "source", "歌詞", "検索", "地球儀"), lyricsGlobeOpensSearch) { AppSettings.setLyricsGlobeOpensSearch(!lyricsGlobeOpensSearch) },
         *(if (lyricsGlobeOpensSearch) {
             arrayOf(
@@ -8834,6 +8863,8 @@ fun SettingsScreen(
                 },
                 onClick = { AppSettings.setShowLyricsSourceSwitcher(!showLyricsSourceSwitcher) },
             )
+            RowDivider()
+            LyricsEditorArtworkColorSettingsRow()
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.Search,

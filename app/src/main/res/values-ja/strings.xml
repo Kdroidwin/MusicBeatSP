@@ -2331,6 +2331,8 @@
     <string name="remember_last_opened_folder">前回開いたフォルダーに戻る</string>
     <string name="remember_last_opened_folder_subtitle">フォルダータブを開き直したとき、前回表示していたフォルダーを開きます。保存先のパスはこの端末内だけに保存されます。</string>
     <string name="lyrics_editor_title">歌詞エディター</string>
+    <string name="lyrics_editor_artwork_color">歌詞エディターをアルバムアートの色に合わせる</string>
+    <string name="lyrics_editor_artwork_color_subtitle">編集中の曲のアルバムアートから抽出した色を、エディターの背景やアクセントに使います。初期設定はオンです。</string>
     <string name="lyrics_editor_back">戻る</string>
     <string name="lyrics_editor_search_online">オンラインで歌詞を検索</string>
     <string name="lyrics_editor_save">保存</string>
