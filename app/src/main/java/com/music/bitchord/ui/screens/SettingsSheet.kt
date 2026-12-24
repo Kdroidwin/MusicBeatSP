@@ -1089,6 +1089,40 @@ private fun QueueHeaderControlSettingsRows() {
 }
 
 @Composable
+private fun queueHeaderControlSearchEntries(): List<SettingsSearchEntry> {
+    val showShuffle by AppSettings.queueShowShuffleControl.collectAsStateWithLifecycle()
+    val showRepeat by AppSettings.queueShowRepeatControl.collectAsStateWithLifecycle()
+    val showAutoMix by AppSettings.queueShowAutoMixControl.collectAsStateWithLifecycle()
+    val showAutoPlay by AppSettings.queueShowAutoPlayControl.collectAsStateWithLifecycle()
+    return listOf(
+        SettingsSearchEntry(
+            title = stringResource(R.string.queue_show_shuffle_control),
+            subtitle = stringResource(R.string.queue_show_shuffle_control_subtitle),
+            keywords = listOf("queue", "shuffle", "再生キュー", "キュー", "シャッフル", "表示", "非表示"),
+            checked = showShuffle,
+        ) { AppSettings.setQueueShowShuffleControl(!showShuffle) },
+        SettingsSearchEntry(
+            title = stringResource(R.string.queue_show_repeat_control),
+            subtitle = stringResource(R.string.queue_show_repeat_control_subtitle),
+            keywords = listOf("queue", "repeat", "再生キュー", "キュー", "リピート", "繰り返し", "表示", "非表示"),
+            checked = showRepeat,
+        ) { AppSettings.setQueueShowRepeatControl(!showRepeat) },
+        SettingsSearchEntry(
+            title = stringResource(R.string.queue_show_automix_control),
+            subtitle = stringResource(R.string.queue_show_automix_control_subtitle),
+            keywords = listOf("queue", "automix", "再生キュー", "キュー", "自動ミックス", "表示", "非表示"),
+            checked = showAutoMix,
+        ) { AppSettings.setQueueShowAutoMixControl(!showAutoMix) },
+        SettingsSearchEntry(
+            title = stringResource(R.string.queue_show_autoplay_control),
+            subtitle = stringResource(R.string.queue_show_autoplay_control_subtitle),
+            keywords = listOf("queue", "autoplay", "再生キュー", "キュー", "自動再生", "表示", "非表示"),
+            checked = showAutoPlay,
+        ) { AppSettings.setQueueShowAutoPlayControl(!showAutoPlay) },
+    )
+}
+
+@Composable
 private fun LyricsEditorArtworkColorSettingsRow() {
     val enabled by AppSettings.lyricsEditorUsesArtworkColor.collectAsStateWithLifecycle()
     SettingsRow(
@@ -4673,6 +4707,7 @@ fun SettingsScreen(
     @Composable
     fun buildSettingsSearchEntries(): List<SettingsSearchEntry> =
         buildPlayerSurfaceSearchEntries() +
+        queueHeaderControlSearchEntries() +
         buildSettingsSearchEntriesPart1() +
         sponsorBlockSearchEntries() +
         buildSettingsSearchEntriesPart2() +
