@@ -381,6 +381,31 @@ private const val AURIS_FULL_BLEED_ZOOM = 1.234f
 private const val LARGER_AURIS_FULL_BLEED_ZOOM = 1.36f
 /** The subtle downward drift used by Auris' expanded artwork. */
 private const val AURIS_FULL_BLEED_DRIFT = 0.016f
+
+/** Shape and size of the sleeve artwork for each optional Now Playing skin. */
+private fun nowPlayingSkinArtworkBounds(skin: NowPlayingSkin): Modifier = when (skin) {
+    NowPlayingSkin.VINYL -> Modifier
+        .fillMaxSize(0.62f)
+        .aspectRatio(1f)
+        .clip(CircleShape)
+    NowPlayingSkin.POSTER -> Modifier
+        .fillMaxHeight(0.92f)
+        .aspectRatio(0.72f)
+        .clip(RoundedCornerShape(5.dp))
+    NowPlayingSkin.TAPE_DECK -> Modifier
+        .fillMaxWidth(0.58f)
+        .aspectRatio(1.55f)
+        .clip(RoundedCornerShape(5.dp))
+    NowPlayingSkin.SPEAKER -> Modifier
+        .fillMaxSize(0.54f)
+        .aspectRatio(1f)
+        .clip(CircleShape)
+    NowPlayingSkin.STANDARD,
+    NowPlayingSkin.WALKMAN,
+    NowPlayingSkin.RETRO,
+    -> Modifier.fillMaxSize()
+}
+
 /** BitChord's long dissolve, which avoids leaving a visible horizontal edge. */
 private const val HERO_FADE_FRACTION = 0.42f
 /** Keep both full-screen modes aligned with BitChord's 42% artwork fade. */
@@ -2991,9 +3016,15 @@ fun NowPlayingScreen(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
+                        NowPlayingSkinArtwork(
+                            skin = nowPlayingSkin,
+                            isPlaying = isPlaying,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                         Box(
-                            Modifier
-                                .fillMaxSize()
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .then(nowPlayingSkinArtworkBounds(nowPlayingSkin))
                                 .graphicsLayer {
                                     compositingStrategy = CompositingStrategy.Offscreen
                                 }
@@ -3362,32 +3393,9 @@ fun NowPlayingScreen(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val skinArtworkModifier = when (nowPlayingSkin) {
-                            NowPlayingSkin.VINYL -> Modifier
-                                .align(Alignment.Center)
-                                .fillMaxSize(0.62f)
-                                .aspectRatio(1f)
-                                .clip(CircleShape)
-                            NowPlayingSkin.POSTER -> Modifier
-                                .align(Alignment.Center)
-                                .fillMaxHeight(0.92f)
-                                .aspectRatio(0.72f)
-                                .clip(RoundedCornerShape(5.dp))
-                            NowPlayingSkin.TAPE_DECK -> Modifier
-                                .align(Alignment.Center)
-                                .fillMaxWidth(0.58f)
-                                .aspectRatio(1.55f)
-                                .clip(RoundedCornerShape(5.dp))
-                            NowPlayingSkin.SPEAKER -> Modifier
-                                .align(Alignment.Center)
-                                .fillMaxSize(0.54f)
-                                .aspectRatio(1f)
-                                .clip(CircleShape)
-                            NowPlayingSkin.STANDARD,
-                            NowPlayingSkin.WALKMAN,
-                            NowPlayingSkin.RETRO,
-                            -> Modifier.fillMaxSize()
-                        }
+                        val skinArtworkModifier = Modifier
+                            .align(Alignment.Center)
+                            .then(nowPlayingSkinArtworkBounds(nowPlayingSkin))
                         NowPlayingSkinArtwork(
                             skin = nowPlayingSkin,
                             isPlaying = isPlaying,
