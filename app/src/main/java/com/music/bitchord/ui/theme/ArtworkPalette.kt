@@ -186,7 +186,7 @@ fun rememberArtworkPalette(
 /** Adapts the exact mesh-derived player backdrop colours to the shared menu palette. */
 @Composable
 fun rememberPlayerMenuPalette(imageUrl: String?): ArtworkPalette {
-    val scheme: ColorScheme = rememberPlayerBackdropColorScheme(imageUrl)
+    val scheme: ColorScheme = rememberPlayerBackdropColorScheme(imageUrl) ?: MaterialTheme.colorScheme
     return remember(scheme) {
         ArtworkPalette(
             background = scheme.background,

@@ -54,7 +54,7 @@ private val FallbackColors = listOf(
     Color(0xFFFFAF7B),
 )
 
-/** The four mesh colours, wrapped so the backdrop can skip recomposition. */
+/** The four mesh colours, and whether they came from a decoded artwork image. */
 @Immutable
 data class MeshPalette(val colors: List<Color>, val isResolved: Boolean = true)
 
@@ -237,7 +237,7 @@ fun rememberArtworkColors(imageUrl: String?, canvasFrame: Bitmap? = null): MeshP
         }.getOrNull()
         // Keep this theme in sync with the player backdrop's fallback swatches
         // when an artwork URI cannot be decoded (for example, revoked access).
-        palette = MeshPalette(bitmap?.let(::paletteOf) ?: FallbackColors, isResolved = true)
+        palette = MeshPalette(bitmap?.let(::paletteOf) ?: FallbackColors, isResolved = bitmap != null)
     }
 
     LaunchedEffect(canvasFrame) {
