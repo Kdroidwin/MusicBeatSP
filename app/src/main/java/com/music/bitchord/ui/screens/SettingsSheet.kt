@@ -1123,6 +1123,20 @@ private fun queueHeaderControlSearchEntries(): List<SettingsSearchEntry> {
 }
 
 @Composable
+private fun hideExplicitBadgeSearchEntry(): SettingsSearchEntry {
+    val hidden by AppSettings.hideExplicitBadge.collectAsStateWithLifecycle()
+    return SettingsSearchEntry(
+        title = stringResource(R.string.hide_explicit_badge),
+        subtitle = stringResource(R.string.hide_explicit_badge_subtitle),
+        keywords = listOf(
+            "explicit", "youtube", "age restriction", "mature", "E badge", "E mark",
+            "露骨な表現", "年齢制限", "Eマーク", "YouTube", "表示", "非表示",
+        ),
+        checked = hidden,
+    ) { AppSettings.setHideExplicitBadge(!hidden) }
+}
+
+@Composable
 private fun LyricsEditorArtworkColorSettingsRow() {
     val enabled by AppSettings.lyricsEditorUsesArtworkColor.collectAsStateWithLifecycle()
     SettingsRow(
@@ -4708,6 +4722,7 @@ fun SettingsScreen(
     fun buildSettingsSearchEntries(): List<SettingsSearchEntry> =
         buildPlayerSurfaceSearchEntries() +
         queueHeaderControlSearchEntries() +
+        listOf(hideExplicitBadgeSearchEntry()) +
         buildSettingsSearchEntriesPart1() +
         sponsorBlockSearchEntries() +
         buildSettingsSearchEntriesPart2() +
