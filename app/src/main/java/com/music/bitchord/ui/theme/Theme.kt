@@ -251,10 +251,8 @@ fun BitChordTheme(
  * available to optional surfaces without changing the app's selected theme.
  */
 @Composable
-fun rememberPlayerBackdropColorScheme(artworkUrl: String?): ColorScheme? {
-    if (artworkUrl.isNullOrBlank()) return null
+fun rememberPlayerBackdropColorScheme(artworkUrl: String?): ColorScheme {
     val mesh = rememberArtworkColors(artworkUrl)
-    if (!mesh.isResolved) return null
     val base = MaterialTheme.colorScheme
     return remember(base, mesh) {
         playerScreenColorScheme(base, mesh.colors)

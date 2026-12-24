@@ -54,7 +54,7 @@ private val FallbackColors = listOf(
     Color(0xFFFFAF7B),
 )
 
-/** The four mesh colours, and whether they came from a decoded artwork image. */
+/** The four mesh colours, ready to use once the artwork lookup has completed. */
 @Immutable
 data class MeshPalette(val colors: List<Color>, val isResolved: Boolean = true)
 
@@ -237,7 +237,11 @@ fun rememberArtworkColors(imageUrl: String?, canvasFrame: Bitmap? = null): MeshP
         }.getOrNull()
         // Keep this theme in sync with the player backdrop's fallback swatches
         // when an artwork URI cannot be decoded (for example, revoked access).
-        palette = MeshPalette(bitmap?.let(::paletteOf) ?: FallbackColors, isResolved = bitmap != null)
+        // A failed or temporarily unreadable cover still needs the same
+        // established fallback palette as the first frame. Mark the lookup
+        // complete so themes do not fall back to the app's black AMOLED
+        // surfaces while artwork-backed chrome is waiting for its next update.
+        palette = MeshPalette(bitmap?.let(::paletteOf) ?: FallbackColors, isResolved = true)
     }
 
     LaunchedEffect(canvasFrame) {
