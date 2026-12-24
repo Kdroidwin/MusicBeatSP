@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import android.content.Context
 import com.music.bitchord.R
 import com.music.bitchord.playback.ABRepeatController
 import com.music.bitchord.playback.ABRepeatPhase
@@ -288,6 +289,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.ui.theme.SystemBarVisibility
@@ -7677,32 +7680,31 @@ private fun InlineQueue(
     // cover as soon as the queue opens so a later scroll does not start its
     // first network or MediaStore read. Keep the requests small and bounded;
     // row images are only 44 dp and Coil's normal cache remains in charge.
-    val queueArtworkUrls = remember(queue) {
-        queue.mapNotNull(Song::thumbnailUrl).distinct().sorted()
-    }
     val context = LocalContext.current
+    val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
+    val requestSize = remember(context) {
+        (44f * context.resources.displayMetrics.density).toInt().coerceAtLeast(44)
+    }
+    val queueArtworkUrls = remember(queue, requestSize, folderArtworkFallbackMode) {
+        queue.mapNotNull { it.artworkAt(requestSize) }.distinct()
+    }
     LaunchedEffect(queueArtworkUrls, context) {
         val imageLoader = SingletonImageLoader.get(context)
-        val requestSize = (44f * context.resources.displayMetrics.density).toInt().coerceAtLeast(44)
-        queueArtworkUrls.chunked(6).forEach { batch ->
-            coroutineScope {
-                batch.map { url ->
-                    async(Dispatchers.IO) {
+        val requestSlots = Semaphore(QUEUE_ARTWORK_PREFETCH_CONCURRENCY)
+        coroutineScope {
+            queueArtworkUrls.map { url ->
+                async(Dispatchers.IO) {
+                    requestSlots.withPermit {
                         try {
-                            imageLoader.execute(
-                                ImageRequest.Builder(context)
-                                    .data(url)
-                                    .size(requestSize)
-                                    .build(),
-                            )
+                            imageLoader.execute(queueArtworkImageRequest(context, url, requestSize))
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
                             // The visible row still gets its normal Coil retry path.
                         }
                     }
-                }.awaitAll()
-            }
+                }
+            }.awaitAll()
         }
     }
 
@@ -8481,7 +8483,7 @@ private fun InlineQueueRow(
             )
             Spacer(Modifier.width(4.dp))
         }
-        QueueArtwork(song.thumbnailUrl)
+        QueueArtwork(song)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
@@ -8524,8 +8526,19 @@ private fun InlineQueueRow(
 }
 
 @Composable
-private fun QueueArtwork(url: String?) {
+private fun QueueArtwork(song: Song) {
     val mode by AppSettings.queueArtworkMode.collectAsStateWithLifecycle()
+    val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val requestSize = remember(context) {
+        (44f * context.resources.displayMetrics.density).toInt().coerceAtLeast(44)
+    }
+    val url = remember(song, requestSize, folderArtworkFallbackMode) {
+        song.artworkAt(requestSize)
+    }
+    val imageRequest = remember(url, requestSize, context) {
+        url?.let { queueArtworkImageRequest(context, it, requestSize) }
+    }
     val shape = RoundedCornerShape(6.dp)
     var aspect by remember(url) { mutableFloatStateOf(1f) }
     val frame = when (mode) {
@@ -8544,7 +8557,7 @@ private fun QueueArtwork(url: String?) {
                 .aspectRatio(aspect).clip(shape)
         } else Modifier.fillMaxSize()
         AsyncImage(
-            model = url,
+            model = imageRequest,
             contentDescription = null,
             contentScale = if (mode == QueueArtworkMode.SQUARE) ContentScale.Crop else ContentScale.Fit,
             modifier = imageModifier,
@@ -8558,6 +8571,15 @@ private fun QueueArtwork(url: String?) {
         )
     }
 }
+
+private const val QUEUE_ARTWORK_PREFETCH_CONCURRENCY = 8
+
+private fun queueArtworkImageRequest(context: Context, url: String, requestSize: Int): ImageRequest =
+    ImageRequest.Builder(context)
+        .data(url)
+        .size(requestSize)
+        .memoryCacheKey("queue-artwork:$requestSize:$url")
+        .build()
 
 private fun formatTime(ms: Long): String {
     if (ms <= 0) return "0:00"
