@@ -272,7 +272,7 @@ fun LocalSearchScreen(
         submittedMusicServerQuery,
         submittedConfiguredSourceQuery,
     ) {
-        listState.scrollToItem(0)
+        listState.requestScrollToItem(0)
     }
 
     // Searching every local song (and grouping albums, artists and folders for
@@ -288,7 +288,7 @@ fun LocalSearchScreen(
         if (query.isBlank() || useYoutubeMusic || useMusicServers || selectedConfiguredSource != null) {
             searchResults = emptyList()
             searchingLyrics = false
-            listState.scrollToItem(0)
+            listState.requestScrollToItem(0)
         } else {
             delay(if (selectedFilter == LocalSearchFilter.LYRICS) 250 else 140)
             val currentQuery = query
@@ -298,7 +298,6 @@ fun LocalSearchScreen(
             val results = if (currentFilter == LocalSearchFilter.LYRICS) {
                 searchingLyrics = true
                 searchResults = emptyList()
-                listState.scrollToItem(0)
                 try {
                     coroutineScope {
                         val needle = normalizeLyricsSearchText(currentQuery)
