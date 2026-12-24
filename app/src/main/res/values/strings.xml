@@ -2363,7 +2363,7 @@
     <string name="remember_last_opened_folder_subtitle">When you return to the Folders tab, resume at the folder you last opened. The saved path stays on this device.</string>
     <string name="lyrics_editor_title">Lyrics editor</string>
     <string name="lyrics_editor_artwork_color">Use album artwork colors in lyrics editor</string>
-    <string name="lyrics_editor_artwork_color_subtitle">Tint the editor background and accents from the current song's artwork. On by default.</string>
+    <string name="lyrics_editor_artwork_color_subtitle">Tint the editor background and accents using the current song artwork. On by default.</string>
     <string name="lyrics_editor_back">Back</string>
     <string name="lyrics_editor_search_online">Search online lyrics</string>
     <string name="lyrics_editor_save">Save</string>
