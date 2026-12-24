@@ -36,6 +36,7 @@ import java.util.LinkedHashMap
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.doubleOrNull
 
 object LocalLyricsManager {
@@ -55,6 +56,13 @@ object LocalLyricsManager {
     private val searchCacheLock = Any()
     private val searchableLyricsCache = LinkedHashMap<String, String>(32, 0.75f, true)
     private var searchableLyricsCacheChars = 0
+    private val embeddedWriteLockGuard = Any()
+    private val embeddedWriteLocks = mutableMapOf<String, EmbeddedWriteLock>()
+
+    private class EmbeddedWriteLock(
+        val mutex: Mutex = Mutex(),
+        var references: Int = 0,
+    )
 
     data class DownloadedLyricsResult(
         val plain: String? = null,
@@ -124,7 +132,9 @@ object LocalLyricsManager {
         lyricsText: String,
     ): Boolean = withContext(Dispatchers.IO) {
         val saved = when (source) {
-            LyricsEditorSource.Embedded -> saveEmbeddedLyrics(context, song, lyricsText)
+            LyricsEditorSource.Embedded -> withEmbeddedWriteLock(context, song) {
+                saveEmbeddedLyrics(context, song, lyricsText)
+            }
             LyricsEditorSource.File -> saveFileLyrics(context, song, lyricsText)
             LyricsEditorSource.Downloaded -> saveDownloadedLyrics(song, lyricsText)
         }
@@ -142,12 +152,59 @@ object LocalLyricsManager {
         lyricsText: String,
     ): Boolean = withContext(Dispatchers.IO) {
         if (lyricsText.isBlank()) return@withContext false
-        val embeddedOk = saveEmbeddedLyrics(context, song, lyricsText)
-        if (embeddedOk) {
-            invalidateSearchableLyrics(song)
-            return@withContext true
+        withEmbeddedWriteLock(context, song) {
+            // The player UI and playback service can resolve lyrics at nearly
+            // the same time. Recheck under the file lock so only the first
+            // writer touches the audio file and existing embedded lyrics are
+            // never replaced by a later duplicate fetch.
+            if (readEmbeddedLyrics(context, song).isNotBlank()) {
+                invalidateSearchableLyrics(song)
+                return@withEmbeddedWriteLock true
+            }
+            val embeddedOk = saveEmbeddedLyrics(context, song, lyricsText)
+            if (embeddedOk) {
+                invalidateSearchableLyrics(song)
+                return@withEmbeddedWriteLock true
+            }
+            saveFileLyrics(context, song, lyricsText).also { if (it) invalidateSearchableLyrics(song) }
         }
-        saveFileLyrics(context, song, lyricsText).also { if (it) invalidateSearchableLyrics(song) }
+    }
+
+    private suspend fun <T> withEmbeddedWriteLock(
+        context: Context,
+        song: Song,
+        block: suspend () -> T,
+    ): T {
+        val key = embeddedWriteLockKey(context, song)
+        val entry = synchronized(embeddedWriteLockGuard) {
+            embeddedWriteLocks.getOrPut(key) { EmbeddedWriteLock() }.also { it.references++ }
+        }
+        try {
+            entry.mutex.lock()
+            try {
+                return block()
+            } finally {
+                entry.mutex.unlock()
+            }
+        } finally {
+            synchronized(embeddedWriteLockGuard) {
+                entry.references--
+                if (entry.references == 0 && embeddedWriteLocks[key] === entry) {
+                    embeddedWriteLocks.remove(key)
+                }
+            }
+        }
+    }
+
+    private fun embeddedWriteLockKey(context: Context, song: Song): String {
+        val path = resolveFilePath(context, song)
+        if (!path.isNullOrBlank()) {
+            val file = File(path)
+            return "file:${runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)}"
+        }
+        val uri = getUriForSong(song)
+        if (uri != null) return "uri:${uri.normalizeScheme()}"
+        return "song:${song.videoId}"
     }
 
     suspend fun autoDownload(
@@ -749,7 +806,14 @@ object LocalLyricsManager {
         return try {
             val pfd = openFileDescriptor(context, song, "rw") ?: return false
             pfd.use { desc ->
-                val properties = TagLib.getMetadata(desc.dup().detachFd(), false)?.propertyMap.orEmpty()
+                // Never turn an unreadable file's tags into an empty map.
+                // Saving that map would erase every existing text property.
+                val metadata = TagLib.getMetadata(desc.dup().detachFd(), false)
+                    ?: run {
+                        Log.e(TAG, "Could not read existing tags; refusing to replace the metadata map")
+                        return false
+                    }
+                val properties = metadata.propertyMap
                 val map = hashMapOf<String, Array<String>>().apply { putAll(properties) }
                 map.removeProperty("LYRICS")
                 map.removeProperty("UNSYNCEDLYRICS")

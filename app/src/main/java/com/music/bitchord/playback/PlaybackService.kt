@@ -7091,10 +7091,16 @@ class PlaybackService : MediaLibraryService() {
             return
         }
 
-        if (!AppSettings.syncedLyrics.value) {
+        val showSyncedLyrics = AppSettings.syncedLyrics.value
+        val autoEmbedLyrics = AppSettings.autoEmbedLyrics.value
+        if (!showSyncedLyrics && !autoEmbedLyrics) {
             serviceLyrics = null
             stopLyricsTicker()
             return
+        }
+        if (!showSyncedLyrics) {
+            serviceLyrics = null
+            stopLyricsTicker()
         }
 
         val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
@@ -7125,7 +7131,7 @@ class PlaybackService : MediaLibraryService() {
                         prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
                     )
                     lines = found?.lines
-                    if (!lines.isNullOrEmpty() && AppSettings.autoEmbedLyrics.value && (targetUri != null || !currentSong.localPath.isNullOrBlank())) {
+                    if (!lines.isNullOrEmpty() && autoEmbedLyrics && (targetUri != null || !currentSong.localPath.isNullOrBlank())) {
                         val lrcText = lines.toLrc()
                         try {
                             LocalLyricsManager.autoEmbedLyrics(this@PlaybackService, currentSong, lrcText)
@@ -7143,9 +7149,11 @@ class PlaybackService : MediaLibraryService() {
                 lines = null
             }
             withContext(Dispatchers.Main) {
-                serviceLyrics = lines
-                if (player?.isPlaying == true) {
+                serviceLyrics = lines.takeIf { showSyncedLyrics }
+                if (showSyncedLyrics && player?.isPlaying == true) {
                     updateLyricSubtitle()
+                } else if (!showSyncedLyrics) {
+                    stopLyricsTicker()
                 }
             }
         }

@@ -27,7 +27,6 @@ import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.lyrics.LyricsProviderState
-import com.music.bitchord.data.lyrics.toLrc
 import com.music.bitchord.data.lyrics.withBackgroundVocals
 import com.music.bitchord.feature.lyricseditor.data.LocalLyricsManager
 import com.music.bitchord.feature.lyricseditor.domain.model.LyricsEditorSource
@@ -515,32 +514,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _lyricsSource.value = found?.source
             _lyricsChecked.value = true
 
-            // Automatically embed online lyrics into the local music file in the background
-            if (found != null && found.lines.isNotEmpty() && AppSettings.autoEmbedLyrics.value) {
-                val effectiveUri = localUri ?: song?.localUri
-                val effectivePath = song?.localPath
-                if (effectiveUri != null || !effectivePath.isNullOrBlank()) {
-                    val targetSong = song ?: Song(
-                        videoId = videoId,
-                        title = title,
-                        artist = artist,
-                        albumName = album,
-                        thumbnailUrl = null,
-                        localUri = effectiveUri,
-                        localPath = effectivePath,
-                    )
-                    val lrcText = found.lines.toLrc()
-                    viewModelScope.launch(Dispatchers.IO) {
-                        try {
-                            LocalLyricsManager.autoEmbedLyrics(getApplication(), targetSong, lrcText)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Exception) {
-                            TrackLog.w("Lyrics", "could not embed fetched lyrics into the local file", error)
-                        }
-                    }
-                }
-            }
         }
     }
 
