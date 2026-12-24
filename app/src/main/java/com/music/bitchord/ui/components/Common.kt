@@ -199,8 +199,9 @@ fun ExplicitSongTitle(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    val hideExplicitBadge by AppSettings.hideExplicitBadge.collectAsStateWithLifecycle()
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (song.isExplicit == true) {
+        if (song.isExplicit == true && !hideExplicitBadge) {
             Text(
                 text = "E",
                 style = MaterialTheme.typography.labelSmall,

@@ -1041,6 +1041,13 @@ object AppSettings {
     val queueHeadingItalicPlayQueue = MutableStateFlow(false)
     /** Replaces the clear-queue label with a trash icon. */
     val queueClearTrashIcon = MutableStateFlow(false)
+    /** Optional transport controls shown in the live queue header. */
+    val queueShowShuffleControl = MutableStateFlow(false)
+    val queueShowRepeatControl = MutableStateFlow(false)
+    val queueShowAutoMixControl = MutableStateFlow(false)
+    val queueShowAutoPlayControl = MutableStateFlow(false)
+    /** Hides explicit-content E badges without changing catalogue metadata. */
+    val hideExplicitBadge = MutableStateFlow(true)
     /** Hides the heading and its vertical gap in the playback tuning sheet. */
     val hidePlaybackTuningTitle = MutableStateFlow(true)
     /** Draws speed and pitch controls with the player's hairline seek/volume bars. */
@@ -2346,6 +2353,11 @@ object AppSettings {
         queueHeadingMusicNoteIcon.value = prefs.getBoolean(KEY_QUEUE_HEADING_MUSIC_NOTE_ICON, false)
         queueHeadingItalicPlayQueue.value = prefs.getBoolean(KEY_QUEUE_HEADING_ITALIC_PLAY_QUEUE, false)
         queueClearTrashIcon.value = prefs.getBoolean(KEY_QUEUE_CLEAR_TRASH_ICON, false)
+        queueShowShuffleControl.value = prefs.getBoolean(KEY_QUEUE_SHOW_SHUFFLE_CONTROL, false)
+        queueShowRepeatControl.value = prefs.getBoolean(KEY_QUEUE_SHOW_REPEAT_CONTROL, false)
+        queueShowAutoMixControl.value = prefs.getBoolean(KEY_QUEUE_SHOW_AUTOMIX_CONTROL, false)
+        queueShowAutoPlayControl.value = prefs.getBoolean(KEY_QUEUE_SHOW_AUTOPLAY_CONTROL, false)
+        hideExplicitBadge.value = prefs.getBoolean(KEY_HIDE_EXPLICIT_BADGE, true)
         hidePlaybackTuningTitle.value = prefs.getBoolean(KEY_HIDE_PLAYBACK_TUNING_TITLE, true)
         playbackTuningThinSliders.value = prefs.getBoolean(KEY_PLAYBACK_TUNING_THIN_SLIDERS, true)
         val legacyAutoplay = prefs.getBoolean(KEY_AUTOPLAY, true)
@@ -4091,6 +4103,31 @@ object AppSettings {
     fun setQueueClearTrashIcon(value: Boolean) {
         queueClearTrashIcon.value = value
         prefs.edit().putBoolean(KEY_QUEUE_CLEAR_TRASH_ICON, value).apply()
+    }
+
+    fun setQueueShowShuffleControl(value: Boolean) {
+        queueShowShuffleControl.value = value
+        prefs.edit().putBoolean(KEY_QUEUE_SHOW_SHUFFLE_CONTROL, value).apply()
+    }
+
+    fun setQueueShowRepeatControl(value: Boolean) {
+        queueShowRepeatControl.value = value
+        prefs.edit().putBoolean(KEY_QUEUE_SHOW_REPEAT_CONTROL, value).apply()
+    }
+
+    fun setQueueShowAutoMixControl(value: Boolean) {
+        queueShowAutoMixControl.value = value
+        prefs.edit().putBoolean(KEY_QUEUE_SHOW_AUTOMIX_CONTROL, value).apply()
+    }
+
+    fun setQueueShowAutoPlayControl(value: Boolean) {
+        queueShowAutoPlayControl.value = value
+        prefs.edit().putBoolean(KEY_QUEUE_SHOW_AUTOPLAY_CONTROL, value).apply()
+    }
+
+    fun setHideExplicitBadge(value: Boolean) {
+        hideExplicitBadge.value = value
+        prefs.edit().putBoolean(KEY_HIDE_EXPLICIT_BADGE, value).apply()
     }
 
     fun setHidePlaybackTuningTitle(value: Boolean) {
@@ -7074,6 +7111,11 @@ object AppSettings {
     private const val KEY_QUEUE_HEADING_MUSIC_NOTE_ICON = "queue_heading_music_note_icon"
     private const val KEY_QUEUE_HEADING_ITALIC_PLAY_QUEUE = "queue_heading_italic_play_queue"
     private const val KEY_QUEUE_CLEAR_TRASH_ICON = "queue_clear_trash_icon"
+    private const val KEY_QUEUE_SHOW_SHUFFLE_CONTROL = "queue_show_shuffle_control"
+    private const val KEY_QUEUE_SHOW_REPEAT_CONTROL = "queue_show_repeat_control"
+    private const val KEY_QUEUE_SHOW_AUTOMIX_CONTROL = "queue_show_automix_control"
+    private const val KEY_QUEUE_SHOW_AUTOPLAY_CONTROL = "queue_show_autoplay_control"
+    private const val KEY_HIDE_EXPLICIT_BADGE = "hide_explicit_badge"
     private const val KEY_HIDE_PLAYBACK_TUNING_TITLE = "hide_playback_tuning_title"
     private const val KEY_REDESIGNED_SAVED_QUEUE_MANAGER = "redesigned_saved_queue_manager"
     private const val KEY_HIDE_SAVED_QUEUE_HEADING = "hide_saved_queue_heading"

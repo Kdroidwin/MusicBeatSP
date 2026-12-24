@@ -132,6 +132,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -284,6 +285,9 @@ import coil3.toBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.ui.theme.SystemBarVisibility
@@ -1481,6 +1485,7 @@ fun NowPlayingScreen(
     }
     val abRepeatEnabled by AppSettings.abRepeatEnabled.collectAsStateWithLifecycle()
     val abRepeatState by ABRepeatController.state.collectAsStateWithLifecycle()
+    val hideExplicitBadge by AppSettings.hideExplicitBadge.collectAsStateWithLifecycle()
     val hidePlayerQuickActionCircles by AppSettings.hidePlayerQuickActionCircles.collectAsStateWithLifecycle()
     val quickActionScale by AppSettings.playerQuickActionScale.collectAsStateWithLifecycle()
     val quickActionGlass by AppSettings.playerQuickActionLiquidGlass.collectAsStateWithLifecycle()
@@ -3596,7 +3601,7 @@ fun NowPlayingScreen(
                             ),
                             color = LocalPlayerSongArtistInk.current,
                             enabled = scrolls,
-                            leading = if (song.isExplicit == true) {
+                            leading = if (song.isExplicit == true && !hideExplicitBadge) {
                                 { ExplicitBadge(color = LocalPlayerSongArtistInk.current) }
                             } else {
                                 null
@@ -3986,7 +3991,11 @@ fun NowPlayingScreen(
                         InlineQueue(
                             queue = queue,
                             currentIndex = queueIndex,
+                            shuffleEnabled = shuffleEnabled,
+                            repeatMode = repeatMode,
                             autoplayEnabled = autoplayEnabled,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleRepeat = onCycleRepeat,
                             onToggleAutoplay = onToggleAutoplay,
                             onJumpTo = onJumpTo,
                             onRemove = onRemoveFromQueue,
@@ -7607,7 +7616,11 @@ private fun Modifier.fadingEdges(): Modifier = this
 private fun InlineQueue(
     queue: List<Song>,
     currentIndex: Int,
+    shuffleEnabled: Boolean,
+    repeatMode: Int,
     autoplayEnabled: Boolean,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
     onJumpTo: (Int) -> Unit,
     onRemove: (Int) -> Unit,
@@ -7622,6 +7635,11 @@ private fun InlineQueue(
     val queueHeadingMusicNoteIcon by AppSettings.queueHeadingMusicNoteIcon.collectAsStateWithLifecycle()
     val queueHeadingItalicPlayQueue by AppSettings.queueHeadingItalicPlayQueue.collectAsStateWithLifecycle()
     val useTrashForClear by AppSettings.queueClearTrashIcon.collectAsStateWithLifecycle()
+    val showShuffleControl by AppSettings.queueShowShuffleControl.collectAsStateWithLifecycle()
+    val showRepeatControl by AppSettings.queueShowRepeatControl.collectAsStateWithLifecycle()
+    val showAutoMixControl by AppSettings.queueShowAutoMixControl.collectAsStateWithLifecycle()
+    val showAutoPlayControl by AppSettings.queueShowAutoPlayControl.collectAsStateWithLifecycle()
+    val autoMixEnabled by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
     val hideAutoPlayQueueDescription by AppSettings.hideAutoPlayQueueDescription.collectAsStateWithLifecycle()
     val hideAutoPlayQueueSection by AppSettings.hideAutoPlayQueueSection.collectAsStateWithLifecycle()
     val manageQueueDescription = stringResource(R.string.manage_queues)
@@ -7654,6 +7672,39 @@ private fun InlineQueue(
     // tell "this row moved" from "this row was replaced".
     val manualKeys = remember(manualRows) { manualRows.stableQueueKeys() }
     val autoplayKeys = remember(autoplayRows) { autoplayRows.stableQueueKeys("autoplay/") }
+
+    // LazyColumn only composes artwork rows near the viewport. Warm each unique
+    // cover as soon as the queue opens so a later scroll does not start its
+    // first network or MediaStore read. Keep the requests small and bounded;
+    // row images are only 44 dp and Coil's normal cache remains in charge.
+    val queueArtworkUrls = remember(queue) {
+        queue.mapNotNull(Song::thumbnailUrl).distinct().sorted()
+    }
+    val context = LocalContext.current
+    LaunchedEffect(queueArtworkUrls, context) {
+        val imageLoader = SingletonImageLoader.get(context)
+        val requestSize = (44f * context.resources.displayMetrics.density).toInt().coerceAtLeast(44)
+        queueArtworkUrls.chunked(6).forEach { batch ->
+            coroutineScope {
+                batch.map { url ->
+                    async(Dispatchers.IO) {
+                        try {
+                            imageLoader.execute(
+                                ImageRequest.Builder(context)
+                                    .data(url)
+                                    .size(requestSize)
+                                    .build(),
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // The visible row still gets its normal Coil retry path.
+                        }
+                    }
+                }.awaitAll()
+            }
+        }
+    }
 
     // The heading is a row of the same LazyColumn, so it shifts every
     // AutoPlay index below it along by one — hence the offset back to queue
@@ -7740,6 +7791,45 @@ private fun InlineQueue(
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     modifier = Modifier.weight(1f),
+                )
+            }
+            if (showShuffleControl) {
+                QueueHeaderToggle(
+                    icon = BitChordIcons.Shuffle,
+                    contentDescription = stringResource(if (shuffleEnabled) R.string.shuffle_on else R.string.shuffle_off),
+                    selected = shuffleEnabled,
+                    onClick = onToggleShuffle,
+                )
+            }
+            if (showRepeatControl) {
+                QueueHeaderToggle(
+                    icon = BitChordIcons.Repeat,
+                    contentDescription = stringResource(
+                        when (repeatMode) {
+                            Player.REPEAT_MODE_ONE -> R.string.repeat_one
+                            Player.REPEAT_MODE_ALL -> R.string.repeat_all
+                            else -> R.string.repeat_off
+                        },
+                    ),
+                    selected = repeatMode != Player.REPEAT_MODE_OFF,
+                    label = "1".takeIf { repeatMode == Player.REPEAT_MODE_ONE },
+                    onClick = onCycleRepeat,
+                )
+            }
+            if (showAutoMixControl) {
+                QueueHeaderToggle(
+                    icon = Icons.Rounded.AutoAwesome,
+                    contentDescription = stringResource(if (autoMixEnabled) R.string.queue_automix_on else R.string.queue_automix_off),
+                    selected = autoMixEnabled,
+                    onClick = { AppSettings.setSmartFadeEnabled(!autoMixEnabled) },
+                )
+            }
+            if (showAutoPlayControl) {
+                QueueHeaderToggle(
+                    icon = BitChordIcons.Infinity,
+                    contentDescription = stringResource(if (autoplayEnabled) R.string.autoplay_on else R.string.autoplay_off),
+                    selected = autoplayEnabled,
+                    onClick = onToggleAutoplay,
                 )
             }
             if (useEqualsForManage) {
@@ -8289,6 +8379,42 @@ private class QueueDragState(private val listState: LazyListState) {
             else -> 0
         }
         if (autoScrollDir != direction) autoScrollDir = direction
+    }
+}
+
+@Composable
+private fun QueueHeaderToggle(
+    icon: ImageVector,
+    contentDescription: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String? = null,
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = if (selected) 1f else 0.76f),
+            modifier = Modifier.size(19.dp),
+        )
+        if (label != null) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-4).dp, y = (-2).dp),
+            )
+        }
     }
 }
 

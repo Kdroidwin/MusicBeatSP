@@ -871,6 +871,7 @@ private fun PlaybackAudioProcessingSettingsRows(
     val reverbEnabled by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
     val diracAudioEnabled by AppSettings.diracAudioEnabled.collectAsStateWithLifecycle()
     val hideLosslessLabel by AppSettings.hideLosslessLabel.collectAsStateWithLifecycle()
+    val hideExplicitBadge by AppSettings.hideExplicitBadge.collectAsStateWithLifecycle()
 
     SettingsRow(
         icon = Icons.Rounded.SurroundSound,
@@ -1009,6 +1010,82 @@ private fun PlaybackAudioProcessingSettingsRows(
         onClick = { AppSettings.setHideLosslessLabel(!hideLosslessLabel) },
     )
     RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Headphones,
+        title = stringResource(R.string.hide_explicit_badge),
+        subtitle = stringResource(R.string.hide_explicit_badge_subtitle),
+        trailing = {
+            Switch(
+                checked = hideExplicitBadge,
+                onCheckedChange = AppSettings::setHideExplicitBadge,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setHideExplicitBadge(!hideExplicitBadge) },
+    )
+    RowDivider()
+}
+
+@Composable
+private fun QueueHeaderControlSettingsRows() {
+    val showShuffle by AppSettings.queueShowShuffleControl.collectAsStateWithLifecycle()
+    val showRepeat by AppSettings.queueShowRepeatControl.collectAsStateWithLifecycle()
+    val showAutoMix by AppSettings.queueShowAutoMixControl.collectAsStateWithLifecycle()
+    val showAutoPlay by AppSettings.queueShowAutoPlayControl.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = BitChordIcons.Shuffle,
+        title = stringResource(R.string.queue_show_shuffle_control),
+        subtitle = stringResource(R.string.queue_show_shuffle_control_subtitle),
+        trailing = {
+            Switch(
+                checked = showShuffle,
+                onCheckedChange = AppSettings::setQueueShowShuffleControl,
+            )
+        },
+        onClick = { AppSettings.setQueueShowShuffleControl(!showShuffle) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = BitChordIcons.Repeat,
+        title = stringResource(R.string.queue_show_repeat_control),
+        subtitle = stringResource(R.string.queue_show_repeat_control_subtitle),
+        trailing = {
+            Switch(
+                checked = showRepeat,
+                onCheckedChange = AppSettings::setQueueShowRepeatControl,
+            )
+        },
+        onClick = { AppSettings.setQueueShowRepeatControl(!showRepeat) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.queue_show_automix_control),
+        subtitle = stringResource(R.string.queue_show_automix_control_subtitle),
+        trailing = {
+            Switch(
+                checked = showAutoMix,
+                onCheckedChange = AppSettings::setQueueShowAutoMixControl,
+            )
+        },
+        onClick = { AppSettings.setQueueShowAutoMixControl(!showAutoMix) },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = BitChordIcons.Infinity,
+        title = stringResource(R.string.queue_show_autoplay_control),
+        subtitle = stringResource(R.string.queue_show_autoplay_control_subtitle),
+        trailing = {
+            Switch(
+                checked = showAutoPlay,
+                onCheckedChange = AppSettings::setQueueShowAutoPlayControl,
+            )
+        },
+        onClick = { AppSettings.setQueueShowAutoPlayControl(!showAutoPlay) },
+    )
 }
 
 @Composable
@@ -8131,6 +8208,8 @@ fun SettingsScreen(
                 },
                 onClick = { AppSettings.setQueueClearTrashIcon(!queueClearTrashIcon) },
             )
+            RowDivider()
+            QueueHeaderControlSettingsRows()
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.Tune,
