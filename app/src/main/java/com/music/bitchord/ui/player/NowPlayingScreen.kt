@@ -7640,6 +7640,8 @@ private fun InlineQueue(
     val useTrashForClear by AppSettings.queueClearTrashIcon.collectAsStateWithLifecycle()
     val showShuffleControl by AppSettings.queueShowShuffleControl.collectAsStateWithLifecycle()
     val showRepeatControl by AppSettings.queueShowRepeatControl.collectAsStateWithLifecycle()
+    val repeatButtonUsesReferenceIcon by AppSettings.repeatButtonUsesReferenceIcon.collectAsStateWithLifecycle()
+    val repeatButtonIcon = if (repeatButtonUsesReferenceIcon) BitChordIcons.RepeatTinque else BitChordIcons.Repeat
     val showAutoMixControl by AppSettings.queueShowAutoMixControl.collectAsStateWithLifecycle()
     val showAutoPlayControl by AppSettings.queueShowAutoPlayControl.collectAsStateWithLifecycle()
     val autoMixEnabled by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
@@ -7805,7 +7807,7 @@ private fun InlineQueue(
             }
             if (showRepeatControl) {
                 QueueHeaderToggle(
-                    icon = BitChordIcons.Repeat,
+                    icon = repeatButtonIcon,
                     contentDescription = stringResource(
                         when (repeatMode) {
                             Player.REPEAT_MODE_ONE -> R.string.repeat_one
