@@ -7815,6 +7815,7 @@ private fun InlineQueue(
                     ),
                     selected = repeatMode != Player.REPEAT_MODE_OFF,
                     label = "1".takeIf { repeatMode == Player.REPEAT_MODE_ONE },
+                    showSelectionBackground = false,
                     onClick = onCycleRepeat,
                 )
             }
@@ -7831,6 +7832,7 @@ private fun InlineQueue(
                     icon = BitChordIcons.Infinity,
                     contentDescription = stringResource(if (autoplayEnabled) R.string.autoplay_on else R.string.autoplay_off),
                     selected = autoplayEnabled,
+                    showSelectionBackground = false,
                     onClick = onToggleAutoplay,
                 )
             }
@@ -8390,13 +8392,17 @@ private fun QueueHeaderToggle(
     contentDescription: String,
     selected: Boolean,
     onClick: () -> Unit,
+    showSelectionBackground: Boolean = true,
     label: String? = null,
 ) {
     Box(
         modifier = Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+            .background(
+                if (selected && showSelectionBackground) Color.White.copy(alpha = 0.16f)
+                else Color.Transparent,
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
