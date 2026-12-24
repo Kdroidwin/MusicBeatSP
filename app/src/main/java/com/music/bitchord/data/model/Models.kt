@@ -2,6 +2,7 @@ package com.music.bitchord.data.model
 
 import android.net.Uri
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.FolderArtworkFallbackMode
 import java.io.File
 import kotlin.math.abs
 
@@ -178,8 +179,6 @@ private val TRACK_NUMBER_PREFIX = Regex("^\\s*(\\d+)(?:[-._ ](\\d+))?")
  * Video thumbnails carry no hint and are returned unchanged.
  */
 fun Song.artworkAt(px: Int): String? {
-    val thumbnailUri = thumbnailUrl?.let(Uri::parse)
-    val hasRemoteThumbnail = thumbnailUri?.scheme in setOf("http", "https")
     // File managers often hand us a provider URI such as
     // content://com.mixplorer.../document/123 with no audio path or filename
     // extension. It is still the source audio for an external preview, but the
@@ -193,14 +192,12 @@ fun Song.artworkAt(px: Int): String? {
             ?.build()
             ?.toString()
     } else null
-    // A downloaded/local track can still carry the original online thumbnail URL.
-    // That URL bypasses LocalAudioArtworkFetcher and the artwork preloader's
-    // app-private cache, so the player waits on the network even though the file
-    // already contains the cover. Use the local audio source for backed tracks;
-    // the player keeps the remote thumbnail as a fallback if the local file has
-    // no readable cover.
-    val artworkSource = externalPreviewArtwork ?: if ((hasRemoteThumbnail || thumbnailUrl.isNullOrBlank()) &&
-        (!localUri.isNullOrBlank() || !localPath.isNullOrBlank())
+    // A local file is the only source that can distinguish its actual embedded
+    // cover from MediaStore's folder-derived thumbnail. Use it for every backed
+    // local song, even when MediaStore already supplied a thumbnail URI; that
+    // URI can contain an unrelated picture from the same directory.
+    val artworkSource = externalPreviewArtwork ?: if (
+        !localUri.isNullOrBlank() || !localPath.isNullOrBlank()
     ) {
         localUri?.takeIf { it.isLocalAudioArtworkUri() }
             ?: localPath?.takeIf(String::isNotBlank)?.let { Uri.fromFile(File(it)).toString() }
@@ -210,10 +207,9 @@ fun Song.artworkAt(px: Int): String? {
     }
     val artwork = artworkSource.artworkAt(px) ?: return null
     val artworkUri = Uri.parse(artwork)
-    // LocalAudioArtworkFetcher can return either a fast MediaStore thumbnail
-    // or the full embedded cover. Include the requested size in the URI so a
-    // 256px library thumbnail cannot satisfy (and blur) the player's 1200px
-    // request from Coil's memory cache.
+    // Include the requested size in the URI so a small library thumbnail
+    // cannot satisfy (and blur) the player's full-size request from Coil's
+    // memory cache.
     if ((localUri.isNullOrBlank() && localPath.isNullOrBlank()) ||
         artworkUri.scheme !in setOf("content", "file")
     ) {
@@ -223,12 +219,14 @@ fun Song.artworkAt(px: Int): String? {
     val sizeParameter = LOCAL_ARTWORK_SIZE_PARAMETER
     val folderFallbackParameter = LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER
     val folderFallbackMode = AppSettings.folderArtworkFallbackMode.value.persistedValue.toString()
+    val sourcePolicyParameter = LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER
     if (artworkUri.getQueryParameter(sizeParameter) == px.toString() &&
-        artworkUri.getQueryParameter(folderFallbackParameter) == folderFallbackMode
+        artworkUri.getQueryParameter(folderFallbackParameter) == folderFallbackMode &&
+        artworkUri.getQueryParameter(sourcePolicyParameter) == LOCAL_ARTWORK_SOURCE_POLICY_VALUE
     ) return artwork
     val builder = artworkUri.buildUpon().clearQuery()
     artworkUri.queryParameterNames.forEach { key ->
-        if (key != sizeParameter && key != folderFallbackParameter) {
+        if (key != sizeParameter && key != folderFallbackParameter && key != sourcePolicyParameter) {
             artworkUri.getQueryParameters(key).forEach { value ->
                 builder.appendQueryParameter(key, value)
             }
@@ -237,8 +235,34 @@ fun Song.artworkAt(px: Int): String? {
     return builder
         .appendQueryParameter(sizeParameter, px.toString())
         .appendQueryParameter(folderFallbackParameter, folderFallbackMode)
+        .appendQueryParameter(sourcePolicyParameter, LOCAL_ARTWORK_SOURCE_POLICY_VALUE)
         .build()
         .toString()
+}
+
+/**
+ * Artwork URI for Android media-session consumers. System surfaces may ask
+ * MediaStore to create an audio thumbnail themselves and ignore the app's
+ * folder-fallback policy. Unless folder images are explicitly allowed for all
+ * folders, only a remote image URL is safe to hand to the system; the in-app
+ * Coil path still extracts an embedded cover from the local audio file directly.
+ */
+fun Song.sessionArtworkAt(px: Int): String? {
+    val videoUri = runCatching { Uri.parse(videoId) }.getOrNull()
+    val localAudio = !localUri.isNullOrBlank() ||
+        !localPath.isNullOrBlank() ||
+        videoUri?.scheme == "content" ||
+        videoUri?.scheme == "file" ||
+        videoId.startsWith('/')
+    if (localAudio && AppSettings.folderArtworkFallbackMode.value != FolderArtworkFallbackMode.ALWAYS) {
+        val remoteThumbnail = thumbnailUrl?.let { source ->
+            runCatching { Uri.parse(source) }.getOrNull()
+                ?.takeIf { it.scheme == "http" || it.scheme == "https" }
+                ?.toString()
+        }
+        return remoteThumbnail.artworkAt(px)
+    }
+    return artworkAt(px)
 }
 
 private fun String.isLocalAudioArtworkUri(): Boolean {
@@ -255,6 +279,9 @@ internal const val LOCAL_ARTWORK_SIZE_PARAMETER = "bitchordArtworkPx"
 internal const val LOCAL_AUDIO_ARTWORK_PARAMETER = "bitchordAudioArtwork"
 /** Varies local artwork cache entries when the folder image fallback mode changes. */
 internal const val LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER = "bitchordFolderArtworkMode"
+/** Invalidates Coil and system artwork caches when the local source order changes. */
+internal const val LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER = "bitchordArtworkSourcePolicy"
+private const val LOCAL_ARTWORK_SOURCE_POLICY_VALUE = "embedded-first-v2"
 
 /**
  * Whether a row is the track the player is on, for the now-playing highlight.
@@ -381,12 +408,14 @@ fun String?.artworkAt(px: Int): String? {
     val sizeParameter = LOCAL_ARTWORK_SIZE_PARAMETER
     val folderFallbackParameter = LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER
     val folderFallbackMode = AppSettings.folderArtworkFallbackMode.value.persistedValue.toString()
+    val sourcePolicyParameter = LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER
     if (uri.getQueryParameter(sizeParameter) == px.toString() &&
-        uri.getQueryParameter(folderFallbackParameter) == folderFallbackMode
+        uri.getQueryParameter(folderFallbackParameter) == folderFallbackMode &&
+        uri.getQueryParameter(sourcePolicyParameter) == LOCAL_ARTWORK_SOURCE_POLICY_VALUE
     ) return source
     val builder = uri.buildUpon().clearQuery()
     uri.queryParameterNames.forEach { key ->
-        if (key != sizeParameter && key != folderFallbackParameter) {
+        if (key != sizeParameter && key != folderFallbackParameter && key != sourcePolicyParameter) {
             uri.getQueryParameters(key).forEach { value ->
                 builder.appendQueryParameter(key, value)
             }
@@ -395,6 +424,7 @@ fun String?.artworkAt(px: Int): String? {
     return builder
         .appendQueryParameter(sizeParameter, px.toString())
         .appendQueryParameter(folderFallbackParameter, folderFallbackMode)
+        .appendQueryParameter(sourcePolicyParameter, LOCAL_ARTWORK_SOURCE_POLICY_VALUE)
         .build()
         .toString()
 }

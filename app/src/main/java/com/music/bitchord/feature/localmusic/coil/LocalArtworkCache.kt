@@ -73,26 +73,6 @@ internal object LocalArtworkCache {
         }
     }
 
-    suspend fun albumBitmap(
-        context: Context,
-        albumId: Long,
-        maxDim: Int,
-        loadEncoded: () -> ByteArray?,
-        decode: (ByteArray, Int) -> Bitmap?,
-    ): Bitmap? {
-        // MediaStore album-art fallbacks used to live only in the small in-memory
-        // bitmap LRU. A full-library preload evicted early albums before playback
-        // reached them, so the first play had to decode the provider image again.
-        // Keep the encoded original in the same app-private persistent cache as
-        // embedded covers, then decode only the requested player-size bitmap.
-        val bytes = embeddedBytes(context, "album:$albumId", loadEncoded) ?: return null
-        return embeddedBitmap(context, bytes, maxDim) { decode(bytes, maxDim) }
-    }
-
-    /** Shares the fast MediaStore thumbnail for tracks on the same album. */
-    suspend fun albumThumbnail(albumId: Long, sizePx: Int, load: () -> Bitmap?): Bitmap? =
-        decodedBitmaps.getOrLoad("album-thumbnail:$albumId:$sizePx", load)
-
     /**
      * Encoded embedded covers survive process restarts in app-private cache storage.
      * The caller's key includes the track URI and its modification marker, so updated

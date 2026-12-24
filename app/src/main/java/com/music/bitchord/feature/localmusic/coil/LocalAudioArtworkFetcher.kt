@@ -1,17 +1,14 @@
 package com.music.bitchord.feature.localmusic.coil
 
-import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
-import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.os.SystemClock
-import android.util.Size
 import coil3.ImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
@@ -27,10 +24,9 @@ import com.music.bitchord.data.settings.FolderArtworkFallbackMode
 import com.music.bitchord.data.model.LOCAL_AUDIO_ARTWORK_PARAMETER
 import com.music.bitchord.data.model.LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER
 import com.music.bitchord.data.model.LOCAL_ARTWORK_SIZE_PARAMETER
+import com.music.bitchord.data.model.LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -39,15 +35,13 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 private const val DEFAULT_THUMBNAIL_PX = 256
-private const val MEDIASTORE_THUMBNAIL_MAX_PX = 512
 private const val MAX_ARTWORK_PX = 1600
 private const val MAX_CACHED_ARTWORK_BYTES = 8 * 1024 * 1024
-private val mediaThumbnailSemaphore = Semaphore(4)
 
 /**
  * Coil 3 Fetcher that extracts genuine track-level embedded artwork directly
- * from local audio files via native TagLib / MediaMetadataRetriever, falling back
- * to MediaStore album art or directory cover sidecars.
+ * from local audio files via native TagLib / MediaMetadataRetriever, then uses
+ * directory cover sidecars only when the user's fallback setting permits them.
  *
  * This prevents tracks sharing generic album names (e.g. "Music" or "Unknown")
  * from colliding under a single MediaStore album_id and showing the wrong album art.
@@ -71,153 +65,49 @@ class LocalAudioArtworkFetcher(
     }
 
     private suspend fun fetchArtwork(): FetchResult? {
-            val cleanUri = uri.withoutArtworkRequestParameters()
-            val requestedPx = maxOf(
-                options.size.width.pxOrElse { 0 },
-                options.size.height.pxOrElse { 0 },
-                uri.getQueryParameter(LOCAL_ARTWORK_SIZE_PARAMETER)?.toIntOrNull() ?: 0,
-            ).takeIf { it > 0 }?.coerceIn(256, MAX_ARTWORK_PX) ?: DEFAULT_THUMBNAIL_PX
-            val needsFullArtwork = requestedPx > MEDIASTORE_THUMBNAIL_MAX_PX
-            val albumId = uri.getQueryParameter("albumId")?.toLongOrNull()
-                ?: if (uri.path?.contains("/audio/albumart") == true) {
-                    uri.lastPathSegment?.toLongOrNull()
-                } else null
+        val cleanUri = uri.withoutArtworkRequestParameters()
+        val requestedPx = maxOf(
+            options.size.width.pxOrElse { 0 },
+            options.size.height.pxOrElse { 0 },
+            uri.getQueryParameter(LOCAL_ARTWORK_SIZE_PARAMETER)?.toIntOrNull() ?: 0,
+        ).takeIf { it > 0 }?.coerceIn(256, MAX_ARTWORK_PX) ?: DEFAULT_THUMBNAIL_PX
 
-            // Small library rows and playlist covers use MediaStore's fast cached
-            // thumbnail. Larger requests (the player and expanded artwork) must
-            // continue to the embedded/original cover below; returning this
-            // thumbnail first was the source of the visibly blurry player art.
-            if (!needsFullArtwork && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val thumb = mediaThumbnailSemaphore.withPermit {
-                    runCatching {
-                        val thumbPx = requestedPx.coerceAtLeast(DEFAULT_THUMBNAIL_PX)
-                        val targetSize = Size(thumbPx, thumbPx)
-                        when (cleanUri.scheme) {
-                            "content" -> context.contentResolver.loadThumbnail(cleanUri, targetSize, null)
-                            "file" -> cleanUri.path?.let { path ->
-                                ThumbnailUtils.createAudioThumbnail(File(path), targetSize, null)
-                            }
-                            else -> null
-                        }
-                    }.getOrNull()
-                }
-                if (thumb != null) {
-                    return ImageFetchResult(
-                        image = thumb.asImage(),
-                        isSampled = false,
-                        dataSource = DataSource.DISK,
-                    )
-                }
+        // Read the track itself first. MediaStore's audio thumbnails and album
+        // art provider can silently use arbitrary sibling folder images, before
+        // the app's fallback setting has a chance to reject them.
+        val embeddedCacheKey = embeddedCacheKey(context, uri, cleanUri)
+        val embeddedBytes = LocalArtworkCache.embeddedBytes(context, embeddedCacheKey) {
+            extractEmbeddedCoverBytes(context, uri)
+        }
+        val embeddedBitmap = embeddedBytes?.let { bytes ->
+            LocalArtworkCache.embeddedBitmap(context, bytes, requestedPx) {
+                decodeCoverBitmap(bytes, requestedPx)
             }
+        }
+        if (embeddedBitmap != null) {
+            return ImageFetchResult(
+                image = embeddedBitmap.asImage(),
+                isSampled = false,
+                dataSource = DataSource.DISK,
+            )
+        }
 
-            // BitChord's local-library path uses MediaStore's album-art URI
-            // directly. Keep that fast shared path ahead of TagLib/MMR for list
-            // sizes: parsing every audio file before using the same album cover
-            // made playlist artwork arrive late and could flood the native
-            // extractors when a long list entered composition at once. Track
-            // thumbnails still win above, and player-size requests still use
-            // the exact embedded cover below.
-            if (!needsFullArtwork && albumId != null && albumId > 0) {
-                val albumUri = ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, albumId)
-                val thumbPx = requestedPx.coerceAtLeast(DEFAULT_THUMBNAIL_PX)
-                    .coerceAtMost(MEDIASTORE_THUMBNAIL_MAX_PX)
-                val albumThumb = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    LocalArtworkCache.albumThumbnail(albumId, thumbPx) {
-                        runCatching {
-                            context.contentResolver.loadThumbnail(albumUri, Size(thumbPx, thumbPx), null)
-                        }.getOrNull()
-                    }
-                } else null
-                if (albumThumb != null) {
-                    return ImageFetchResult(
-                        image = albumThumb.asImage(),
-                        isSampled = false,
-                        dataSource = DataSource.DISK,
-                    )
-                }
-
-                val albumArtUri = Uri.parse("content://media/external/audio/albumart/$albumId")
-                val albumBitmap = LocalArtworkCache.albumBitmap(
-                    context = context,
-                    albumId = albumId,
-                    maxDim = requestedPx,
-                    loadEncoded = { readCoverBytes(context, albumArtUri) },
-                    decode = ::decodeCoverBitmap,
-                )
-                if (albumBitmap != null) {
-                    return ImageFetchResult(
-                        image = albumBitmap.asImage(),
-                        isSampled = false,
-                        dataSource = DataSource.DISK,
-                    )
-                }
-            }
-
-            // Preserve the more accurate track-level embedded art as a fallback. This still
-            // handles file:// URIs and providers without a MediaStore thumbnail. Keep the
-            // encoded cover bytes separate from decoding: the player, its palette, and its
-            // mesh can all ask for the same local cover at once, and separate MediaStore URIs
-            // for tracks on one album should not make us parse/decode the same cover repeatedly.
-            val embeddedCacheKey = embeddedCacheKey(context, uri, cleanUri)
-            val embeddedBytes = LocalArtworkCache.embeddedBytes(context, embeddedCacheKey) {
-                extractEmbeddedCoverBytes(context, uri)
-            }
-            val embeddedBitmap = embeddedBytes?.let { bytes ->
-                LocalArtworkCache.embeddedBitmap(context, bytes, requestedPx) {
-                    decodeCoverBitmap(bytes, requestedPx)
-                }
-            }
-            if (embeddedBitmap != null) {
-                return ImageFetchResult(
-                    image = embeddedBitmap.asImage(),
-                    isSampled = false,
-                    dataSource = DataSource.DISK,
-                )
-            }
-
-            // For player-size requests, preserve the original album art as a
-            // fallback after trying this track's embedded cover at full quality.
-            if (needsFullArtwork && albumId != null && albumId > 0) {
-                // Try legacy albumart ContentProvider URI
-                val albumArtUri = Uri.parse("content://media/external/audio/albumart/$albumId")
-                val albumBitmap = LocalArtworkCache.albumBitmap(
-                    context = context,
-                    albumId = albumId,
-                    maxDim = requestedPx,
-                    loadEncoded = { readCoverBytes(context, albumArtUri) },
-                    decode = ::decodeCoverBitmap,
-                ) ?: decodeCoverStream(context, albumArtUri, requestedPx)
-                if (albumBitmap != null) {
-                    return ImageFetchResult(
-                        image = albumBitmap.asImage(),
-                        isSampled = false,
-                        dataSource = DataSource.DISK,
-                    )
-                }
-            }
-
-            // 4. Fallback to directory cover image sidecars (cover.jpg, folder.jpg, etc.)
-            // only under the mode selected by the listener.
-            val folderFallbackMode = AppSettings.folderArtworkFallbackMode.value
-            val folderFallbackAllowed = when (folderFallbackMode) {
-                FolderArtworkFallbackMode.DISABLED -> false
-                FolderArtworkFallbackMode.ALWAYS -> true
-                FolderArtworkFallbackMode.SINGLE_ALBUM -> folderContainsSingleAlbum(context, uri)
-            }
-            val folderBitmap = if (folderFallbackAllowed) {
-                findFolderCover(context, uri, requestedPx)
-            } else {
-                null
-            }
-            if (folderBitmap != null) {
+        val folderFallbackAllowed = when (AppSettings.folderArtworkFallbackMode.value) {
+            FolderArtworkFallbackMode.DISABLED -> false
+            FolderArtworkFallbackMode.ALWAYS -> true
+            FolderArtworkFallbackMode.SINGLE_ALBUM -> folderContainsSingleAlbum(context, cleanUri)
+        }
+        if (folderFallbackAllowed) {
+            findFolderCover(context, cleanUri, requestedPx)?.let { folderBitmap ->
                 return ImageFetchResult(
                     image = folderBitmap.asImage(),
                     isSampled = false,
                     dataSource = DataSource.DISK,
                 )
             }
+        }
 
-            return null
+        return null
     }
 
     private fun embeddedCacheKey(context: Context, uri: Uri, cleanUri: Uri): String {
@@ -479,24 +369,6 @@ class LocalAudioArtworkFetcher(
         return cached?.path
     }
 
-    /** Decode provider artwork without loading a full-size bitmap into memory. */
-    private fun decodeCoverStream(context: Context, uri: Uri, maxDim: Int): Bitmap? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-        val decodeOptions = scaledOptions(bounds.outWidth, bounds.outHeight, maxDim)
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, decodeOptions)
-        }
-    }.getOrNull()
-
-    private fun readCoverBytes(context: Context, uri: Uri): ByteArray? = runCatching {
-        val input = context.contentResolver.openInputStream(uri) ?: return@runCatching null
-        input.use(::readBoundedArtworkBytes)
-    }.getOrNull()
-
     /** Avoid retaining unexpectedly large provider/sidecar files in app storage. */
     private fun readBoundedArtworkBytes(input: InputStream): ByteArray? {
         val output = ByteArrayOutputStream()
@@ -601,6 +473,7 @@ private fun Uri.withoutArtworkRequestParameters(): Uri {
         LOCAL_ARTWORK_SIZE_PARAMETER,
         LOCAL_AUDIO_ARTWORK_PARAMETER,
         LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER,
+        LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER,
     )
     val existing = queryParameterNames
     if (existing.none(ownParameters::contains)) return this

@@ -26,9 +26,10 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.music.bitchord.data.model.NOTIFICATION_ART_PX
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.sessionArtworkAt
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.FolderArtworkFallbackMode
 import com.music.bitchord.data.settings.HeadphoneBurnInSource
-import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.data.smb.SmbConfig
@@ -568,6 +569,16 @@ fun Song.toMediaItem(): MediaItem {
         localUri?.takeUnless(Downloads::isMissingLocalFile)
         ?: localPath?.takeIf { java.io.File(it).exists() }?.let { android.net.Uri.fromFile(java.io.File(it)).toString() }
         ?: Downloads.verifiedSavedUri(videoId)
+    val hasLocalArtworkSource = !localUri.isNullOrBlank() || !localPath.isNullOrBlank() ||
+        !offlineUri.isNullOrBlank() || videoId.startsWith("content://") || videoId.startsWith("file://") || videoId.startsWith('/')
+    val sessionArtworkUri = sessionArtworkAt(NOTIFICATION_ART_PX)?.toUri()
+        ?: if (hasLocalArtworkSource && AppSettings.folderArtworkFallbackMode.value != FolderArtworkFallbackMode.ALWAYS) {
+            null
+        } else {
+            offlineUri?.toUri()
+                ?: localPath?.let { Uri.fromFile(File(it)) }
+                ?: videoId.takeIf { it.startsWith("content://") || it.startsWith("file://") }?.toUri()
+        }
     val localAudioExtension = localPath?.substringAfterLast('.', "")
         ?: offlineUri?.let { runCatching { Uri.parse(it).lastPathSegment?.substringAfterLast('.', "") }.getOrNull() }
     val needsWmaPcmDecode = localAudioExtension.equals("wma", ignoreCase = true) &&
@@ -674,12 +685,7 @@ fun Song.toMediaItem(): MediaItem {
             // Sized here rather than left as stored: this is what the lock
             // screen, the notification and Android Auto draw, all of them
             // large, and none of them go back for a better copy later.
-            .setArtworkUri(
-                artworkAt(NOTIFICATION_ART_PX)?.toUri()
-                    ?: offlineUri?.toUri()
-                    ?: localPath?.let { Uri.fromFile(File(it)) }
-                    ?: videoId.takeIf { it.startsWith("content://") || it.startsWith("file://") }?.toUri(),
-            )
+            .setArtworkUri(sessionArtworkUri)
             // System media surfaces (One UI's Now Bar, Android Auto, Assistant)
             // classify a session by its media type; untyped sessions get treated
             // as generic audio and lose the music-specific card.

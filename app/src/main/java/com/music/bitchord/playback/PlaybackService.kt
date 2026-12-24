@@ -93,6 +93,7 @@ import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.sessionArtworkAt
 import com.music.bitchord.download.Downloads
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
@@ -7199,7 +7200,7 @@ class PlaybackService : MediaLibraryService() {
                 .setArtist(currentSong.artist)
                 .setSubtitle(subtitleText)
                 .setAlbumTitle(currentSong.albumName)
-                .setArtworkUri(currentSong.artworkAt(NOTIFICATION_ART_PX)?.toUri())
+                .setArtworkUri(currentSong.sessionArtworkAt(NOTIFICATION_ART_PX)?.toUri())
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
