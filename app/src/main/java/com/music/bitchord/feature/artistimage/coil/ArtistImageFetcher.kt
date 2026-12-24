@@ -3,7 +3,10 @@ package com.music.bitchord.feature.artistimage.coil
 import coil3.ImageLoader
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.ImageRequest
 import coil3.request.Options
+import coil3.request.SuccessResult
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.feature.artistimage.data.DeezerArtistService
@@ -50,11 +53,28 @@ class ArtistImageFetcher(
         val target = customArtworkUrl ?: youtubeMusicUrl ?: deezerUrl ?: fallbackUrl
 
         if (!target.isNullOrBlank()) {
-            val mapped = loader.components.map(target, options)
-            val output = loader.components.newFetcher(mapped, options, loader)
-            val fetcher = output?.first
-            if (fetcher != null) {
-                return fetcher.fetch()
+            // Do not invoke the target fetcher directly. That bypasses Coil's
+            // request pipeline, including its persistent disk cache, so an
+            // artist image is fetched again after the process or memory cache
+            // is cleared. Execute a normal nested request instead; it resolves
+            // HTTP cache keys and stores successful downloads in ImageLoader's
+            // disk cache while preserving the requested artist-image size.
+            val request = ImageRequest.Builder(options.context)
+                .data(target)
+                .size(options.size)
+                .scale(options.scale)
+                .precision(options.precision)
+                .memoryCachePolicy(options.memoryCachePolicy)
+                .diskCachePolicy(options.diskCachePolicy)
+                .networkCachePolicy(options.networkCachePolicy)
+                .build()
+            val result = loader.execute(request)
+            if (result is SuccessResult) {
+                return ImageFetchResult(
+                    image = result.image,
+                    isSampled = result.isSampled,
+                    dataSource = result.dataSource,
+                )
             }
         }
         return null
