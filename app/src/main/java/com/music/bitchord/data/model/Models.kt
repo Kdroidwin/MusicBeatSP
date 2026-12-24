@@ -241,6 +241,20 @@ fun Song.artworkAt(px: Int): String? {
 }
 
 /**
+ * Artwork source for player chrome and theme tinting. Prefer an available
+ * network thumbnail here: a local download may no longer expose its embedded
+ * cover through a provider URI, while the player and widgets can already show
+ * the saved thumbnail as their fallback. The palette must follow that same
+ * visible image instead of resolving to the generic near-black mesh swatches.
+ */
+fun Song.playerArtworkAt(px: Int): String? {
+    val remoteThumbnail = thumbnailUrl?.takeIf { source ->
+        runCatching { Uri.parse(source).scheme in setOf("http", "https") }.getOrDefault(false)
+    }
+    return remoteThumbnail?.artworkAt(px) ?: artworkAt(px)
+}
+
+/**
  * Artwork URI for Android media-session consumers. System surfaces may ask
  * MediaStore to create an audio thumbnail themselves and ignore the app's
  * folder-fallback policy. Unless folder images are explicitly allowed for all

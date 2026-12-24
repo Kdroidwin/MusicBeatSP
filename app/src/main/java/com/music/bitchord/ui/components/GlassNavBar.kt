@@ -72,6 +72,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.playerArtworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.ui.icons.BitChordIcons
@@ -153,7 +154,7 @@ fun GlassNavBar(
         artPx = ROW_ART_PX,
     )
     val playerBackgroundColors = if (usePlayerBackgroundColor && song != null) {
-        rememberPlayerBackdropColorScheme(song.artworkAt(ROW_ART_PX))
+        rememberPlayerBackdropColorScheme(song.playerArtworkAt(ROW_ART_PX))
     } else {
         null
     }

@@ -93,6 +93,7 @@ import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.playerArtworkAt
 import com.music.bitchord.data.model.sessionArtworkAt
 import com.music.bitchord.download.Downloads
 import java.util.concurrent.ConcurrentHashMap
@@ -5104,13 +5105,7 @@ class PlaybackService : MediaLibraryService() {
                 mediaId = song.videoId,
                 title = song.title,
                 artist = song.artist,
-                artworkUrl = song.thumbnailUrl
-                    ?.takeIf { source ->
-                        runCatching { Uri.parse(source).scheme in setOf("http", "https") }
-                            .getOrDefault(false)
-                    }
-                    ?.artworkAt(NOTIFICATION_ART_PX)
-                    ?: song.artworkAt(NOTIFICATION_ART_PX),
+                artworkUrl = song.playerArtworkAt(NOTIFICATION_ART_PX),
                 // playWhenReady, not isPlaying — see MediaWidgetSnapshot.isPlaying.
                 isPlaying = playing ?: reported.playWhenReady,
                 hasPrevious = exoPlayer.hasPreviousMediaItem(),

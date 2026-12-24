@@ -385,6 +385,7 @@ import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.playerArtworkAt
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -453,7 +454,7 @@ class MainActivity : AppCompatActivity() {
                         theme == ThemeMode.PLAYER_COLORS ||
                         theme == ThemeMode.PLAYER_BACKGROUND ||
                         matchButtonAccentToArtwork ->
-                        player.song?.artworkAt(PLAYER_ART_PX)
+                        player.song?.playerArtworkAt(PLAYER_ART_PX)
                     else -> null
                 }
             }
@@ -536,7 +537,7 @@ class MainActivity : AppCompatActivity() {
                 matchButtonAccentToArtwork = matchButtonAccentToArtwork,
             ) {
                 val playerMenuPalette = if (playerMenusUsePlayerBackgroundColor && player.song != null) {
-                    rememberPlayerMenuPalette(player.song?.artworkAt(ROW_ART_PX))
+                    rememberPlayerMenuPalette(player.song?.playerArtworkAt(ROW_ART_PX))
                 } else null
                 val playerMenuBackdropState = remember(playerMenusUsePlayerBackgroundColor, player.song, player.queue) {
                     if (playerMenusUsePlayerBackgroundColor) {

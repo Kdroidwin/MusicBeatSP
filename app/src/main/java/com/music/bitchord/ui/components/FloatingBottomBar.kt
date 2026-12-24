@@ -62,6 +62,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.playerArtworkAt
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.rememberPlayerBackdropColorScheme
 import com.music.bitchord.ui.player.rememberPlayerBackdropSurfaceModifier
@@ -147,7 +148,7 @@ fun PopupNavigationBar(
     val usePlayerBackgroundColor by AppSettings.navigationBarPlayerBackgroundColor.collectAsStateWithLifecycle()
     val matchArtwork = matchMiniPlayerColor && useMiniPlayerArtworkColor
     val playerBackgroundColors = if (usePlayerBackgroundColor && song != null) {
-        rememberPlayerBackdropColorScheme(song.artworkAt(ROW_ART_PX))
+        rememberPlayerBackdropColorScheme(song.playerArtworkAt(ROW_ART_PX))
     } else {
         null
     }
@@ -375,7 +376,7 @@ fun FloatingBottomBar(
     val usePlayerBackgroundColor by AppSettings.navigationBarPlayerBackgroundColor.collectAsStateWithLifecycle()
     val matchArtwork = matchMiniPlayerColor && useMiniPlayerArtworkColor
     val playerBackgroundColors = if (usePlayerBackgroundColor && song != null) {
-        rememberPlayerBackdropColorScheme(song.artworkAt(ROW_ART_PX))
+        rememberPlayerBackdropColorScheme(song.playerArtworkAt(ROW_ART_PX))
     } else {
         null
     }

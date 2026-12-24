@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.playerArtworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.PlayerArtworkMode
 import com.music.bitchord.data.settings.PlaylistPlaybackSettings
@@ -62,11 +63,11 @@ fun PlayerBackgroundThemeBackdrop(
 
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
     val artworkUrl = remember(song, folderArtworkFallbackMode) {
-        song.artworkAt(PLAYER_ART_PX)
+        song.playerArtworkAt(PLAYER_ART_PX)
     }
     val localPreviewArtworkUrl = remember(song, artworkUrl, folderArtworkFallbackMode) {
         artworkUrl?.takeIf { LocalAudioArtworkFetcher.isLocalAudioUri(Uri.parse(it)) }
-            ?.let { song.artworkAt(480) }
+            ?.let { song.playerArtworkAt(480) }
     }
     val backdropArtworkUrl = localPreviewArtworkUrl ?: artworkUrl
     val palette = rememberArtworkPalette(backdropArtworkUrl, dark = true, artPx = PLAYER_ART_PX)
@@ -161,7 +162,7 @@ fun rememberPlayerBackdropSurfaceModifier(
 
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
     val artworkUrl = remember(song, folderArtworkFallbackMode, artworkUrlOverride) {
-        artworkUrlOverride?.artworkAt(PLAYER_ART_PX) ?: song.artworkAt(PLAYER_ART_PX)
+        artworkUrlOverride?.artworkAt(PLAYER_ART_PX) ?: song.playerArtworkAt(PLAYER_ART_PX)
     }
     val localPreviewArtworkUrl = remember(song, artworkUrl, folderArtworkFallbackMode, artworkUrlOverride) {
         if (artworkUrlOverride != null) {
@@ -169,7 +170,7 @@ fun rememberPlayerBackdropSurfaceModifier(
                 ?.let { artworkUrl.artworkAt(480) }
         } else {
             artworkUrl?.takeIf { LocalAudioArtworkFetcher.isLocalAudioUri(Uri.parse(it)) }
-                ?.let { song.artworkAt(480) }
+                ?.let { song.playerArtworkAt(480) }
         }
     }
     val backdropArtworkUrl = localPreviewArtworkUrl ?: artworkUrl
