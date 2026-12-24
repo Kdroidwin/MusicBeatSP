@@ -178,12 +178,12 @@ fun MiniPlayer(
         artPx = ROW_ART_PX,
     )
     val playerBackgroundColors = if (usePlayerBackgroundColor) {
-        rememberPlayerBackdropColorScheme(song.artworkAt(ROW_ART_PX))
+        rememberPlayerBackdropColorScheme(artworkModel)
     } else {
         null
     }
     val playerBackdropSurfaceModifier = if (playerBackgroundColors != null) {
-        rememberPlayerBackdropSurfaceModifier(song, queue)
+        rememberPlayerBackdropSurfaceModifier(song, queue, artworkUrlOverride = artworkModel)
     } else {
         null
     }
