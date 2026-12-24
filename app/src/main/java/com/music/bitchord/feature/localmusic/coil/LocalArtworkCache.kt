@@ -61,16 +61,42 @@ internal object LocalArtworkCache {
         context: Context,
         bytes: ByteArray,
         maxDim: Int,
+        persistRenderedFile: Boolean = true,
         decode: () -> Bitmap?,
     ): Bitmap? {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         val key = "embedded:${Base64.encodeToString(digest, Base64.NO_WRAP)}:$maxDim"
         val appContext = context.applicationContext
         return decodedBitmaps.getOrLoad(key) {
-            readRenderedBitmap(appContext, key) ?: decode()?.also { bitmap ->
-                writeRenderedBitmap(appContext, key, bitmap)
+            (if (persistRenderedFile) readRenderedBitmap(appContext, key) else null) ?: decode()?.also { bitmap ->
+                if (persistRenderedFile) writeRenderedBitmap(appContext, key, bitmap)
             }
         }
+    }
+
+    /**
+     * Loads a rendered embedded cover by the stable audio-file identity first.
+     * The digest cache below is useful for sharing covers between tracks, but it
+     * requires reading and hashing the encoded image before it can find its
+     * rendered entry. Collection rows revisit the same files often, so persist a
+     * direct file+size entry as well and avoid touching the audio file on repeat
+     * visits. This keeps per-track cover correctness when tracks in one album
+     * contain different embedded artwork.
+     */
+    suspend fun embeddedArtworkBitmap(
+        context: Context,
+        sourceKey: String,
+        maxDim: Int,
+        loadEncoded: () -> ByteArray?,
+        decode: (ByteArray, Int) -> Bitmap?,
+    ): Bitmap? {
+        val appContext = context.applicationContext
+        val renderedKey = "local-source:$sourceKey:$maxDim"
+        readRenderedBitmap(appContext, renderedKey)?.let { return it }
+
+        val bytes = embeddedBytes(appContext, sourceKey, loadEncoded) ?: return null
+        return embeddedBitmap(appContext, bytes, maxDim, persistRenderedFile = false) { decode(bytes, maxDim) }
+            ?.also { bitmap -> writeRenderedBitmap(appContext, renderedKey, bitmap) }
     }
 
     /**

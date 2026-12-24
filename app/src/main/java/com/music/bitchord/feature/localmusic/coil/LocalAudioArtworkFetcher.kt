@@ -76,14 +76,13 @@ class LocalAudioArtworkFetcher(
         // art provider can silently use arbitrary sibling folder images, before
         // the app's fallback setting has a chance to reject them.
         val embeddedCacheKey = embeddedCacheKey(context, uri, cleanUri)
-        val embeddedBytes = LocalArtworkCache.embeddedBytes(context, embeddedCacheKey) {
-            extractEmbeddedCoverBytes(context, uri)
-        }
-        val embeddedBitmap = embeddedBytes?.let { bytes ->
-            LocalArtworkCache.embeddedBitmap(context, bytes, requestedPx) {
-                decodeCoverBitmap(bytes, requestedPx)
-            }
-        }
+        val embeddedBitmap = LocalArtworkCache.embeddedArtworkBitmap(
+            context = context,
+            sourceKey = embeddedCacheKey,
+            maxDim = requestedPx,
+            loadEncoded = { extractEmbeddedCoverBytes(context, uri) },
+            decode = ::decodeCoverBitmap,
+        )
         if (embeddedBitmap != null) {
             return ImageFetchResult(
                 image = embeddedBitmap.asImage(),
