@@ -48,6 +48,7 @@ fun BoxScope.GridTitleOnArt(
     highlight: Boolean = false,
     explicit: Boolean = false,
 ) {
+    val hideExplicitBadge by AppSettings.hideExplicitBadge.collectAsStateWithLifecycle()
     if (tileWidth < OVERLAY_TITLE_MIN_WIDTH) return
     val showSubtitle = subtitle != null && tileWidth >= 100.dp
     Box(
@@ -70,7 +71,7 @@ fun BoxScope.GridTitleOnArt(
             .padding(horizontal = if (tileWidth < 100.dp) 6.dp else 8.dp, vertical = if (tileWidth < 100.dp) 5.dp else 7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (explicit) {
+            if (explicit && !hideExplicitBadge) {
                 Text(
                     text = "E",
                     style = MaterialTheme.typography.labelSmall,
