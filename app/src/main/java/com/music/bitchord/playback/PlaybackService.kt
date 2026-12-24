@@ -5104,7 +5104,13 @@ class PlaybackService : MediaLibraryService() {
                 mediaId = song.videoId,
                 title = song.title,
                 artist = song.artist,
-                artworkUrl = song.thumbnailUrl,
+                artworkUrl = song.thumbnailUrl
+                    ?.takeIf { source ->
+                        runCatching { Uri.parse(source).scheme in setOf("http", "https") }
+                            .getOrDefault(false)
+                    }
+                    ?.artworkAt(NOTIFICATION_ART_PX)
+                    ?: song.artworkAt(NOTIFICATION_ART_PX),
                 // playWhenReady, not isPlaying — see MediaWidgetSnapshot.isPlaying.
                 isPlaying = playing ?: reported.playWhenReady,
                 hasPrevious = exoPlayer.hasPreviousMediaItem(),
