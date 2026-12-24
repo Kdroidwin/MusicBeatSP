@@ -154,6 +154,9 @@ enum class PlayerArtworkMode(val persistedValue: Int) {
 /** Solid fill used behind the optional retro player layout. */
 enum class RetroPlayerBackground { BLACK, ARTWORK_COLOR }
 
+/** A single, mutually exclusive choice for the expanded player's existing layouts. */
+enum class NowPlayingSkin { STANDARD, WALKMAN, RETRO, VINYL, POSTER, TAPE_DECK, SPEAKER }
+
 enum class QueueArtworkMode { SQUARE, FRAME, NO_FRAME }
 
 /** When an untagged audio file may inherit a cover image from its parent folder. */
@@ -1095,6 +1098,8 @@ object AppSettings {
     val walkmanPlayerStyle = MutableStateFlow(false)
     /** Screenshot-inspired classic transport layout; off by default. */
     val retroPlayerMode = MutableStateFlow(false)
+    /** Expanded-player layout selector. STANDARD keeps the established appearance. */
+    val nowPlayingSkin = MutableStateFlow(NowPlayingSkin.STANDARD)
     val retroPlayerBackground = MutableStateFlow(RetroPlayerBackground.BLACK)
 
     /** Speed and fluidity of the floating tab selection animation. */
@@ -2388,8 +2393,18 @@ object AppSettings {
         nerdStatsAlwaysOnArtwork.value = prefs.getBoolean(KEY_NERD_STATS_ALWAYS_ON_ARTWORK, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         playerArtworkTransition.value = prefs.getBoolean(KEY_PLAYER_ARTWORK_TRANSITION, true)
-        walkmanPlayerStyle.value = prefs.getBoolean(KEY_WALKMAN_PLAYER_STYLE, false)
-        retroPlayerMode.value = prefs.getBoolean(KEY_RETRO_PLAYER_MODE, false)
+        val legacyWalkmanPlayerStyle = prefs.getBoolean(KEY_WALKMAN_PLAYER_STYLE, false)
+        val legacyRetroPlayerMode = prefs.getBoolean(KEY_RETRO_PLAYER_MODE, false)
+        val savedNowPlayingSkin = prefs.getString(KEY_NOW_PLAYING_SKIN, null)
+            ?.let { name -> runCatching { NowPlayingSkin.valueOf(name) }.getOrNull() }
+        val loadedNowPlayingSkin = savedNowPlayingSkin ?: when {
+            legacyRetroPlayerMode -> NowPlayingSkin.RETRO
+            legacyWalkmanPlayerStyle -> NowPlayingSkin.WALKMAN
+            else -> NowPlayingSkin.STANDARD
+        }
+        nowPlayingSkin.value = loadedNowPlayingSkin
+        walkmanPlayerStyle.value = loadedNowPlayingSkin == NowPlayingSkin.WALKMAN
+        retroPlayerMode.value = loadedNowPlayingSkin == NowPlayingSkin.RETRO
         retroPlayerBackground.value = runCatching {
             RetroPlayerBackground.valueOf(
                 prefs.getString(KEY_RETRO_PLAYER_BACKGROUND, RetroPlayerBackground.BLACK.name)
@@ -4157,13 +4172,32 @@ object AppSettings {
     }
 
     fun setWalkmanPlayerStyle(value: Boolean) {
-        walkmanPlayerStyle.value = value
-        prefs.edit().putBoolean(KEY_WALKMAN_PLAYER_STYLE, value).apply()
+        if (value) {
+            setNowPlayingSkin(NowPlayingSkin.WALKMAN)
+        } else if (nowPlayingSkin.value == NowPlayingSkin.WALKMAN) {
+            setNowPlayingSkin(NowPlayingSkin.STANDARD)
+        }
     }
 
     fun setRetroPlayerMode(value: Boolean) {
-        retroPlayerMode.value = value
-        prefs.edit().putBoolean(KEY_RETRO_PLAYER_MODE, value).apply()
+        if (value) {
+            setNowPlayingSkin(NowPlayingSkin.RETRO)
+        } else if (nowPlayingSkin.value == NowPlayingSkin.RETRO) {
+            setNowPlayingSkin(NowPlayingSkin.STANDARD)
+        }
+    }
+
+    fun setNowPlayingSkin(value: NowPlayingSkin) {
+        nowPlayingSkin.value = value
+        val walkman = value == NowPlayingSkin.WALKMAN
+        val retro = value == NowPlayingSkin.RETRO
+        walkmanPlayerStyle.value = walkman
+        retroPlayerMode.value = retro
+        prefs.edit()
+            .putString(KEY_NOW_PLAYING_SKIN, value.name)
+            .putBoolean(KEY_WALKMAN_PLAYER_STYLE, walkman)
+            .putBoolean(KEY_RETRO_PLAYER_MODE, retro)
+            .apply()
     }
 
     fun setRetroPlayerBackground(value: RetroPlayerBackground) {
@@ -7152,6 +7186,7 @@ object AppSettings {
     private const val KEY_PLAYER_ARTWORK_TRANSITION = "player_artwork_transition"
     private const val KEY_WALKMAN_PLAYER_STYLE = "walkman_player_style"
     private const val KEY_RETRO_PLAYER_MODE = "retro_player_mode"
+    private const val KEY_NOW_PLAYING_SKIN = "now_playing_skin"
     private const val KEY_RETRO_PLAYER_BACKGROUND = "retro_player_background"
     private const val KEY_PILL_MOTION_STYLE = "pill_motion_style"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"

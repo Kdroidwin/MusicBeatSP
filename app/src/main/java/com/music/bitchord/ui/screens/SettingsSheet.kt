@@ -209,6 +209,7 @@ import com.music.bitchord.data.settings.PlayerArtistPageMode
 import com.music.bitchord.data.settings.PlayerArtworkMode
 import com.music.bitchord.data.settings.PlayerInkGroup
 import com.music.bitchord.data.settings.RetroPlayerBackground
+import com.music.bitchord.data.settings.NowPlayingSkin
 import com.music.bitchord.data.settings.PLAYER_INK_AUTOMATIC
 import com.music.bitchord.data.settings.PLAYER_INK_DEFAULT_COLOR
 import com.music.bitchord.feature.artistimage.data.DeezerArtistService
@@ -3122,8 +3123,8 @@ fun SettingsScreen(
     val milkDropVisualizerEnabled by AppSettings.milkDropVisualizerEnabled.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val playerArtworkTransition by AppSettings.playerArtworkTransition.collectAsStateWithLifecycle()
-    val walkmanPlayerStyle by AppSettings.walkmanPlayerStyle.collectAsStateWithLifecycle()
-    val retroPlayerMode by AppSettings.retroPlayerMode.collectAsStateWithLifecycle()
+    val nowPlayingSkin by AppSettings.nowPlayingSkin.collectAsStateWithLifecycle()
+    val nowPlayingSkinLabel = nowPlayingSkin.localizedLabel()
     val retroPlayerBackground by AppSettings.retroPlayerBackground.collectAsStateWithLifecycle()
     val pillMotionStyle by AppSettings.pillMotionStyle.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -4058,12 +4059,11 @@ fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.keep_artwork_full_size_paused), stringResource(R.string.keep_artwork_full_size_paused_subtitle), listOf("artwork", "cover", "paused", "停止中", "アート"), keepArtworkFullSizeWhenPaused) { AppSettings.setKeepArtworkFullSizeWhenPaused(!keepArtworkFullSizeWhenPaused) },
         SettingsSearchEntry(stringResource(R.string.reduce_animation), stringResource(R.string.reduce_animation_subtitle), listOf("animation", "reduce", "アニメーション"), reduceAnimation) { AppSettings.setReduceAnimation(!reduceAnimation) },
         SettingsSearchEntry(stringResource(R.string.player_artwork_transition), stringResource(R.string.player_artwork_transition_subtitle), listOf("player", "artwork", "cover", "lyrics", "animation", "transition", "プレイヤー", "アート", "歌詞", "遷移", "アニメーション"), playerArtworkTransition) { AppSettings.setPlayerArtworkTransition(!playerArtworkTransition) },
-        SettingsSearchEntry(stringResource(R.string.walkman_player_style), stringResource(R.string.walkman_player_style_subtitle), listOf("player", "walkman", "sony", "controls", "ウォークマン", "ソニー", "プレイヤー", "再生ボタン"), walkmanPlayerStyle) { AppSettings.setWalkmanPlayerStyle(!walkmanPlayerStyle) },
+        nowPlayingSkinSearchEntry(nowPlayingSkin, nowPlayingSkinLabel),
         SettingsSearchEntry(stringResource(R.string.player_play_pause_animation), stringResource(R.string.player_play_pause_animation_subtitle), listOf("player", "play", "pause", "animation", "motion", "再生", "一時停止", "アニメーション"), playerPlayPauseAnimation) { AppSettings.setPlayerPlayPauseAnimation(!playerPlayPauseAnimation) },
         SettingsSearchEntry(stringResource(R.string.player_skip_animations), stringResource(R.string.player_skip_animations_subtitle), listOf("player", "next", "previous", "skip", "animation", "motion", "次へ", "前へ", "アニメーション"), playerSkipAnimations) { AppSettings.setPlayerSkipAnimations(!playerSkipAnimations) },
         SettingsSearchEntry(stringResource(R.string.repeat_button_reference_icon), stringResource(R.string.repeat_button_reference_icon_subtitle), listOf("repeat", "icon", "design", "Tinque", "Apple Music", "リピート", "アイコン", "デザイン"), repeatButtonUsesReferenceIcon) { AppSettings.setRepeatButtonUsesReferenceIcon(!repeatButtonUsesReferenceIcon) },
         SettingsSearchEntry(stringResource(R.string.player_skip_buttons_match_mini_player), stringResource(R.string.player_skip_buttons_match_mini_player_subtitle), listOf("player", "mini player", "previous", "next", "skip", "icon", "プレイヤー", "ミニプレイヤー", "前の曲", "次の曲", "アイコン"), playerSkipButtonsMatchMiniPlayer) { AppSettings.setPlayerSkipButtonsMatchMiniPlayer(!playerSkipButtonsMatchMiniPlayer) },
-        SettingsSearchEntry(stringResource(R.string.retro_player_mode), stringResource(R.string.retro_player_mode_subtitle), listOf("player", "retro", "classic", "remote", "レトロ", "プレーヤー", "リモコン"), retroPlayerMode) { AppSettings.setRetroPlayerMode(!retroPlayerMode) },
         SettingsSearchEntry(
             title = stringResource(R.string.pill_motion_style),
             subtitle = stringResource(R.string.pill_motion_style_subtitle),
@@ -8760,69 +8760,11 @@ fun SettingsScreen(
                 )
                 RowDivider()
             }
-            SettingsRow(
-                icon = Icons.Rounded.Headphones,
-                title = stringResource(R.string.walkman_player_style),
-                subtitle = stringResource(R.string.walkman_player_style_subtitle),
-                trailing = {
-                    Switch(
-                        checked = walkmanPlayerStyle,
-                        onCheckedChange = AppSettings::setWalkmanPlayerStyle,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setWalkmanPlayerStyle(!walkmanPlayerStyle) },
+            NowPlayingSkinSetting(
+                selected = nowPlayingSkin,
+                retroBackground = retroPlayerBackground,
+                onOpenRetroBackground = { showRetroPlayerBackgroundPicker = true },
             )
-            RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.MusicNote,
-                title = stringResource(R.string.retro_player_mode),
-                subtitle = stringResource(R.string.retro_player_mode_subtitle),
-                trailing = {
-                    Switch(
-                        checked = retroPlayerMode,
-                        onCheckedChange = AppSettings::setRetroPlayerMode,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setRetroPlayerMode(!retroPlayerMode) },
-            )
-            if (retroPlayerMode) {
-                SettingsRow(
-                    icon = Icons.Rounded.Gradient,
-                    title = stringResource(R.string.retro_player_background),
-                    subtitle = stringResource(
-                        if (retroPlayerBackground == RetroPlayerBackground.BLACK) {
-                            R.string.retro_player_background_black
-                        } else R.string.retro_player_background_artwork
-                    ),
-                    trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(
-                                    if (retroPlayerBackground == RetroPlayerBackground.BLACK) {
-                                        R.string.retro_player_background_black
-                                    } else R.string.retro_player_background_artwork
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    onClick = { showRetroPlayerBackgroundPicker = true },
-                )
-            }
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.ViewStream,
@@ -14169,4 +14111,163 @@ private fun SegmentedControl(
             }
         }
     }
+}
+
+@Composable
+private fun NowPlayingSkin.localizedLabel(): String = stringResource(
+    when (this) {
+        NowPlayingSkin.STANDARD -> R.string.now_playing_skin_standard
+        NowPlayingSkin.WALKMAN -> R.string.now_playing_skin_walkman
+        NowPlayingSkin.RETRO -> R.string.now_playing_skin_retro
+        NowPlayingSkin.VINYL -> R.string.now_playing_skin_vinyl
+        NowPlayingSkin.POSTER -> R.string.now_playing_skin_poster
+        NowPlayingSkin.TAPE_DECK -> R.string.now_playing_skin_tape_deck
+        NowPlayingSkin.SPEAKER -> R.string.now_playing_skin_speaker
+    },
+)
+
+@Composable
+private fun nowPlayingSkinSearchEntry(
+    selected: NowPlayingSkin,
+    label: String,
+): SettingsSearchEntry = SettingsSearchEntry(
+    title = stringResource(R.string.now_playing_skin),
+    subtitle = stringResource(R.string.now_playing_skin_subtitle),
+    keywords = listOf(
+        "player", "now playing", "skin", "layout", "ReChord", "vinyl", "poster", "tape deck", "speaker",
+        "walkman", "retro", "プレイヤー", "再生画面", "スキン", "レイアウト", "ウォークマン", "レトロ",
+    ),
+    valueLabel = label,
+) {
+    val next = (NowPlayingSkin.entries.indexOf(selected) + 1) % NowPlayingSkin.entries.size
+    AppSettings.setNowPlayingSkin(NowPlayingSkin.entries[next])
+}
+
+@Composable
+private fun NowPlayingSkinSetting(
+    selected: NowPlayingSkin,
+    retroBackground: RetroPlayerBackground,
+    onOpenRetroBackground: () -> Unit,
+) {
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    val label = selected.localizedLabel()
+    SettingsRow(
+        icon = Icons.Rounded.ViewStream,
+        title = stringResource(R.string.now_playing_skin),
+        subtitle = stringResource(R.string.now_playing_skin_subtitle),
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        onClick = { showPicker = true },
+    )
+    RowDivider()
+    if (selected == NowPlayingSkin.RETRO) {
+        val backgroundLabel = stringResource(
+            if (retroBackground == RetroPlayerBackground.BLACK) {
+                R.string.retro_player_background_black
+            } else R.string.retro_player_background_artwork,
+        )
+        SettingsRow(
+            icon = Icons.Rounded.Gradient,
+            title = stringResource(R.string.retro_player_background),
+            subtitle = backgroundLabel,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        backgroundLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            onClick = onOpenRetroBackground,
+        )
+    }
+    if (showPicker) {
+        NowPlayingSkinPickerDialog(
+            selected = selected,
+            onSelect = {
+                AppSettings.setNowPlayingSkin(it)
+                showPicker = false
+            },
+            onDismiss = { showPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun NowPlayingSkinPickerDialog(
+    selected: NowPlayingSkin,
+    onSelect: (NowPlayingSkin) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val skinGroups = listOf(
+        R.string.now_playing_skin_rechord_group to listOf(
+            NowPlayingSkin.STANDARD,
+            NowPlayingSkin.VINYL,
+            NowPlayingSkin.POSTER,
+            NowPlayingSkin.TAPE_DECK,
+            NowPlayingSkin.SPEAKER,
+        ),
+        R.string.now_playing_skin_musicbeat_group to listOf(
+            NowPlayingSkin.WALKMAN,
+            NowPlayingSkin.RETRO,
+        ),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.now_playing_skin)) },
+        text = {
+            Column {
+                skinGroups.forEach { (heading, skins) ->
+                    Text(
+                        text = stringResource(heading),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 3.dp),
+                    )
+                    skins.forEach { skin ->
+                        val label = skin.localizedLabel()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(skin) }
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selected == skin, onClick = { onSelect(skin) })
+                            Text(label, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    if (heading == R.string.now_playing_skin_musicbeat_group) {
+                        Text(
+                            text = stringResource(R.string.now_playing_skin_shared_standard),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 56.dp, bottom = 4.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+        },
+    )
 }

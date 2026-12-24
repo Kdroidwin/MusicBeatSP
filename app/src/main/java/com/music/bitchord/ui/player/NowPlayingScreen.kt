@@ -324,6 +324,7 @@ import com.music.bitchord.data.settings.ArtworkDisplayCrop
 import com.music.bitchord.data.settings.QueueArtworkMode
 import com.music.bitchord.ui.theme.CustomFont
 import com.music.bitchord.data.settings.RetroPlayerBackground
+import com.music.bitchord.data.settings.NowPlayingSkin
 import com.music.bitchord.data.settings.LyricsTextAlignment
 import com.music.bitchord.data.settings.SeekButtonMode
 import com.music.bitchord.data.settings.TransportSideAction
@@ -1288,7 +1289,7 @@ fun NowPlayingScreen(
                 ?.artworkMode
             ?: playerArtworkMode
     }
-    val retroPlayerMode by AppSettings.retroPlayerMode.collectAsStateWithLifecycle()
+    val nowPlayingSkin by AppSettings.nowPlayingSkin.collectAsStateWithLifecycle()
     val retroPlayerBackground by AppSettings.retroPlayerBackground.collectAsStateWithLifecycle()
     // Artwork geometry is its own setting. The retro layout changes the
     // controls and the backdrop treatment; it must not silently turn a chosen
@@ -1521,7 +1522,8 @@ fun NowPlayingScreen(
     val hideUnknownPlayerArtist by AppSettings.hideUnknownPlayerArtist.collectAsStateWithLifecycle()
     val centerPlayerTrackInfo by AppSettings.centerPlayerTrackInfo.collectAsStateWithLifecycle()
     val playerDetailsVerticalMenu by AppSettings.playerDetailsVerticalMenu.collectAsStateWithLifecycle()
-    val walkmanPlayerStyle by AppSettings.walkmanPlayerStyle.collectAsStateWithLifecycle()
+    val walkmanPlayerStyle = nowPlayingSkin == NowPlayingSkin.WALKMAN
+    val retroPlayerMode = nowPlayingSkin == NowPlayingSkin.RETRO
     val retroPlayerLayout = walkmanPlayerStyle || retroPlayerMode
     val artworkBackdropBlurDp by AppSettings.artworkBackdropBlurDp.collectAsStateWithLifecycle()
     val fullBleedArtworkBottomBlurStrengthDp by AppSettings.fullBleedArtworkBottomBlurStrengthDp.collectAsStateWithLifecycle()
@@ -3360,6 +3362,37 @@ fun NowPlayingScreen(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
+                        val skinArtworkModifier = when (nowPlayingSkin) {
+                            NowPlayingSkin.VINYL -> Modifier
+                                .align(Alignment.Center)
+                                .fillMaxSize(0.62f)
+                                .aspectRatio(1f)
+                                .clip(CircleShape)
+                            NowPlayingSkin.POSTER -> Modifier
+                                .align(Alignment.Center)
+                                .fillMaxHeight(0.92f)
+                                .aspectRatio(0.72f)
+                                .clip(RoundedCornerShape(5.dp))
+                            NowPlayingSkin.TAPE_DECK -> Modifier
+                                .align(Alignment.Center)
+                                .fillMaxWidth(0.58f)
+                                .aspectRatio(1.55f)
+                                .clip(RoundedCornerShape(5.dp))
+                            NowPlayingSkin.SPEAKER -> Modifier
+                                .align(Alignment.Center)
+                                .fillMaxSize(0.54f)
+                                .aspectRatio(1f)
+                                .clip(CircleShape)
+                            NowPlayingSkin.STANDARD,
+                            NowPlayingSkin.WALKMAN,
+                            NowPlayingSkin.RETRO,
+                            -> Modifier.fillMaxSize()
+                        }
+                        NowPlayingSkinArtwork(
+                            skin = nowPlayingSkin,
+                            isPlaying = isPlaying,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                         if (!artLoaded && !canvasRendered) {
                             Icon(
                                 imageVector = BitChordIcons.MusicNote,
@@ -3374,7 +3407,7 @@ fun NowPlayingScreen(
                                     model = previewRequest,
                                     contentDescription = null,
                                     contentScale = sleeveContentScale,
-                                    modifier = Modifier.fillMaxSize(),
+                                modifier = skinArtworkModifier,
                                 )
                             }
                         }
@@ -3450,8 +3483,7 @@ fun NowPlayingScreen(
                             // or otherwise; the request stays mounted so
                             // loading still finishes in the background and
                             // [artLoaded] still flips the moment it does.
-                            modifier = Modifier
-                                .fillMaxSize()
+                            modifier = skinArtworkModifier
                                 .drawWithContent { if (artLoaded || !canvasRendered) drawContent() },
                         )
 
@@ -3470,7 +3502,7 @@ fun NowPlayingScreen(
                                     onRenderedChanged = { canvasRendered = it },
                                     onFrameCaptured = { canvasFrame = it },
                                     refreshFrameEveryMs = meshRefreshMs,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = skinArtworkModifier,
                                 )
                             }
                         }
