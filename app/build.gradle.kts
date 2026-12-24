@@ -440,10 +440,34 @@ val renameStandardReleaseApks = tasks.register("renameStandardReleaseApks") {
     doLast {
         val outputDir = layout.buildDirectory.dir("outputs/apk/standard/release").get().asFile
         if (!outputDir.isDirectory) return@doLast
+
+        // AGP may keep the freshly packaged APK under intermediates/apk after
+        // this task renamed the previous output. In that case, scanning only
+        // outputs/apk finds no app-standard file and leaves a stale app-full
+        // APK in place. Always publish the newest standard APK for each ABI.
+        val intermediateDir = layout.buildDirectory.dir("intermediates/apk/standard/release").get().asFile
+        val candidates = sequenceOf(outputDir, intermediateDir)
+            .filter { it.isDirectory }
+            .flatMap { dir ->
+                dir.walkTopDown()
+                    .filter { it.isFile && it.name.startsWith("app-standard-") && it.name.endsWith("-release.apk") }
+                    .asSequence()
+            }
+            .distinctBy { it.canonicalPath }
+            .groupBy { it.name.replaceFirst("app-standard-", "app-full-") }
+        candidates.forEach { (outputName, files) ->
+            val source = files.maxByOrNull { it.lastModified() } ?: return@forEach
+            val destination = outputDir.resolve(outputName)
+            if (source.canonicalFile != destination.canonicalFile) {
+                source.copyTo(destination, overwrite = true)
+                destination.setLastModified(source.lastModified())
+            }
+        }
+
         outputDir.walkTopDown()
             .filter {
                 it.isFile && it.name.startsWith("app-standard-") &&
-                    (it.name.endsWith("-release.apk") || it.name.endsWith("-release.dm"))
+                    it.name.endsWith("-release.dm")
             }
             .forEach { apk ->
                 val destination = apk.resolveSibling(apk.name.replaceFirst("app-standard-", "app-full-"))
