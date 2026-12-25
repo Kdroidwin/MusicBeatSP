@@ -7,12 +7,13 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.music.bitchord.data.Http
 import com.music.bitchord.data.net.PublicInternetDns
+import com.music.bitchord.data.proxy.ProxyRouter
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
-import okhttp3.OkHttpClient
 import com.music.bitchord.playback.dlna.DLNA_HTTP_SCHEME
 import com.music.bitchord.playback.dlna.DLNA_HTTPS_SCHEME
 import com.music.bitchord.playback.dlna.DlnaHttpDataSource
@@ -129,20 +130,18 @@ internal class PolicyRoutingDataSource(
         private val moduleFactory: DataSource.Factory,
         private val dlnaFactory: DataSource.Factory = DlnaHttpDataSource.Factory(),
         private val dlnaHttpsFactory: DataSource.Factory = OkHttpDataSource.Factory(
-            OkHttpClient.Builder()
+            Http.untrustedClient.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .callTimeout(45, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(false)
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .dns(PublicInternetDns)
-                .addNetworkInterceptor(PublicInternetDns.publicConnectionInterceptor())
+                .dns(ProxyRouter.dns(PublicInternetDns))
                 .dispatcher(Dispatcher().apply { maxRequests = 8; maxRequestsPerHost = 4 })
                 .connectionPool(ConnectionPool(2, 1, TimeUnit.MINUTES))
                 .cookieJar(okhttp3.CookieJar.NO_COOKIES)
                 .authenticator(okhttp3.Authenticator.NONE)
-                .proxyAuthenticator(okhttp3.Authenticator.NONE)
                 .build(),
         ),
     ) : DataSource.Factory {

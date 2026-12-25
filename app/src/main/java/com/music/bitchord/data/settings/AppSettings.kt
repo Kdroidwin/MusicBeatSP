@@ -18,6 +18,9 @@ import com.music.bitchord.BuildConfig
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.proxy.ProxyConfig
+import com.music.bitchord.data.proxy.ProxyProtocol
+import com.music.bitchord.data.proxy.ProxyRouter
 import com.music.bitchord.data.innertube.YoutubeStreamBootstrap
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.feature.artistimage.model.ArtistSort
@@ -1354,6 +1357,22 @@ object AppSettings {
 
     /** Blocks app-managed network requests while keeping local and cached media available. */
     val offlineMode = MutableStateFlow(false)
+    /** App-wide HTTP/SOCKS proxy. The password is kept in AuthStore, not preferences. */
+    val proxyEnabled = MutableStateFlow(false)
+    val proxyProtocol = MutableStateFlow(ProxyProtocol.HTTP)
+    val proxyHost = MutableStateFlow("")
+    val proxyPort = MutableStateFlow(0)
+    val proxyUsername = MutableStateFlow("")
+    val proxyPassword = MutableStateFlow("")
+    val proxyConfig: ProxyConfig
+        get() = ProxyConfig(
+            enabled = proxyEnabled.value,
+            protocol = proxyProtocol.value,
+            host = proxyHost.value,
+            port = proxyPort.value,
+            username = proxyUsername.value,
+            password = proxyPassword.value,
+        )
     /** Last selected Radiko prefecture; kept in the shared settings backup. */
     val radioAreaId = MutableStateFlow("JP13")
     /** The selected radio catalog. Radiko remains the default for existing installs. */
@@ -2606,6 +2625,15 @@ object AppSettings {
         hidePlayerLyricsStripChevron.value = prefs.getBoolean(KEY_HIDE_PLAYER_LYRICS_STRIP_CHEVRON, true)
         val wasOffline = offlineMode.value
         offlineMode.value = prefs.getBoolean(KEY_OFFLINE_MODE, false)
+        proxyEnabled.value = prefs.getBoolean(KEY_PROXY_ENABLED, false)
+        proxyProtocol.value = runCatching {
+            ProxyProtocol.valueOf(prefs.getString(KEY_PROXY_PROTOCOL, ProxyProtocol.HTTP.name).orEmpty())
+        }.getOrDefault(ProxyProtocol.HTTP)
+        proxyHost.value = prefs.getString(KEY_PROXY_HOST, "").orEmpty()
+        proxyPort.value = prefs.getInt(KEY_PROXY_PORT, 0).coerceIn(0, 65535)
+        proxyUsername.value = prefs.getString(KEY_PROXY_USERNAME, "").orEmpty()
+        proxyPassword.value = authStore.getProtectedValue(KEY_PROXY_PASSWORD).orEmpty()
+        ProxyRouter.setGlobal(proxyConfig)
         radioAreaId.value = prefs.getString(KEY_RADIO_AREA_ID, "JP13")
             ?.takeIf { it.matches(Regex("JP\\d{1,2}")) }
             ?: "JP13"
@@ -5218,6 +5246,34 @@ object AppSettings {
         if (!value && youtubeMusicEnabled.value) YoutubeStreamBootstrap.initializeIfAllowed(appContext)
     }
 
+    /** Saves proxy settings atomically and applies them to subsequent requests. */
+    fun setProxyConfig(config: ProxyConfig): Boolean {
+        if (!this::prefs.isInitialized || !this::authStore.isInitialized) return false
+        val normalized = config.normalized()
+        if (normalized.enabled && normalized.validationError(requireConfigured = true) != null) return false
+        val previous = proxyConfig
+        if (normalized.password != proxyPassword.value &&
+            !authStore.setProtectedValueStrict(KEY_PROXY_PASSWORD, normalized.password) &&
+            normalized.password.isNotEmpty()
+        ) return false
+        proxyEnabled.value = normalized.enabled
+        proxyProtocol.value = normalized.protocol
+        proxyHost.value = normalized.host
+        proxyPort.value = normalized.port
+        proxyUsername.value = normalized.username
+        proxyPassword.value = normalized.password
+        prefs.edit()
+            .putBoolean(KEY_PROXY_ENABLED, normalized.enabled)
+            .putString(KEY_PROXY_PROTOCOL, normalized.protocol.name)
+            .putString(KEY_PROXY_HOST, normalized.host)
+            .putInt(KEY_PROXY_PORT, normalized.port)
+            .putString(KEY_PROXY_USERNAME, normalized.username)
+            .apply()
+        ProxyRouter.setGlobal(normalized)
+        if (previous != normalized) Http.evictConnections()
+        return true
+    }
+
     fun setRadioAreaId(value: String) {
         if (!value.matches(Regex("JP\\d{1,2}"))) return
         radioAreaId.value = value
@@ -6979,6 +7035,7 @@ object AppSettings {
         KEY_WEBDAV_PASSWORD,
         KEY_SMB_USERNAME,
         KEY_SMB_PASSWORD,
+        KEY_PROXY_PASSWORD,
     )
 
     /** Account identity is kept on this device but is not an application setting. */
@@ -7024,6 +7081,11 @@ object AppSettings {
         KEY_DLNA_RENDERER_WARNING_ACKNOWLEDGED,
         KEY_SIGNATURE_API_ENABLED,
         KEY_SIGNATURE_API_URL,
+        KEY_PROXY_ENABLED,
+        KEY_PROXY_PROTOCOL,
+        KEY_PROXY_HOST,
+        KEY_PROXY_PORT,
+        KEY_PROXY_USERNAME,
     )
 
     private val OBSOLETE_ONLINE_KEYS = setOf(
@@ -7379,6 +7441,12 @@ object AppSettings {
     private const val KEY_SHOW_PLAYER_LYRICS_STRIP = "show_player_lyrics_strip"
     private const val KEY_HIDE_PLAYER_LYRICS_STRIP_CHEVRON = "hide_player_lyrics_strip_chevron"
     private const val KEY_OFFLINE_MODE = "offline_mode"
+    private const val KEY_PROXY_ENABLED = "proxy_enabled"
+    private const val KEY_PROXY_PROTOCOL = "proxy_protocol"
+    private const val KEY_PROXY_HOST = "proxy_host"
+    private const val KEY_PROXY_PORT = "proxy_port"
+    private const val KEY_PROXY_USERNAME = "proxy_username"
+    private const val KEY_PROXY_PASSWORD = "proxy_password"
     private const val KEY_RADIO_AREA_ID = "radio_area_id"
     private const val KEY_RADIO_SERVICE = "radio_service"
     private const val KEY_RADIO_TAB_MIGRATED = "radio_tab_migrated"

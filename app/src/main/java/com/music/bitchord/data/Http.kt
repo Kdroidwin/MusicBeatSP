@@ -3,6 +3,7 @@ package com.music.bitchord.data
 import android.util.Log
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.net.PublicInternetDns
+import com.music.bitchord.data.proxy.ProxyRouter
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -83,6 +84,13 @@ object Http {
     /** Stops in-flight HTTP work when the user switches the whole app offline. */
     fun cancelAllNetworkRequests() {
         activeNetworkCalls.toList().forEach { call -> runCatching { call.cancel() } }
+    }
+
+    /** Drop idle sockets after the proxy endpoint or mode changes. */
+    fun evictConnections() {
+        client.connectionPool.evictAll()
+        untrustedClient.connectionPool.evictAll()
+        lyricsClient.connectionPool.evictAll()
     }
 
     /** Stops requests and streams tied to one configured remote-server origin. */
@@ -200,6 +208,9 @@ object Http {
         .retryOnConnectionFailure(true)
         .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+        .proxySelector(ProxyRouter.selector)
+        .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
+        .addInterceptor(ProxyRouter.failClosedInterceptor)
         .addInterceptor { chain ->
             if (AppSettings.offlineMode.value) throw IOException("Offline mode is enabled")
             val initialRequest = chain.request()
@@ -299,7 +310,10 @@ object Http {
         .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
         .cookieJar(okhttp3.CookieJar.NO_COOKIES)
         .authenticator(okhttp3.Authenticator.NONE)
-        .dns(PublicInternetDns)
+        .proxySelector(ProxyRouter.selector)
+        .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
+        .addInterceptor(ProxyRouter.failClosedInterceptor)
+        .dns(ProxyRouter.dns(PublicInternetDns))
         .addNetworkInterceptor(PublicInternetDns.publicConnectionInterceptor())
         .addInterceptor { chain ->
             val request = chain.request()
@@ -398,7 +412,10 @@ object Http {
         // Provider and extension URLs are untrusted input. Resolve only public
         // internet addresses so an HTTPS hostname cannot be pointed at a
         // device, router, or private service on the local network.
-        .dns(PublicInternetDns)
+        .proxySelector(ProxyRouter.selector)
+        .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
+        .addInterceptor(ProxyRouter.failClosedInterceptor)
+        .dns(ProxyRouter.dns(PublicInternetDns))
         .addNetworkInterceptor(PublicInternetDns.publicConnectionInterceptor())
         .retryOnConnectionFailure(true)
         .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })

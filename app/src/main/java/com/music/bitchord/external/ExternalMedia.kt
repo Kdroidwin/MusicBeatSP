@@ -15,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.music.bitchord.data.net.PublicInternetDns
+import com.music.bitchord.data.proxy.ProxyRouter
 import com.music.bitchord.data.settings.AppSettings
 import okhttp3.Dns
 import okhttp3.OkHttpClient
@@ -83,17 +85,21 @@ object ExternalMedia {
             .callTimeout(20, TimeUnit.SECONDS)
             .cookieJar(okhttp3.CookieJar.NO_COOKIES)
             .authenticator(okhttp3.Authenticator.NONE)
+            .proxySelector(ProxyRouter.selector)
+            .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
+            .addInterceptor(ProxyRouter.failClosedInterceptor)
             .addInterceptor { chain ->
                 if (AppSettings.offlineMode.value) throw IOException("Offline mode is enabled")
                 chain.proceed(chain.request())
             }
-            .dns(Dns { hostname ->
+            .dns(ProxyRouter.dns(Dns { hostname ->
                 val addresses = Dns.SYSTEM.lookup(hostname)
                 if (addresses.isEmpty() || addresses.any { !it.isPubliclyRoutable() }) {
                     throw UnknownHostException("Artwork host does not resolve to public addresses")
                 }
                 addresses
-            })
+            }))
+            .addNetworkInterceptor(PublicInternetDns.publicConnectionInterceptor())
             .addNetworkInterceptor { chain ->
                 val url = chain.request().url
                 if (AppSettings.offlineMode.value || !url.isHttps || url.port != 443 || url.encodedUsername.isNotEmpty() ||

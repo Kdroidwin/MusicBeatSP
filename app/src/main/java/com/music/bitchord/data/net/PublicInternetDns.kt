@@ -1,5 +1,6 @@
 package com.music.bitchord.data.net
 
+import com.music.bitchord.data.proxy.ProxyRouter
 import okhttp3.Dns
 import okhttp3.Interceptor
 import java.io.IOException
@@ -27,12 +28,24 @@ object PublicInternetDns : Dns {
      * the socket is connected and therefore inspect the actual peer address.
      */
     fun publicConnectionInterceptor(): Interceptor = Interceptor { chain ->
-        val address = chain.connection()?.socket()?.inetAddress
-            ?: throw IOException("Could not verify the remote address")
-        if (!isPublicAddress(address)) {
-            throw IOException("Connection to a private or reserved network address is blocked")
+        val connection = chain.connection() ?: throw IOException("Could not verify the remote address")
+        val request = chain.request()
+        if (ProxyRouter.isConfiguredProxy(connection.route().proxy)) {
+            // The socket peer is the user's explicitly configured proxy in
+            // this case. Keep the extension/lyrics SSRF boundary by checking
+            // the requested destination itself before letting the proxy route
+            // carry it; a private proxy IP is allowed only when configured.
+            val destinationAddresses = runCatching { Dns.SYSTEM.lookup(request.url.host) }.getOrNull()
+            if (destinationAddresses.isNullOrEmpty() || destinationAddresses.any { !isPublicAddress(it) }) {
+                throw IOException("Connection to a private or reserved network address is blocked")
+            }
+        } else {
+            val address = connection.socket().inetAddress
+            if (!isPublicAddress(address)) {
+                throw IOException("Connection to a private or reserved network address is blocked")
+            }
         }
-        chain.proceed(chain.request())
+        chain.proceed(request)
     }
 
     private fun isNonPublic(address: InetAddress): Boolean {

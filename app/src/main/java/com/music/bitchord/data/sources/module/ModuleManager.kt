@@ -4,6 +4,7 @@ import android.util.Log
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.net.PublicInternetDns
+import com.music.bitchord.data.proxy.ProxyRouter
 import com.music.bitchord.data.sources.SourceRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +53,9 @@ internal fun redactModuleUrl(url: String): String =
  */
 class ModuleManager(private val sourceConfigId: String) {
 
-    private val scriptNetworkClient by lazy { Http.untrustedClient.newBuilder().dns(PublicInternetDns).build() }
+    private val scriptNetworkClient by lazy {
+        Http.untrustedClient.newBuilder().dns(ProxyRouter.dns(PublicInternetDns)).build()
+    }
 
     private val json = Json {
         isLenient = true

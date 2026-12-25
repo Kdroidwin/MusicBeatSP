@@ -4,13 +4,13 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.MediaItem
+import com.music.bitchord.data.Http
 import com.music.bitchord.data.settings.SponsorBlockCategory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import java.util.LinkedHashMap
@@ -43,7 +43,7 @@ internal object SponsorBlockSegments {
     }
 
     // This client has no app cookies, source credentials, interceptors, or device-derived headers.
-    private val client = OkHttpClient.Builder()
+    private val client = Http.untrustedClient.newBuilder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS)

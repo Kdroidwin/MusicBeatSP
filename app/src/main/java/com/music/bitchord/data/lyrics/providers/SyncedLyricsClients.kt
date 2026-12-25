@@ -3,6 +3,7 @@ package com.music.bitchord.data.lyrics.providers
 import android.util.Base64
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.net.PublicInternetDns
+import com.music.bitchord.data.proxy.ProxyRouter
 import com.music.bitchord.data.lyrics.Musixmatch
 import com.music.bitchord.data.lyrics.NetEaseLyrics
 import com.music.bitchord.data.lyrics.QQMusicLyrics
@@ -52,7 +53,7 @@ internal object NativeLyricsHttp {
 
     val fastClient by lazy {
         Http.lyricsClient.newBuilder()
-            .dns(PublicInternetDns)
+            .dns(ProxyRouter.dns(PublicInternetDns))
             .connectTimeout(4, TimeUnit.SECONDS)
             .readTimeout(6, TimeUnit.SECONDS)
             .callTimeout(7, TimeUnit.SECONDS)
@@ -62,7 +63,7 @@ internal object NativeLyricsHttp {
 
     val paxClient by lazy {
         Http.lyricsClient.newBuilder()
-            .dns(PublicInternetDns)
+            .dns(ProxyRouter.dns(PublicInternetDns))
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(9, TimeUnit.SECONDS)

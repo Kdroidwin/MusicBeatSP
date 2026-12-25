@@ -2,6 +2,7 @@ package com.music.bitchord.data.spotify
 
 import android.content.Context
 import android.net.Uri
+import com.music.bitchord.data.proxy.ProxyRouter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -334,7 +335,7 @@ object SpotifyApi {
         var refreshed = false
         for (attempt in 0 until 3) {
             val token = SpotifyAuth.accessToken(ctx, forceRefresh = refreshed)
-            val c = URL(BASE + path).openConnection() as HttpURLConnection
+            val c = ProxyRouter.openConnection(URL(BASE + path)) as HttpURLConnection
             c.requestMethod = method
             c.setRequestProperty("Authorization", "Bearer $token")
             c.setRequestProperty("Accept", "application/json")
@@ -377,7 +378,7 @@ object SpotifyApi {
 
     /** 画像(i.scdn.co など)のバイト列 */
     fun fetchBytes(url: String): ByteArray {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = ProxyRouter.openConnection(URL(url)) as HttpURLConnection
         c.connectTimeout = 10000
         c.readTimeout = 20000
         try {

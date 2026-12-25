@@ -191,6 +191,7 @@ import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.ui.components.languageDisplayNameRes
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.FastScroller
+import com.music.bitchord.ui.components.ProxySettingsDialog
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
@@ -3624,6 +3625,10 @@ fun SettingsScreen(
     val showPlayerLyricsStrip by AppSettings.showPlayerLyricsStrip.collectAsStateWithLifecycle()
     val hidePlayerLyricsStripChevron by AppSettings.hidePlayerLyricsStripChevron.collectAsStateWithLifecycle()
     val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
+    val proxyEnabled by AppSettings.proxyEnabled.collectAsStateWithLifecycle()
+    val proxyProtocol by AppSettings.proxyProtocol.collectAsStateWithLifecycle()
+    val proxyHost by AppSettings.proxyHost.collectAsStateWithLifecycle()
+    val proxyPort by AppSettings.proxyPort.collectAsStateWithLifecycle()
     val youtubeMusicEnabled by AppSettings.youtubeMusicEnabled.collectAsStateWithLifecycle()
     val youtubeMusicSearchDefault by AppSettings.youtubeMusicSearchDefault.collectAsStateWithLifecycle()
     val includeYoutubeMusicVideosInSearch by AppSettings.includeYoutubeMusicVideosInSearch.collectAsStateWithLifecycle()
@@ -3841,6 +3846,7 @@ fun SettingsScreen(
     }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
     var selectedSettingsCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var showProxyEditor by rememberSaveable { mutableStateOf(false) }
     var showArtistSignatureEditor by rememberSaveable { mutableStateOf(false) }
     var showSpotifyCanvasEditor by rememberSaveable { mutableStateOf(false) }
     var showLauncherIconPicker by rememberSaveable { mutableStateOf(false) }
@@ -4070,6 +4076,17 @@ fun SettingsScreen(
             activate = {},
         ),
         SettingsSearchEntry(stringResource(R.string.offline_mode), stringResource(R.string.offline_mode_subtitle), listOf("offline", "オフライン", "通信"), offlineMode) { AppSettings.setOfflineMode(!offlineMode) },
+        SettingsSearchEntry(
+            title = stringResource(R.string.proxy),
+            subtitle = stringResource(R.string.proxy_subtitle),
+            keywords = listOf("proxy", "network proxy", "http proxy", "socks5", "プロキシ", "通信経路", "ネットワーク"),
+            valueLabel = when {
+                !proxyEnabled -> stringResource(R.string.proxy_off)
+                proxyHost.isBlank() || proxyPort !in 1..65535 -> stringResource(R.string.proxy_not_configured)
+                else -> "${proxyProtocol.name} · $proxyHost:$proxyPort"
+            },
+            activate = { showProxyEditor = true },
+        ),
         SettingsSearchEntry(
             stringResource(R.string.youtube_music_enabled),
             stringResource(R.string.youtube_music_enabled_subtitle),
@@ -10579,6 +10596,17 @@ fun SettingsScreen(
             )
             RowDivider()
             SettingsRow(
+                icon = Icons.Rounded.Dns,
+                title = stringResource(R.string.proxy),
+                subtitle = when {
+                    !proxyEnabled -> stringResource(R.string.proxy_off)
+                    proxyHost.isBlank() || proxyPort !in 1..65535 -> stringResource(R.string.proxy_not_configured)
+                    else -> "${proxyProtocol.name} · $proxyHost:$proxyPort"
+                },
+                onClick = { showProxyEditor = true },
+            )
+            RowDivider()
+            SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
                 title = stringResource(R.string.show_nerd_stats),
                 subtitle = stringResource(R.string.show_nerd_stats_subtitle),
@@ -11300,6 +11328,10 @@ fun SettingsScreen(
     ArtistSignatureApiSettingsDialog(
         show = showArtistSignatureEditor,
         onDismiss = { showArtistSignatureEditor = false },
+    )
+    ProxySettingsDialog(
+        show = showProxyEditor,
+        onDismiss = { showProxyEditor = false },
     )
     SpotifyCanvasSetupDialog(
         show = showSpotifyCanvasEditor,

@@ -15,6 +15,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import android.util.Base64
 import com.music.bitchord.auth.AuthStore
+import com.music.bitchord.data.proxy.ProxyRouter
 
 /** ログインが必要(まだしていない・取り消された)ことを表す */
 class SpotifyLoginRequired : IOException("Spotify login required")
@@ -209,7 +210,7 @@ object SpotifyAuth {
 
     private fun tokenRequest(vararg form: Pair<String, String>): JSONObject {
         val body = form.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8")}" }.toByteArray()
-        val c = URL("https://accounts.spotify.com/api/token").openConnection() as HttpURLConnection
+        val c = ProxyRouter.openConnection(URL("https://accounts.spotify.com/api/token")) as HttpURLConnection
         c.requestMethod = "POST"
         c.doOutput = true
         c.connectTimeout = 10000

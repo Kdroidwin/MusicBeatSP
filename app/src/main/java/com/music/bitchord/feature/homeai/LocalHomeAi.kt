@@ -7,6 +7,7 @@ import android.util.Log
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import com.music.bitchord.data.proxy.ProxyRouter
 import com.music.bitchord.data.lyrics.CtcFfmpegDecoder
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
@@ -184,7 +185,7 @@ object LocalHomeAi {
                 destination.delete()
                 val temporary = File(directory, "${model.name}.part")
                 temporary.delete()
-                val connection = URL(model.url).openConnection() as HttpURLConnection
+                val connection = ProxyRouter.openConnection(URL(model.url)) as HttpURLConnection
                 try {
                     connection.connectTimeout = 20_000
                     connection.readTimeout = 120_000
