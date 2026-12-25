@@ -852,6 +852,9 @@ object AppSettings {
     val stereoWidthPercent = MutableStateFlow(100)
     /** Low-frequency headphone crossfeed; disabled unless explicitly enabled. */
     val crossfeedEnabled = MutableStateFlow(false)
+    /** Classic stereo centre-channel vocal reduction for karaoke playback. */
+    val karaokeCenterCancellationEnabled = MutableStateFlow(false)
+    val karaokeVocalReductionPercent = MutableStateFlow(80)
     /** In-app multichannel PCM to stereo downmix. Opt-in to preserve existing output. */
     val multichannelDownmixEnabled = MutableStateFlow(false)
     val multichannelDownmixPreampDb = MutableStateFlow(DownmixConfig.DEFAULT_PREAMP_DB)
@@ -2180,6 +2183,11 @@ object AppSettings {
         stereoWidthEnabled.value = prefs.getBoolean(KEY_STEREO_WIDTH_ENABLED, false)
         stereoWidthPercent.value = prefs.getInt(KEY_STEREO_WIDTH_PERCENT, 100).coerceIn(0, 200)
         crossfeedEnabled.value = prefs.getBoolean(KEY_CROSSFEED_ENABLED, false)
+        karaokeCenterCancellationEnabled.value = prefs.getBoolean(KEY_KARAOKE_CENTER_CANCELLATION_ENABLED, false)
+        karaokeVocalReductionPercent.value = prefs.getInt(
+            KEY_KARAOKE_VOCAL_REDUCTION_PERCENT,
+            80,
+        ).coerceIn(0, 100)
         multichannelDownmixEnabled.value = prefs.getBoolean(KEY_MULTICHANNEL_DOWNMIX_ENABLED, false)
         multichannelDownmixPreampDb.value = prefs.getFloat(
             KEY_MULTICHANNEL_DOWNMIX_PREAMP_DB,
@@ -3412,6 +3420,17 @@ object AppSettings {
     fun setCrossfeedEnabled(value: Boolean) {
         crossfeedEnabled.value = value
         prefs.edit().putBoolean(KEY_CROSSFEED_ENABLED, value).apply()
+    }
+
+    fun setKaraokeCenterCancellationEnabled(value: Boolean) {
+        karaokeCenterCancellationEnabled.value = value
+        prefs.edit().putBoolean(KEY_KARAOKE_CENTER_CANCELLATION_ENABLED, value).apply()
+    }
+
+    fun setKaraokeVocalReductionPercent(value: Int) {
+        val safeValue = value.coerceIn(0, 100)
+        karaokeVocalReductionPercent.value = safeValue
+        prefs.edit().putInt(KEY_KARAOKE_VOCAL_REDUCTION_PERCENT, safeValue).apply()
     }
 
     fun setMultichannelDownmixEnabled(value: Boolean) {
@@ -7179,6 +7198,8 @@ object AppSettings {
     private const val KEY_STEREO_WIDTH_ENABLED = "stereo_width_enabled"
     private const val KEY_STEREO_WIDTH_PERCENT = "stereo_width_percent"
     private const val KEY_CROSSFEED_ENABLED = "crossfeed_enabled"
+    private const val KEY_KARAOKE_CENTER_CANCELLATION_ENABLED = "karaoke_center_cancellation_enabled"
+    private const val KEY_KARAOKE_VOCAL_REDUCTION_PERCENT = "karaoke_vocal_reduction_percent"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_PITCH = "playback_pitch"
     private const val KEY_THEME = "theme_mode"

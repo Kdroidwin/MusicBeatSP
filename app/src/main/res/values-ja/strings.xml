@@ -398,6 +398,10 @@
     <string name="stereo_width_value">幅: %1$d%%</string>
     <string name="crossfeed">クロスフィード</string>
     <string name="crossfeed_subtitle">左右のチャンネルを低域中心にわずかに混ぜ、ヘッドホンで自然な音場にします。初期設定はオフで、ビットパーフェクト再生中は適用されません。</string>
+    <string name="karaoke_center_cancellation">カラオケ・中央ボーカル抑制</string>
+    <string name="karaoke_center_cancellation_subtitle">ステレオ音源の中央成分を抑えます。中央に定位した楽器にも影響する場合があります。ステレオPCMのみ対応し、ビットパーフェクト再生中は適用されません。</string>
+    <string name="karaoke_vocal_reduction">中央成分の抑制量</string>
+    <string name="karaoke_reduction_value">%1$d%%</string>
     <string name="track_bookmarks">曲のしおり</string>
     <string name="track_bookmark_list">保存した位置</string>
     <string name="track_bookmark_empty">この曲にしおりはありません。</string>

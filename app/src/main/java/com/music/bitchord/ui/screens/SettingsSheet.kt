@@ -3737,6 +3737,8 @@ fun SettingsScreen(
     val parametricEqEnabled by AppSettings.parametricEqEnabled.collectAsStateWithLifecycle()
     val stereoWidthEnabled by AppSettings.stereoWidthEnabled.collectAsStateWithLifecycle()
     val crossfeedEnabled by AppSettings.crossfeedEnabled.collectAsStateWithLifecycle()
+    val karaokeCenterCancellationEnabled by AppSettings.karaokeCenterCancellationEnabled.collectAsStateWithLifecycle()
+    val karaokeVocalReductionPercent by AppSettings.karaokeVocalReductionPercent.collectAsStateWithLifecycle()
     val ebuR128Enabled by AppSettings.ebuR128Enabled.collectAsStateWithLifecycle()
     val convolutionEqEnabled by AppSettings.convolutionEqEnabled.collectAsStateWithLifecycle()
     val tpdfDitherEnabled by AppSettings.tpdfDitherEnabled.collectAsStateWithLifecycle()
@@ -4336,6 +4338,12 @@ fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.panorama_360), stringResource(R.string.panorama_360_subtitle), listOf("360", "panorama", "pinna", "room reverb", "surround", "パノラマ", "耳介", "ルームリバーブ", "サラウンド"), panorama360Enabled) { AppSettings.setPanorama360Enabled(!panorama360Enabled) },
         SettingsSearchEntry(stringResource(R.string.stereo_width), stringResource(R.string.stereo_width_subtitle), listOf("stereo width", "width", "mid side", "stereo image", "ステレオ幅", "ステレオ", "広がり", "音場"), stereoWidthEnabled) { showEqualizerSheet = true },
         SettingsSearchEntry(stringResource(R.string.crossfeed), stringResource(R.string.crossfeed_subtitle), listOf("crossfeed", "headphone", "stereo", "クロスフィード", "ヘッドホン", "左右", "音場"), crossfeedEnabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(
+            stringResource(R.string.karaoke_center_cancellation),
+            stringResource(R.string.karaoke_center_cancellation_subtitle),
+            listOf("karaoke", "vocal reduction", "centre cancel", "center cancel", "カラオケ", "ボーカル抑制", "中央成分"),
+            karaokeCenterCancellationEnabled,
+        ) { AppSettings.setKaraokeCenterCancellationEnabled(!karaokeCenterCancellationEnabled) },
         SettingsSearchEntry(stringResource(R.string.parametric_eq), stringResource(R.string.parametric_eq_subtitle), listOf("parametric", "equalizer", "frequency", "Q", "gain", "パラメトリック", "イコライザー", "周波数"), parametricEqEnabled) { showEqualizerSheet = true },
         SettingsSearchEntry(stringResource(R.string.ebu_r128), stringResource(R.string.ebu_r128_search_subtitle), listOf("ebu r128", "r128", "bs.1770", "lufs", "loudness", "ラウドネス", "音量統一"), ebuR128Enabled) { showEqualizerSheet = true },
         SettingsSearchEntry(stringResource(R.string.convolution_eq), stringResource(R.string.convolution_eq_search_subtitle), listOf("convolution", "fir", "impulse response", "FIR", "畳み込み", "インパルス応答", "音響補正"), convolutionEqEnabled) { showEqualizerSheet = true },
@@ -6547,6 +6555,39 @@ fun SettingsScreen(
                 },
                 onClick = { AppSettings.setVocalSeparationEnabled(!vocalSeparationEnabled) },
             )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.GraphicEq,
+                title = stringResource(R.string.karaoke_center_cancellation),
+                subtitle = stringResource(R.string.karaoke_center_cancellation_subtitle),
+                trailing = {
+                    Switch(
+                        checked = karaokeCenterCancellationEnabled,
+                        onCheckedChange = AppSettings::setKaraokeCenterCancellationEnabled,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = {
+                    AppSettings.setKaraokeCenterCancellationEnabled(!karaokeCenterCancellationEnabled)
+                },
+            )
+            if (karaokeCenterCancellationEnabled) {
+                SettingsRow(
+                    icon = Icons.Rounded.Tune,
+                    title = stringResource(R.string.karaoke_vocal_reduction),
+                    value = stringResource(R.string.karaoke_reduction_value, karaokeVocalReductionPercent),
+                )
+                Slider(
+                    value = karaokeVocalReductionPercent.toFloat(),
+                    onValueChange = { AppSettings.setKaraokeVocalReductionPercent(it.roundToInt()) },
+                    steps = 99,
+                    valueRange = 0f..100f,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
             if (!smartFade) {
                 RowDivider()
                 SettingsRow(

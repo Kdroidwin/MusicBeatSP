@@ -236,6 +236,7 @@ const val EXTRA_REORDER_ORDER = "bitchord.reorder.order"
 /** Each decoder owns its own mutable PCM processor state while two tracks overlap. */
 private data class PlaybackAudioChain(
     val downmix: MultichannelDownmixAudioProcessor = MultichannelDownmixAudioProcessor(),
+    val karaoke: KaraokeAudioProcessor = KaraokeAudioProcessor(),
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
     val surround360: Surround360AudioProcessor = Surround360AudioProcessor(),
     val parametricEq: ParametricEqAudioProcessor = ParametricEqAudioProcessor(),
@@ -2455,6 +2456,7 @@ class PlaybackService : MediaLibraryService() {
         .setRenderersFactory(
             silenceSkippingRenderers(
                 chain.downmix,
+                chain.karaoke,
                 chain.spatial,
                 chain.surround360,
                 chain.parametricEq,
@@ -5468,6 +5470,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun silenceSkippingRenderers(
         downmix: MultichannelDownmixAudioProcessor,
+        karaoke: KaraokeAudioProcessor,
         spatial: SpatialAudioProcessor,
         surround360: Surround360AudioProcessor,
         parametricEq: ParametricEqAudioProcessor,
@@ -5587,7 +5590,7 @@ class PlaybackService : MediaLibraryService() {
             )
             .setAudioProcessorChain(
                 FormatAwareAudioProcessorChain(
-                    arrayOf(downmix, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, convolutionEq, stereoWidth, crossfeed, spatial, transition, replayGain, darUpsampler),
+                    arrayOf(downmix, karaoke, pioneerMsr, dseeHx, resamplerCutoff, parametricEq, convolutionEq, stereoWidth, crossfeed, spatial, transition, replayGain, darUpsampler),
                     FormatAwareSilenceSkippingAudioProcessor(
                         MIN_SILENCE_US,
                         SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,
@@ -5651,6 +5654,11 @@ class PlaybackService : MediaLibraryService() {
         chain.stereoWidth.setConfig(
             enabled = AppSettings.stereoWidthEnabled.value,
             widthPercent = AppSettings.stereoWidthPercent.value,
+            bypassAll = bitPerfect,
+        )
+        chain.karaoke.setConfig(
+            enabled = AppSettings.karaokeCenterCancellationEnabled.value,
+            reductionPercent = AppSettings.karaokeVocalReductionPercent.value,
             bypassAll = bitPerfect,
         )
         chain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
@@ -6257,13 +6265,18 @@ class PlaybackService : MediaLibraryService() {
                     AppSettings.surround360Enabled,
                     AppSettings.panorama360Enabled,
                     AppSettings.stereoWidthEnabled,
-                    combine(AppSettings.crossfeedEnabled, BitPerfectOutput.ready) { crossfeed, bitPerfect ->
-                        crossfeed to bitPerfect
+                    combine(
+                        AppSettings.crossfeedEnabled,
+                        BitPerfectOutput.ready,
+                        AppSettings.karaokeCenterCancellationEnabled,
+                    ) { crossfeed, bitPerfect, karaoke ->
+                        Triple(crossfeed, bitPerfect, karaoke)
                     },
-                ) { milkDrop, surround, panorama, stereoWidth, crossfeedAndBitPerfect ->
+                ) { milkDrop, surround, panorama, stereoWidth, audioProcessing ->
                     !milkDrop && !surround && !panorama &&
-                        (!stereoWidth || crossfeedAndBitPerfect.second) &&
-                        (!crossfeedAndBitPerfect.first || crossfeedAndBitPerfect.second)
+                        (!stereoWidth || audioProcessing.second) &&
+                        (!audioProcessing.first || audioProcessing.second) &&
+                        (!audioProcessing.third || audioProcessing.second)
                 },
             ) { base, optionalPcmProcessing ->
                 base.first && base.second && optionalPcmProcessing
@@ -6465,6 +6478,15 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.crossfeedEnabled.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
+            AppSettings.karaokeCenterCancellationEnabled.collect {
+                updateAdvancedAudioEffects()
+                eachPlayer(::applyAudioOffloadPreference)
+            }
+        }
+        scope.launch {
+            AppSettings.karaokeVocalReductionPercent.collect { updateAdvancedAudioEffects() }
+        }
+        scope.launch {
             AppSettings.parametricEqEnabled.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
@@ -6608,7 +6630,8 @@ class PlaybackService : MediaLibraryService() {
             ((!AppSettings.replayGainEnabled.value && !AppSettings.ebuR128Enabled.value) || BitPerfectOutput.ready.value) &&
             (!AppSettings.convolutionEqEnabled.value || BitPerfectOutput.ready.value) &&
             (!AppSettings.stereoWidthEnabled.value || BitPerfectOutput.ready.value) &&
-            (!AppSettings.crossfeedEnabled.value || BitPerfectOutput.ready.value)
+            (!AppSettings.crossfeedEnabled.value || BitPerfectOutput.ready.value) &&
+            (!AppSettings.karaokeCenterCancellationEnabled.value || BitPerfectOutput.ready.value)
         val preferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
             .setAudioOffloadMode(
                 if (enabled) TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
@@ -6644,6 +6667,16 @@ class PlaybackService : MediaLibraryService() {
         )
         activeAudioChain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
         spareAudioChain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
+        activeAudioChain.karaoke.setConfig(
+            AppSettings.karaokeCenterCancellationEnabled.value,
+            AppSettings.karaokeVocalReductionPercent.value,
+            bitPerfect,
+        )
+        spareAudioChain.karaoke.setConfig(
+            AppSettings.karaokeCenterCancellationEnabled.value,
+            AppSettings.karaokeVocalReductionPercent.value,
+            bitPerfect,
+        )
         activeAudioChain.convolutionEq.enabled = AppSettings.convolutionEqEnabled.value
         activeAudioChain.convolutionEq.bypassForBitPerfect = bitPerfect
         spareAudioChain.convolutionEq.enabled = AppSettings.convolutionEqEnabled.value
