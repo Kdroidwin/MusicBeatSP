@@ -321,6 +321,11 @@ object LocalPlaylistStore {
         if (changed) persist()
     }
 
+    /** Removes every persisted identity used by the same remote WebDAV row. */
+    fun removeSongFromPlaylist(playlistId: String, song: Song) {
+        removeSongsFromPlaylist(playlistId, playlistEntryIds(song))
+    }
+
     fun removeSongsFromPlaylist(playlistId: String, songIds: Set<String>) {
         if (songIds.isEmpty()) return
         var changed = false
@@ -335,6 +340,24 @@ object LocalPlaylistStore {
             )
         }
         if (changed) persist()
+    }
+
+    /** Batch form that also clears legacy WebDAV IDs alongside their stream URLs. */
+    fun removeSongsFromPlaylist(playlistId: String, songs: Collection<Song>) {
+        val entryIds = songs.flatMapTo(linkedSetOf(), ::playlistEntryIds)
+        removeSongsFromPlaylist(playlistId, entryIds)
+    }
+
+    private fun playlistEntryIds(song: Song): Set<String> {
+        val localUri = song.localUri?.takeIf(String::isNotBlank)
+        val videoId = song.videoId.takeIf(String::isNotBlank)
+        // RemoteSong stores a WebDAV URL in localUri, while older playlist
+        // entries may have stored the corresponding "webdav:<URL>" video ID.
+        // Remove both aliases so an old entry cannot reappear after reopening.
+        if (videoId?.startsWith("webdav:") == true && localUri == videoId.removePrefix("webdav:")) {
+            return setOf(localUri, videoId)
+        }
+        return setOfNotNull(localUri ?: videoId)
     }
 
     fun getPlaylist(id: String): LocalPlaylist? {

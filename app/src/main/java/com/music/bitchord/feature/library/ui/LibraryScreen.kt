@@ -1090,7 +1090,7 @@ fun LibraryScreen(
                         removeFavoriteEntry(song)
                     } else {
                         val playlistId = drillDownPlaylistId ?: return@LocalSongDropdownMenu
-                        LocalPlaylistStore.removeSongFromPlaylist(playlistId, songKey)
+                        LocalPlaylistStore.removeSongFromPlaylist(playlistId, song)
                     }
                     drillDownSongs = drillDownSongs.filterNot { (it.localUri ?: it.videoId) == songKey }
                     Toast.makeText(
@@ -2334,7 +2334,7 @@ fun LibraryScreen(
                         if (drillDownIsFavorites) {
                             selectedPlaylistSongs.forEach(::removeFavoriteEntry)
                         } else {
-                            playlistId?.let { LocalPlaylistStore.removeSongsFromPlaylist(it, selectedIds) }
+                            playlistId?.let { LocalPlaylistStore.removeSongsFromPlaylist(it, selectedPlaylistSongs) }
                         }
                         drillDownSongs = drillDownSongs.filterNot(::isPlaylistSongSelected)
                         selectedPlaylistSongIds = emptySet()

@@ -1252,7 +1252,7 @@ fun LocalMusicScreen(
                     activeMenuSong = null
                     val playlistId = drillDownPlaylistId ?: return@LocalSongDropdownMenu
                     val songId = songSelectionKey(song)
-                    LocalPlaylistStore.removeSongFromPlaylist(playlistId, songId)
+                    LocalPlaylistStore.removeSongFromPlaylist(playlistId, song)
                     drillDownSongs = drillDownSongs.filterNot { songSelectionKey(it) == songId }
                     Toast.makeText(context, R.string.remove_from_playlist, Toast.LENGTH_SHORT).show()
                 }
@@ -2262,7 +2262,8 @@ fun LocalMusicScreen(
                     onClick = {
                         val playlistId = drillDownPlaylistId
                         if (playlistId != null && !drillDownIsSmartPlaylist && selectedSongIds.isNotEmpty()) {
-                            LocalPlaylistStore.removeSongsFromPlaylist(playlistId, selectedSongIds)
+                            val songsToRemove = drillDownSongs.filter { songSelectionKey(it) in selectedSongIds }
+                            LocalPlaylistStore.removeSongsFromPlaylist(playlistId, songsToRemove)
                             drillDownSongs = drillDownSongs.filterNot { songSelectionKey(it) in selectedSongIds }
                             Toast.makeText(context, R.string.remove_from_playlist, Toast.LENGTH_SHORT).show()
                         }
