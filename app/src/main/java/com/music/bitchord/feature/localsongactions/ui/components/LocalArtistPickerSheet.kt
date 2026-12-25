@@ -44,6 +44,7 @@ import com.music.bitchord.ui.components.ArtworkBackdrop
 import com.music.bitchord.ui.components.PlayerPopupSystemBars
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 
 /**
  * Separate modal bottom sheet presenting individual contributing artists for selection.
@@ -61,7 +62,8 @@ fun LocalArtistPickerSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val palette = playerMenuPalette ?: rememberArtworkPalette(song.thumbnailUrl, dark = true, artPx = ROW_ART_PX)
+    val artworkUrl = if (playerMenuPalette == null) rememberSongArtworkUrl(song, ROW_ART_PX) else null
+    val palette = playerMenuPalette ?: rememberArtworkPalette(artworkUrl, dark = true, artPx = ROW_ART_PX)
     val frostedPlayerDetails by AppSettings.frostedPlayerDetails.collectAsStateWithLifecycle()
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val useArtworkBackdrop = playerMenuPalette != null || (frostedPlayerDetails && allowArtworkColor)
@@ -86,7 +88,7 @@ fun LocalArtistPickerSheet(
             if (useArtworkBackdrop) {
                 ArtworkBackdrop(
                     palette = palette,
-                    imageUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
+                    imageUrl = artworkUrl,
                     modifier = Modifier.matchParentSize(),
                     washFraction = 0.75f,
                     artPx = ROW_ART_PX,

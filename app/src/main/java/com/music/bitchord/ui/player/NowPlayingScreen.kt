@@ -1223,7 +1223,11 @@ fun NowPlayingScreen(
     val queueManagerArtworkUrl = if (playerMenuPalette != null && queueManagerUsesOriginalMenuColors) {
         null
     } else {
-        song.thumbnailUrl
+        // The palette above is sampled from displayedArtUrl. Using the raw
+        // thumbnail here made the queue manager blur a different source from
+        // the player overflow sheet (especially for local tracks whose
+        // embedded artwork is preferred over a missing or stale thumbnail).
+        displayedArtUrl
     }
     val queueRainbowBackdropEnabled by AppSettings.playerQueueRainbowBackdrop.collectAsStateWithLifecycle()
     val queueBackdropColors = if (queueRainbowBackdropEnabled) {
@@ -1809,7 +1813,7 @@ fun NowPlayingScreen(
             artworkPalette = queueManagerPalette,
             artworkUrl = queueManagerArtworkUrl,
             glassArtworkPalette = artworkPalette,
-            glassArtworkUrl = song.thumbnailUrl,
+            glassArtworkUrl = displayedArtUrl,
             useFrostedGlass = frostedQueueManager,
             currentSongs = queue,
             currentIndex = queueIndex,

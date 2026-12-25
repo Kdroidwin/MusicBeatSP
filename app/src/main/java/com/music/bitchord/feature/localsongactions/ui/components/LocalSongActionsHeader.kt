@@ -36,9 +36,10 @@ import com.music.bitchord.data.settings.AppSettings
 fun LocalSongActionsHeader(
     song: Song,
     modifier: Modifier = Modifier,
+    artworkUrl: String? = null,
 ) {
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
-    val artworkModel = remember(song, folderArtworkFallbackMode) { song.artworkAt(ROW_ART_PX) }
+    val artworkModel = artworkUrl ?: remember(song, folderArtworkFallbackMode) { song.artworkAt(ROW_ART_PX) }
     Row(
         modifier = modifier
             .fillMaxWidth()

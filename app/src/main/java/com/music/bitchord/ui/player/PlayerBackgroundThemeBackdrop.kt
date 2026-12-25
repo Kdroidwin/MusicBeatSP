@@ -30,13 +30,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
-import com.music.bitchord.data.model.playerArtworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.PlayerArtworkMode
 import com.music.bitchord.data.settings.PlaylistPlaybackSettings
 import com.music.bitchord.data.settings.RetroPlayerBackground
 import com.music.bitchord.feature.localmusic.coil.LocalAudioArtworkFetcher
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 
 @Immutable
 data class PlayerMenuBackdropState(
@@ -62,12 +62,10 @@ fun PlayerBackgroundThemeBackdrop(
     if (song == null) return
 
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
-    val artworkUrl = remember(song, folderArtworkFallbackMode) {
-        song.playerArtworkAt(PLAYER_ART_PX)
-    }
+    val artworkUrl = rememberSongArtworkUrl(song, PLAYER_ART_PX)
     val localPreviewArtworkUrl = remember(song, artworkUrl, folderArtworkFallbackMode) {
         artworkUrl?.takeIf { LocalAudioArtworkFetcher.isLocalAudioUri(Uri.parse(it)) }
-            ?.let { song.playerArtworkAt(480) }
+            ?.let { it.artworkAt(480) }
     }
     val backdropArtworkUrl = localPreviewArtworkUrl ?: artworkUrl
     val palette = rememberArtworkPalette(backdropArtworkUrl, dark = true, artPx = PLAYER_ART_PX)
@@ -161,17 +159,17 @@ fun rememberPlayerBackdropSurfaceModifier(
     if (song == null) return Modifier
 
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
-    val artworkUrl = remember(song, folderArtworkFallbackMode, artworkUrlOverride) {
-        artworkUrlOverride?.artworkAt(PLAYER_ART_PX) ?: song.playerArtworkAt(PLAYER_ART_PX)
+    val resolvedSongArtworkUrl = if (artworkUrlOverride == null) {
+        rememberSongArtworkUrl(song, PLAYER_ART_PX)
+    } else {
+        null
+    }
+    val artworkUrl = remember(song, folderArtworkFallbackMode, artworkUrlOverride, resolvedSongArtworkUrl) {
+        artworkUrlOverride?.artworkAt(PLAYER_ART_PX) ?: resolvedSongArtworkUrl
     }
     val localPreviewArtworkUrl = remember(song, artworkUrl, folderArtworkFallbackMode, artworkUrlOverride) {
-        if (artworkUrlOverride != null) {
-            artworkUrl?.takeIf { LocalAudioArtworkFetcher.isLocalAudioUri(Uri.parse(it)) }
-                ?.let { artworkUrl.artworkAt(480) }
-        } else {
-            artworkUrl?.takeIf { LocalAudioArtworkFetcher.isLocalAudioUri(Uri.parse(it)) }
-                ?.let { song.playerArtworkAt(480) }
-        }
+        artworkUrl?.takeIf { LocalAudioArtworkFetcher.isLocalAudioUri(Uri.parse(it)) }
+            ?.let { it.artworkAt(480) }
     }
     val backdropArtworkUrl = localPreviewArtworkUrl ?: artworkUrl
     val palette = rememberArtworkPalette(backdropArtworkUrl, dark = true, artPx = PLAYER_ART_PX)

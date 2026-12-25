@@ -380,6 +380,7 @@ import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 import com.music.bitchord.ui.theme.pageBackgroundColor
 import com.music.bitchord.ui.theme.rememberPlayerMenuPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.ui.utils.rememberIosOverscrollFactory
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
@@ -539,7 +540,7 @@ class MainActivity : AppCompatActivity() {
                 matchButtonAccentToArtwork = matchButtonAccentToArtwork,
             ) {
                 val playerMenuPalette = if (playerMenusUsePlayerBackgroundColor && player.song != null) {
-                    rememberPlayerMenuPalette(player.song?.playerArtworkAt(ROW_ART_PX))
+                    rememberPlayerMenuPalette(rememberSongArtworkUrl(player.song, ROW_ART_PX))
                 } else null
                 val playerMenuBackdropState = remember(playerMenusUsePlayerBackgroundColor, player.song, player.queue) {
                     if (playerMenusUsePlayerBackgroundColor) {
@@ -5048,12 +5049,17 @@ private fun BitChordApp(
                     },
                 )
             } else if (showAddToPlaylist) {
+                val addToPlaylistArtworkUrl = if (menuFromPlayer && playerPopupsUseArtworkColor) {
+                    rememberSongArtworkUrl(song, ROW_ART_PX)
+                } else {
+                    song.thumbnailUrl
+                }
                 LocalAddToPlaylistSheet(
                     songs = listOf(song),
                     artworkPalette = if (menuFromPlayer && playerPopupsUseArtworkColor) {
-                        rememberArtworkPalette(song.thumbnailUrl, dark = true, artPx = ROW_ART_PX)
+                        rememberArtworkPalette(addToPlaylistArtworkUrl, dark = true, artPx = ROW_ART_PX)
                     } else null,
-                    artworkUrl = song.thumbnailUrl,
+                    artworkUrl = addToPlaylistArtworkUrl,
                     useArtworkColor = menuFromPlayer && playerPopupsUseArtworkColor,
                     showPlayerActions = menuFromPlayer,
                     onDismissRequest = {
@@ -5062,8 +5068,9 @@ private fun BitChordApp(
                     },
                 )
             } else if (showRegisteredPlaylistPicker) {
+                val registeredArtworkUrl = rememberSongArtworkUrl(song, ROW_ART_PX)
                 val registeredPlaylistPalette = rememberArtworkPalette(
-                    song.thumbnailUrl,
+                    registeredArtworkUrl,
                     dark = true,
                     artPx = ROW_ART_PX,
                 )
@@ -6530,7 +6537,8 @@ private fun PlaybackTuningDialog(
     var speed by remember { mutableStateOf(AppSettings.playbackSpeed.value) }
     var pitch by remember { mutableStateOf(AppSettings.playbackPitch.value) }
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val palette = playerMenuPalette ?: rememberArtworkPalette(song?.thumbnailUrl, dark = true, artPx = ROW_ART_PX)
+    val artworkUrl = if (playerMenuPalette == null) rememberSongArtworkUrl(song, ROW_ART_PX) else null
+    val palette = playerMenuPalette ?: rememberArtworkPalette(artworkUrl, dark = true, artPx = ROW_ART_PX)
     val frostedPlayerDetails by AppSettings.frostedPlayerDetails.collectAsStateWithLifecycle()
     val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
     val useArtworkBackdrop = playerMenuPalette != null || (frostedPlayerDetails && playerPopupsUseArtworkColor)
@@ -6555,7 +6563,7 @@ private fun PlaybackTuningDialog(
             if (useArtworkBackdrop) {
                 ArtworkBackdrop(
                     palette = palette,
-                    imageUrl = if (playerMenuPalette != null) null else song?.thumbnailUrl,
+                    imageUrl = artworkUrl,
                     modifier = Modifier.matchParentSize(),
                     washFraction = 0.75f,
                     artPx = ROW_ART_PX,

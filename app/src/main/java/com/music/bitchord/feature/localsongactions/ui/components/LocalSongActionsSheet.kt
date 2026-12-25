@@ -71,6 +71,7 @@ import com.music.bitchord.ui.components.ArtworkBackdrop
 import com.music.bitchord.ui.components.PlayerPopupSystemBars
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import com.music.bitchord.ui.screens.TrackPlaybackSettingsDialog
 import java.util.Locale
 
@@ -122,7 +123,8 @@ fun LocalSongActionsSheet(
     // details sheet so playlist-row details keep the color of that selected
     // track instead of falling back to the app's AMOLED surface.
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val artworkPalette = playerMenuPalette ?: rememberArtworkPalette(song.thumbnailUrl, dark = true, artPx = CARD_ART_PX)
+    val artworkUrl = if (playerMenuPalette == null) rememberSongArtworkUrl(song, CARD_ART_PX) else null
+    val artworkPalette = playerMenuPalette ?: rememberArtworkPalette(artworkUrl, dark = true, artPx = CARD_ART_PX)
     val frostedPlayerDetails by AppSettings.frostedPlayerDetails.collectAsStateWithLifecycle()
     val playerPopupsUseArtworkColor by AppSettings.playerPopupsUseArtworkColor.collectAsStateWithLifecycle()
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
@@ -200,7 +202,7 @@ fun LocalSongActionsSheet(
                 // mode and did not carry the artwork colour into the sheet.
                 ArtworkBackdrop(
                     palette = artworkPalette,
-                    imageUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
+                    imageUrl = artworkUrl,
                     modifier = Modifier.matchParentSize(),
                     washFraction = 0.75f,
                     artPx = CARD_ART_PX,
@@ -258,7 +260,7 @@ fun LocalSongActionsSheet(
                                 .verticalScroll(rememberScrollState())
                                 .padding(bottom = 16.dp),
                         ) {
-                            LocalSongActionsHeader(song = song)
+                            LocalSongActionsHeader(song = song, artworkUrl = artworkUrl)
 
                             HorizontalDivider(
                                 modifier = Modifier.padding(

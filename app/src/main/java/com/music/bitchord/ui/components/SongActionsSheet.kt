@@ -83,6 +83,7 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -168,7 +169,8 @@ fun SongActionsSheet(
     // swatches, neither of which a bigger image improves, and going back for
     // one is what had the sheet opening grey and colouring in afterwards.
     val playerMenuPalette = LocalPlayerMenuPalette.current
-    val palette = playerMenuPalette ?: rememberArtworkPalette(song.thumbnailUrl, artPx = CARD_ART_PX)
+    val artworkUrl = if (playerMenuPalette == null) rememberSongArtworkUrl(song, CARD_ART_PX) else null
+    val palette = playerMenuPalette ?: rememberArtworkPalette(artworkUrl, artPx = CARD_ART_PX)
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE
     // A local file or a finished download has no YouTube identity behind it to
@@ -177,7 +179,7 @@ fun SongActionsSheet(
 
     TintedSheet(
         palette = palette,
-        imageUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
+        imageUrl = artworkUrl,
         modifier = modifier,
     ) {
         if (pickingSleepTimer) {
@@ -185,7 +187,11 @@ fun SongActionsSheet(
             return@TintedSheet
         }
 
-        SheetTrackHeader(song, subtitleColor = palette.onBackgroundVariant)
+        SheetTrackHeader(
+            song,
+            artworkUrl = artworkUrl,
+            subtitleColor = palette.onBackgroundVariant,
+        )
         HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
 
         // Leads the list whenever it's available: which recording is playing
@@ -710,10 +716,11 @@ private fun LoadingActionRow(icon: ImageVector, label: String, palette: ArtworkP
 internal fun SheetTrackHeader(
     song: Song,
     modifier: Modifier = Modifier,
+    artworkUrl: String? = null,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
-    val artworkModel = remember(song, folderArtworkFallbackMode) { song.artworkAt(CARD_ART_PX) }
+    val artworkModel = artworkUrl ?: remember(song, folderArtworkFallbackMode) { song.artworkAt(CARD_ART_PX) }
     Row(
         modifier = modifier
             .fillMaxWidth()

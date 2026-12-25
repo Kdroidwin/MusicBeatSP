@@ -62,6 +62,7 @@ import com.music.bitchord.ui.components.PlayerPopupSystemBars
 import com.music.bitchord.ui.components.iosMenuColors
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,8 +79,9 @@ fun TrackBookmarksSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val playerMenuPalette = LocalPlayerMenuPalette.current
+    val artworkUrl = if (playerMenuPalette == null) rememberSongArtworkUrl(song, ROW_ART_PX) else null
     val palette = playerMenuPalette ?: rememberArtworkPalette(
-        song.thumbnailUrl,
+        artworkUrl,
         dark = true,
         artPx = ROW_ART_PX,
     )
@@ -120,7 +122,7 @@ fun TrackBookmarksSheet(
             if (useArtworkBackdrop) {
                 ArtworkBackdrop(
                     palette = palette,
-                    imageUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
+                    imageUrl = artworkUrl,
                     modifier = Modifier.matchParentSize(),
                     washFraction = 0.75f,
                     artPx = ROW_ART_PX,

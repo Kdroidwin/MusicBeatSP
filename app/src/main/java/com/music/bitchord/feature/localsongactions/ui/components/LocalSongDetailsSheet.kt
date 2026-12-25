@@ -69,6 +69,7 @@ import com.music.bitchord.ui.components.ArtworkBackdrop
 import com.music.bitchord.ui.components.PlayerPopupSystemBars
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import com.music.bitchord.feature.localsongactions.data.LocalSongMetadataRetriever
 import com.music.bitchord.feature.localsongactions.domain.model.LocalSongFullMetadata
 
@@ -95,10 +96,11 @@ fun LocalSongDetailsSheet(
     val artworkBackdropEnabled by AppSettings.detailsSheetArtworkBackdrop.collectAsStateWithLifecycle()
     val playerMenuPalette = LocalPlayerMenuPalette.current
     val useArtworkBackdrop = playerMenuPalette != null || (artworkBackdropEnabled && allowArtworkColor)
+    val artworkUrl = if (playerMenuPalette == null) rememberSongArtworkUrl(song, ROW_ART_PX) else null
     val showEmbeddedComment by AppSettings.showEmbeddedComment.collectAsStateWithLifecycle()
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val hideDetailsHandle = showPlayerActions && hidePlayerPopupHandles
-    val palette = playerMenuPalette ?: rememberArtworkPalette(song.artworkAt(ROW_ART_PX), dark = true, artPx = ROW_ART_PX)
+    val palette = playerMenuPalette ?: rememberArtworkPalette(artworkUrl, dark = true, artPx = ROW_ART_PX)
     val baseColors = MaterialTheme.colorScheme
     val sheetColors = if (useArtworkBackdrop) {
         baseColors.copy(
@@ -169,7 +171,7 @@ fun LocalSongDetailsSheet(
                 if (useArtworkBackdrop) {
                     ArtworkBackdrop(
                         palette = palette,
-                        imageUrl = if (playerMenuPalette != null) null else song.thumbnailUrl,
+                        imageUrl = artworkUrl,
                         modifier = Modifier.matchParentSize(),
                         washFraction = 0.75f,
                         artPx = ROW_ART_PX,

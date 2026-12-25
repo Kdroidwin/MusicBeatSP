@@ -27,6 +27,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.widget.MediaWidgetPalette
@@ -198,6 +199,44 @@ fun rememberPlayerMenuPalette(imageUrl: String?): ArtworkPalette {
             divider = scheme.outlineVariant,
         )
     }
+}
+
+/**
+ * Resolve one artwork source for song-based popup surfaces.
+ *
+ * Start with the same local-aware source used by track artwork. Some local
+ * songs have a valid online thumbnail but no readable embedded image, so test
+ * that source and fall back to the remote thumbnail only when it cannot load.
+ * Callers use the returned URL for both palette extraction and the blurred
+ * backdrop, keeping the visible track art and the sheet colours in sync.
+ */
+@Composable
+fun rememberSongArtworkUrl(song: Song?, artPx: Int = CARD_ART_PX): String? {
+    val context = LocalContext.current
+    val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
+    val primary = remember(song, artPx, folderArtworkFallbackMode) { song?.artworkAt(artPx) }
+    val remote = remember(song?.thumbnailUrl, artPx) {
+        song?.thumbnailUrl
+            ?.takeIf { source ->
+                runCatching { android.net.Uri.parse(source).scheme in setOf("http", "https") }
+                    .getOrDefault(false)
+            }
+            ?.artworkAt(artPx)
+    }
+    var resolvedUrl by remember(primary, remote) { mutableStateOf(primary ?: remote) }
+
+    LaunchedEffect(primary, remote) {
+        if (primary == null || remote == null || primary == remote) return@LaunchedEffect
+        val request = ImageRequest.Builder(context)
+            .data(primary)
+            .size(PALETTE_PX)
+            .build()
+        if (SingletonImageLoader.get(context).execute(request) !is SuccessResult) {
+            resolvedUrl = remote
+        }
+    }
+
+    return resolvedUrl
 }
 
 /**
