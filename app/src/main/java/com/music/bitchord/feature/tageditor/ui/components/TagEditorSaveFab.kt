@@ -20,12 +20,21 @@ fun TagEditorSaveFab(
     onSaveClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    usePlayerDesign: Boolean = false,
 ) {
     FloatingActionButton(
         onClick = { if (!isSaving && enabled) onSaveClick() },
         shape = RoundedCornerShape(18.dp),
-        containerColor = if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        containerColor = when {
+            !enabled -> MaterialTheme.colorScheme.surfaceVariant
+            usePlayerDesign -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.primaryContainer
+        },
+        contentColor = when {
+            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+            usePlayerDesign -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onPrimaryContainer
+        },
         modifier = modifier,
     ) {
         if (isSaving) {

@@ -58,10 +58,10 @@ import com.music.bitchord.feature.tageditor.data.TagLibWriter
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.data.model.PLAYER_ART_PX
-import com.music.bitchord.data.model.playerArtworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.player.PlayerBackgroundThemeBackdrop
 import com.music.bitchord.ui.theme.rememberPlayerBackdropColorScheme
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 
 @Composable
 fun TagEditorScreen(
@@ -77,7 +77,7 @@ fun TagEditorScreen(
     val usePlayerDesign by AppSettings.tagEditorUsesPlayerDesign.collectAsStateWithLifecycle()
     val baseScheme = MaterialTheme.colorScheme
     val playerScheme = if (usePlayerDesign) {
-        rememberPlayerBackdropColorScheme(song.playerArtworkAt(PLAYER_ART_PX))
+        rememberPlayerBackdropColorScheme(rememberSongArtworkUrl(song, PLAYER_ART_PX))
     } else {
         null
     }
@@ -292,6 +292,7 @@ private fun TagEditorScreenContent(
         topBar = {
             TagEditorTopBar(
                 onBackClick = onNavigateBack,
+                usePlayerDesign = usePlayerDesign,
                 onSearchOnlineImage = {
                     openWebSearch("${tags.artist} ${tags.album.ifEmpty { tags.title }} album cover")
                 },
@@ -313,6 +314,7 @@ private fun TagEditorScreenContent(
                 isSaving = isSaving,
                 onSaveClick = { handleSave() },
                 enabled = !isLoading && (batch == null || viewModel.fieldsForBatch().isNotEmpty()),
+                usePlayerDesign = usePlayerDesign,
             )
         },
         floatingActionButtonPosition = FabPosition.End,

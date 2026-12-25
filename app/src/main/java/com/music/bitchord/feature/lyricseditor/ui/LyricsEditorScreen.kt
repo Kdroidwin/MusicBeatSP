@@ -88,7 +88,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.model.playerArtworkAt
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.lyrics.LyricsTimestampRemoval
 import com.music.bitchord.data.lyrics.LyricsStrictness
@@ -112,6 +111,7 @@ import com.music.bitchord.feature.lyrics.manager.LyricsExtensionManager
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.ui.theme.rememberPlayerBackdropColorScheme
+import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import com.music.bitchord.ui.player.PlayerBackgroundThemeBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -138,7 +138,7 @@ fun LyricsEditorScreen(
     val baseColorScheme = MaterialTheme.colorScheme
     val usePlayerDesign by AppSettings.lyricsEditorUsesPlayerDesign.collectAsState()
     val playerColorScheme = if (usePlayerDesign) {
-        rememberPlayerBackdropColorScheme(song.playerArtworkAt(PLAYER_ART_PX)) ?: baseColorScheme
+        rememberPlayerBackdropColorScheme(rememberSongArtworkUrl(song, PLAYER_ART_PX)) ?: baseColorScheme
     } else null
     Box(modifier.fillMaxSize()) {
         if (usePlayerDesign) {
@@ -551,7 +551,9 @@ private fun LyricsEditorScreenContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    // Keep the outer and selected tab corners identical so the
+                    // last tab does not leave a thin strip on its right edge.
+                    shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -624,8 +626,11 @@ private fun LyricsEditorScreenContent(
                     .weight(1f)
                     .fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                color = if (usePlayerDesign) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                border = if (usePlayerDesign) null else BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                ),
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Studio status bar

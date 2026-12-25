@@ -10,6 +10,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -35,6 +36,7 @@ fun TagEditorTopBar(
     onShowHistory: (() -> Unit)? = null,
     onSwapTitleAndComment: (() -> Unit)? = null,
     onResetTags: () -> Unit,
+    usePlayerDesign: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -51,6 +53,7 @@ fun TagEditorTopBar(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -60,12 +63,18 @@ fun TagEditorTopBar(
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = stringResource(R.string.tag_editor_more_options),
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
+                    containerColor = if (usePlayerDesign) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        MenuDefaults.containerColor
+                    },
                     modifier = Modifier.clip(RoundedCornerShape(48.dp)),
                 ) {
                     if (onSearchMusicBrainz != null) {
@@ -115,6 +124,9 @@ fun TagEditorTopBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurface,
         ),
         modifier = modifier,
     )
