@@ -44,6 +44,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -119,6 +120,9 @@ private val LightMenu = IosMenuColors(
     separator = Color.Black.copy(alpha = 0.09f),
     pressed = Color.Black.copy(alpha = 0.07f),
 )
+
+/** Haze source belonging to the expanded player, shared with its action menu window. */
+val LocalPlayerActionMenuHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /** The panel colours for the theme in force. */
 @Composable

@@ -1526,6 +1526,8 @@
     <string name="frosted_queue_manager_subtitle">Blur the player behind the selected queue menu colors. On by default.</string>
     <string name="frosted_player_details">Use an album art backdrop for player details</string>
     <string name="frosted_player_details_subtitle">Use BitChord’s blurred artwork and color backdrop</string>
+    <string name="player_details_menu_glass">Use frosted glass for the player details menu</string>
+    <string name="player_details_menu_glass_subtitle">Keep the current menu items and layout, and blur the player behind bookmarks, sleep timer, add to playlist, details, sharing, and other actions. On by default.</string>
     <string name="player_popups_artwork_color">Match player pop-ups to album artwork</string>
     <string name="player_popups_artwork_color_subtitle">Use current-track colors for player details, sleep timer, speed and pitch, queue management, and playlist sheets. On by default.</string>
     <string name="player_menus_player_background_color">Match menus to player background</string>

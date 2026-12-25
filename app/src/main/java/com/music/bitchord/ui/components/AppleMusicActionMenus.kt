@@ -109,11 +109,15 @@ fun AppleMusicTrackActionsMenu(
     var showTrackPlaybackSettings by remember(playbackTrackId) { mutableStateOf(false) }
     val hiddenPlayerActions by AppSettings.hiddenPlayerDetailsActions.collectAsStateWithLifecycle()
     val playerActionOrder by AppSettings.playerDetailsActionOrder.collectAsStateWithLifecycle()
+    val playerDetailsMenuGlass by AppSettings.playerDetailsMenuGlass.collectAsStateWithLifecycle()
+    val playerActionMenuHaze = LocalPlayerActionMenuHazeState.current
+        .takeIf { showPlayerActions && playerDetailsMenuGlass }
     val menu: @Composable () -> Unit = {
         IosMenuPopover(
             item = song.takeIf { open },
             anchor = null,
             onDismiss = onDismiss,
+            hazeState = playerActionMenuHaze,
         ) { selectedSong ->
         var showingSleepTimer by remember(selectedSong.videoId) { mutableStateOf(false) }
         Column(

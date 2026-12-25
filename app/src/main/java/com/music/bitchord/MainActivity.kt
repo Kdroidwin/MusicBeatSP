@@ -295,6 +295,7 @@ import com.music.bitchord.ui.components.floatingtabbar.rememberFloatingTabBarScr
 import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.LastfmLoginAlert
 import com.music.bitchord.ui.components.LocalAppBackdrop
+import com.music.bitchord.ui.components.LocalPlayerActionMenuHazeState
 import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
 import com.music.bitchord.ui.components.LocalLegacyLiquidGlassEnabled
 import com.music.bitchord.ui.components.LocalAppleLiquidGlassEnabled
@@ -441,6 +442,7 @@ class MainActivity : AppCompatActivity() {
                 onDispose { MusicVideoEngine.attach(null) }
             }
             val player = rememberPlayerState(controller)
+            val playerHazeState = remember { HazeState() }
             val currentArtwork = remember(
                 theme,
                 customThemeImageUri,
@@ -547,6 +549,7 @@ class MainActivity : AppCompatActivity() {
                 CompositionLocalProvider(
                     LocalPlayerMenuPalette provides playerMenuPalette,
                     LocalPlayerMenuBackdropState provides playerMenuBackdropState,
+                    LocalPlayerActionMenuHazeState provides playerHazeState,
                 ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
@@ -613,6 +616,7 @@ class MainActivity : AppCompatActivity() {
                             windowWidth = maxWidth,
                             windowHeight = maxHeight,
                             appBackdrop = appBackdrop,
+                            playerHazeState = playerHazeState,
                             controller = controller,
                             player = player,
                             onPlayerCloseStarted = {
@@ -744,6 +748,7 @@ private fun BitChordApp(
     /** The measured height of the same app window, including freeform bounds. */
     windowHeight: Dp,
     appBackdrop: LayerBackdrop,
+    playerHazeState: HazeState,
     controller: MediaController?,
     player: PlayerState,
     onPlayerCloseStarted: () -> Unit,
@@ -783,7 +788,6 @@ private fun BitChordApp(
     val showPlayerStatusBar by AppSettings.showPlayerStatusBar.collectAsStateWithLifecycle()
     val instantStatusBarOnPlayerClose by AppSettings.instantStatusBarOnPlayerClose.collectAsStateWithLifecycle()
     val hazeState = remember { HazeState() }
-    val playerHazeState = remember { HazeState() }
     // Recording the backdrop layer costs a draw pass, so it only runs when the
     // nav bar's glass surface actually has something to sample.
     val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()

@@ -1010,6 +1010,8 @@ object AppSettings {
     val hideLocalQuickSearch = MutableStateFlow(false)
     val launcherIcon = MutableStateFlow(LauncherIcon.PINK)
     val frostedQueueManager = MutableStateFlow(true)
+    /** Blurs the player behind its action menu without changing the menu layout or colors. */
+    val playerDetailsMenuGlass = MutableStateFlow(true)
     val queueArtworkMode = MutableStateFlow(QueueArtworkMode.SQUARE)
     /** Follows the active player-menu colour mode; off forces the current artwork palette. */
     val queueManagerUsesOriginalMenuColors = MutableStateFlow(true)
@@ -2343,6 +2345,7 @@ object AppSettings {
             LauncherIcon.valueOf(prefs.getString(KEY_LAUNCHER_ICON, LauncherIcon.PINK.name) ?: LauncherIcon.PINK.name)
         }.getOrDefault(LauncherIcon.PINK)
         frostedQueueManager.value = prefs.getBoolean(KEY_FROSTED_QUEUE_MANAGER, true)
+        playerDetailsMenuGlass.value = prefs.getBoolean(KEY_PLAYER_DETAILS_MENU_GLASS, true)
         queueArtworkMode.value = runCatching {
             QueueArtworkMode.valueOf(prefs.getString(KEY_QUEUE_ARTWORK_MODE, null) ?: QueueArtworkMode.SQUARE.name)
         }.getOrDefault(QueueArtworkMode.SQUARE)
@@ -4019,6 +4022,11 @@ object AppSettings {
     fun setFrostedQueueManager(value: Boolean) {
         frostedQueueManager.value = value
         prefs.edit().putBoolean(KEY_FROSTED_QUEUE_MANAGER, value).apply()
+    }
+
+    fun setPlayerDetailsMenuGlass(value: Boolean) {
+        playerDetailsMenuGlass.value = value
+        prefs.edit().putBoolean(KEY_PLAYER_DETAILS_MENU_GLASS, value).apply()
     }
 
     fun setQueueArtworkMode(value: QueueArtworkMode) {
@@ -7147,6 +7155,7 @@ object AppSettings {
     private const val KEY_REVERB_AMOUNT = "reverb_amount"
     private const val KEY_LAUNCHER_ICON = "launcher_icon"
     private const val KEY_FROSTED_QUEUE_MANAGER = "frosted_queue_manager"
+    private const val KEY_PLAYER_DETAILS_MENU_GLASS = "player_details_menu_glass"
     private const val KEY_QUEUE_ARTWORK_MODE = "queue_artwork_mode"
     private const val KEY_QUEUE_MANAGER_ORIGINAL_MENU_COLORS = "queue_manager_original_menu_colors"
     private const val KEY_FROSTED_PLAYER_DETAILS = "frosted_player_details"

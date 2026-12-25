@@ -1389,6 +1389,8 @@
     <string name="frosted_queue_manager_subtitle">選択したキューメニューの色の上に、プレイヤー背景のぼかしを重ねます。初期設定はONです。</string>
     <string name="frosted_player_details">プレーヤー詳細にアルバムアートの背景を使用</string>
     <string name="frosted_player_details_subtitle">BitChordと同じぼかしたアートと色の背景で表示します</string>
+    <string name="player_details_menu_glass">プレイヤー詳細メニューにすりガラスを使う</string>
+    <string name="player_details_menu_glass_subtitle">曲の栞、スリープタイマー、プレイリストに追加、詳細、共有などの項目や配置は保ち、背後のプレイヤーをぼかします。初期設定はオンです。</string>
     <string name="player_popups_artwork_color">プレーヤーのポップアップをアルバムアートの色に合わせる</string>
     <string name="player_popups_artwork_color_subtitle">詳細、スリープタイマー、速度とピッチ、キュー管理、プレイリストの各画面に再生中の曲の色を使います。初期設定はオンです。</string>
     <string name="player_menus_player_background_color">メニューをプレイヤー背景色に合わせる</string>

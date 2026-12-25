@@ -1155,6 +1155,37 @@ private fun LyricsEditorArtworkColorSettingsRow() {
 }
 
 @Composable
+private fun PlayerDetailsMenuGlassSettingsRow() {
+    val enabled by AppSettings.playerDetailsMenuGlass.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.BlurOn,
+        title = stringResource(R.string.player_details_menu_glass),
+        subtitle = stringResource(R.string.player_details_menu_glass_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setPlayerDetailsMenuGlass,
+            )
+        },
+        onClick = { AppSettings.setPlayerDetailsMenuGlass(!enabled) },
+    )
+}
+
+@Composable
+private fun playerDetailsMenuGlassSearchEntry(): SettingsSearchEntry {
+    val enabled by AppSettings.playerDetailsMenuGlass.collectAsStateWithLifecycle()
+    return SettingsSearchEntry(
+        title = stringResource(R.string.player_details_menu_glass),
+        subtitle = stringResource(R.string.player_details_menu_glass_subtitle),
+        keywords = listOf(
+            "player details", "player menu", "glass", "frosted", "blur", "bookmark", "sleep timer",
+            "プレイヤー詳細", "詳細メニュー", "すりガラス", "ガラス", "ぼかし", "曲の栞", "スリープタイマー",
+        ),
+        checked = enabled,
+    ) { AppSettings.setPlayerDetailsMenuGlass(!enabled) }
+}
+
+@Composable
 private fun lyricsEditorArtworkColorSearchEntry(): SettingsSearchEntry {
     val enabled by AppSettings.lyricsEditorUsesPlayerDesign.collectAsStateWithLifecycle()
     return SettingsSearchEntry(
@@ -3689,6 +3720,7 @@ fun SettingsScreen(
             listOf("player", "details", "glass", "frosted", "プレーヤー", "詳細", "すりガラス"),
             frostedPlayerDetails,
         ) { AppSettings.setFrostedPlayerDetails(!frostedPlayerDetails) },
+        playerDetailsMenuGlassSearchEntry(),
         SettingsSearchEntry(
             stringResource(R.string.details_sheet_artwork_backdrop),
             stringResource(R.string.details_sheet_artwork_backdrop_subtitle),
@@ -8213,6 +8245,8 @@ fun SettingsScreen(
                 },
                 onClick = { AppSettings.setFrostedPlayerDetails(!frostedPlayerDetails) },
             )
+            RowDivider()
+            PlayerDetailsMenuGlassSettingsRow()
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.AutoAwesome,
