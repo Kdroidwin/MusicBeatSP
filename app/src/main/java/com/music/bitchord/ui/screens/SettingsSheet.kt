@@ -1596,6 +1596,7 @@ private fun resetDeezerArtistArtwork(context: Context) {
     AppSettings.setArtistDeezerArtworkEnabled(false)
     AppSettings.setOnlineAlbumArtistArtwork(false)
     DeezerArtistService.clearCache()
+    com.music.bitchord.feature.artistimage.data.ArtistThumbnailUrlCache.clear(context)
     SingletonImageLoader.get(context).let { loader ->
         loader.memoryCache?.clear()
         loader.diskCache?.clear()

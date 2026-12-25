@@ -1,6 +1,7 @@
 package com.music.bitchord.feature.artistimage.coil
 
 import coil3.ImageLoader
+import coil3.decode.DataSource
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
@@ -28,22 +29,39 @@ class ArtistImageFetcher(
         // Hybrid/online artist thumbnails come from YouTube Music. The Deezer
         // switch controls only the optional Deezer fallback and must not gate
         // YouTube Music artwork. User-selected images remain the first choice.
+        val context = options.context
         val youtubeMusicUrl = if (
             customArtworkUrl == null &&
             image.allowOnlineLookup &&
             AppSettings.youtubeMusicNetworkAllowed
         ) {
-            ArtistThumbnailUrlCache.get(options.context, image.name)
-                ?: YtMusicRepository.findArtistPage(image.name).getOrNull()?.thumbnailUrl?.also { url ->
-                    ArtistThumbnailUrlCache.put(options.context, image.name, url)
+            val saved = ArtistThumbnailUrlCache.get(context, image.name)
+            when {
+                saved?.isFresh == true -> saved.url
+                saved == null && ArtistThumbnailUrlCache.isRecentMiss(context, image.name) -> null
+                else -> {
+                    val lookup = YtMusicRepository.findArtistPage(image.name)
+                    if (lookup.exceptionOrNull() is NoSuchElementException) {
+                        ArtistThumbnailUrlCache.putMiss(context, image.name)
+                    }
+                    lookup.getOrNull()?.thumbnailUrl
+                        ?.also { ArtistThumbnailUrlCache.put(context, image.name, it) }
+                        ?: saved?.url
                 }
+            }
         } else {
             null
         }
+        // Persisted too: the service's own cache is lost with the process.
+        val deezerKey = "deezer:${image.isLarge}:${image.name}"
         val deezerUrl = if (customArtworkUrl == null && youtubeMusicUrl == null &&
             image.allowOnlineLookup && AppSettings.artistDeezerArtworkEnabled.value
         ) {
-            DeezerArtistService.getArtistImageUrl(image.name, image.isLarge)
+            val saved = ArtistThumbnailUrlCache.get(context, deezerKey)
+            saved?.takeIf { it.isFresh }?.url
+                ?: DeezerArtistService.getArtistImageUrl(image.name, image.isLarge)
+                    ?.also { ArtistThumbnailUrlCache.put(context, deezerKey, it) }
+                ?: saved?.url
         } else null
         // Local/old artist mode must stay with local artwork. A fallback may
         // itself be a remote thumbnail, so suppress both HTTP schemes when
@@ -77,11 +95,13 @@ class ArtistImageFetcher(
                 return ImageFetchResult(
                     image = result.image,
                     isSampled = result.isSampled,
-                    dataSource = result.dataSource,
+                    // No crossfade for a portrait that was already saved.
+                    dataSource = if (result.dataSource == DataSource.NETWORK) {
+                        DataSource.NETWORK
+                    } else {
+                        DataSource.MEMORY_CACHE
+                    },
                 )
-            }
-            if (target == youtubeMusicUrl) {
-                ArtistThumbnailUrlCache.remove(options.context, image.name)
             }
         }
         return null

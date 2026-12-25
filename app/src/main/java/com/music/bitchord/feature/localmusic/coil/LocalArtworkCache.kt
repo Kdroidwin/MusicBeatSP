@@ -99,6 +99,13 @@ internal object LocalArtworkCache {
             ?.also { bitmap -> writeRenderedBitmap(appContext, renderedKey, bitmap) }
     }
 
+    /** A rendered cover that is already on disk; never opens the audio file. */
+    fun cachedArtworkBitmap(context: Context, sourceKey: String, maxDim: Int): Bitmap? {
+        val appContext = context.applicationContext
+        preparePersistentCache(appContext)
+        return readRenderedBitmap(appContext, "local-source:$sourceKey:$maxDim")
+    }
+
     /**
      * Encoded embedded covers survive process restarts in app-private cache storage.
      * The caller's key includes the track URI and its modification marker, so updated
@@ -168,7 +175,10 @@ internal object LocalArtworkCache {
     }
 
     private fun renderedFile(context: Context, key: String): File {
-        return cacheFile(context, key, "rendered")
+        // Every rendered key ends in ":<maxDim>". List/grid thumbnails get their
+        // own budget so full-size covers can never push them out.
+        val maxDim = key.substringAfterLast(':').toIntOrNull() ?: MAX_THUMBNAIL_PX + 1
+        return cacheFile(context, key, if (maxDim <= MAX_THUMBNAIL_PX) "thumb" else "rendered")
     }
 
     private fun cacheFile(context: Context, key: String, extension: String): File {
@@ -186,6 +196,12 @@ internal object LocalArtworkCache {
      */
     private fun readRenderedBitmap(context: Context, key: String): Bitmap? = runCatching {
         val file = renderedFile(context, key)
+        if (!file.isFile && file.extension == "thumb") {
+            // Adopt thumbnails written before they had their own extension.
+            File(file.parentFile, "${file.nameWithoutExtension}.rendered")
+                .takeIf { it.isFile }
+                ?.renameTo(file)
+        }
         if (!file.isFile) return@runCatching null
         if (file.length() !in 1..MAX_SINGLE_ARTWORK_BYTES) {
             file.delete()
@@ -234,14 +250,28 @@ internal object LocalArtworkCache {
         return File(coverFile.parentFile, coverFile.nameWithoutExtension + ".missing")
     }
 
+    /**
+     * Each kind of file is trimmed against its own budget (least recently used
+     * first). With one shared budget, a few hundred multi-megabyte originals
+     * evicted the list thumbnails, which were then extracted again and again.
+     * Listing thousands of files is slow, so this runs every few writes.
+     */
     private fun pruneDiskCache(directory: File) {
-        val files = directory.listFiles()?.filter {
-            it.isFile && it.extension in setOf("cover", "missing", "rendered")
-        } ?: return
+        if (writesSincePrune.getAndIncrement() % PRUNE_INTERVAL != 0) return
+        val files = directory.listFiles()?.filter(File::isFile)?.groupBy { it.extension } ?: return
+        trim(files["thumb"], MAX_THUMBNAIL_BYTES, MAX_THUMBNAIL_ENTRIES)
+        trim(files["cover"], MAX_ORIGINAL_BYTES, MAX_ORIGINAL_ENTRIES)
+        trim(files["rendered"], MAX_RENDERED_BYTES, MAX_RENDERED_ENTRIES)
+        trim(files["missing"], Long.MAX_VALUE, MAX_MISSING_ENTRIES)
+    }
+
+    private fun trim(files: List<File>?, maxBytes: Long, maxEntries: Int) {
+        if (files == null) return
         var totalBytes = files.sumOf(File::length)
         var remaining = files.size
-        files.sortedBy(File::lastModified).forEach { file ->
-            if (totalBytes <= MAX_DISK_CACHE_BYTES && remaining <= MAX_DISK_CACHE_ENTRIES) return
+        if (totalBytes <= maxBytes && remaining <= maxEntries) return
+        files.map { it to it.lastModified() }.sortedBy { it.second }.forEach { (file, _) ->
+            if (totalBytes <= maxBytes && remaining <= maxEntries) return
             totalBytes -= file.length()
             remaining--
             file.delete()
@@ -272,7 +302,7 @@ internal object LocalArtworkCache {
                     it.isFile && when (it.extension) {
                         "cover" -> it.length() in 1..MAX_SINGLE_ARTWORK_BYTES
                         "missing" -> System.currentTimeMillis() - it.lastModified() <= MISSING_CACHE_TTL_MS
-                        "rendered" -> it.length() in 1..MAX_SINGLE_ARTWORK_BYTES
+                        "rendered", "thumb" -> it.length() in 1..MAX_SINGLE_ARTWORK_BYTES
                         else -> false
                     }
                 }
@@ -364,8 +394,16 @@ internal object LocalArtworkCache {
     }
 
     private const val DISK_CACHE_DIRECTORY = "local-artwork"
-    private const val MAX_DISK_CACHE_BYTES = 512L * 1024 * 1024
-    private const val MAX_DISK_CACHE_ENTRIES = 4096
+    private const val MAX_THUMBNAIL_PX = 640
+    private const val MAX_THUMBNAIL_BYTES = 256L * 1024 * 1024
+    private const val MAX_THUMBNAIL_ENTRIES = 20_000
+    private const val MAX_ORIGINAL_BYTES = 192L * 1024 * 1024
+    private const val MAX_ORIGINAL_ENTRIES = 4096
+    private const val MAX_RENDERED_BYTES = 128L * 1024 * 1024
+    private const val MAX_RENDERED_ENTRIES = 2048
+    private const val MAX_MISSING_ENTRIES = 20_000
+    private const val PRUNE_INTERVAL = 64
+    private val writesSincePrune = java.util.concurrent.atomic.AtomicInteger()
     private const val MAX_SINGLE_ARTWORK_BYTES = 8L * 1024 * 1024
     private const val MISSING_CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1000
 }

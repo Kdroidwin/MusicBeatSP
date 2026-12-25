@@ -76,6 +76,15 @@ class LocalAudioArtworkFetcher(
         // art provider can silently use arbitrary sibling folder images, before
         // the app's fallback setting has a chance to reject them.
         val embeddedCacheKey = embeddedCacheKey(context, uri, cleanUri)
+        LocalArtworkCache.cachedArtworkBitmap(context, embeddedCacheKey, requestedPx)?.let { cached ->
+            // Coil skips the crossfade only for MEMORY_CACHE. Fading in a cover
+            // that was already saved looks like it is being loaded again.
+            return ImageFetchResult(
+                image = cached.asImage(),
+                isSampled = false,
+                dataSource = DataSource.MEMORY_CACHE,
+            )
+        }
         val embeddedBitmap = LocalArtworkCache.embeddedArtworkBitmap(
             context = context,
             sourceKey = embeddedCacheKey,

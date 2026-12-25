@@ -12,23 +12,41 @@ internal object ArtistThumbnailUrlCache {
     private const val TTL_MS = 30L * 24 * 60 * 60 * 1000
     private val lock = Any()
 
-    fun get(context: Context, artistName: String): String? = synchronized(lock) {
+    private const val MISS_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
+    /** An expired entry is still returned, so it can be shown when a refresh fails. */
+    data class Entry(val url: String, val isFresh: Boolean)
+
+    fun get(context: Context, artistName: String): Entry? = synchronized(lock) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = key(artistName)
         val raw = prefs.getString(key, null) ?: return null
-        val separator = raw.indexOf('\n')
-        if (separator <= 0) {
+        val savedAt = raw.substringBefore('\n').toLongOrNull()
+        val url = raw.substringAfter('\n', "")
+        if (savedAt == null || !isSafeThumbnailUrl(url)) {
             prefs.edit().remove(key).apply()
             return null
         }
+        Entry(url, System.currentTimeMillis() - savedAt in 0..TTL_MS)
+    }
 
-        val savedAt = raw.substring(0, separator).toLongOrNull()
-        val url = raw.substring(separator + 1)
-        if (savedAt == null || System.currentTimeMillis() - savedAt !in 0..TTL_MS || !isSafeThumbnailUrl(url)) {
-            prefs.edit().remove(key).apply()
-            return null
-        }
-        url
+    /** Remembers "no such artist" across restarts so it is not searched every time. */
+    fun putMiss(context: Context, artistName: String) = synchronized(lock) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putLong("miss:${key(artistName)}", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun isRecentMiss(context: Context, artistName: String): Boolean = synchronized(lock) {
+        val savedAt = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong("miss:${key(artistName)}", 0L)
+        System.currentTimeMillis() - savedAt in 0..MISS_TTL_MS
+    }
+
+    fun clear(context: Context) = synchronized(lock) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().clear().apply()
     }
 
     fun put(context: Context, artistName: String, url: String) {

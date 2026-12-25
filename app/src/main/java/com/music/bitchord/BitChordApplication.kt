@@ -122,17 +122,12 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // suspend call chain that reaches it (a track's canvas lookup) has
         // one to hand — see SpotifyToken's doc for why.
         SpotifyToken.init(this)
-        // A sideloaded update is just a new APK over the old one, so app data —
-        // including whatever the old build left in these caches — survives it
-        // untouched. Wipe both on the first launch of a higher versionCode so a
-        // format or key change between builds can't serve stale or mismatched
-        // bytes from a cache the new code didn't write.
+        // A sideloaded update is just a new APK over the old one, so app data
+        // survives it. Wipe the audio cache on the first launch of a higher
+        // versionCode so a format change can't serve mismatched bytes. Artwork
+        // is kept: it is keyed by URL and must survive updates.
         if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
             AudioCache.clear()
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-            }
         }
         // Initialize LastFM with saved settings if available
         initLastfm()
@@ -172,7 +167,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             .diskCache {
                 DiskCache.Builder()
                     .directory(persistentImageCacheDirectory(context))
-                    .maxSizeBytes(100L * 1024 * 1024)
+                    .maxSizeBytes(512L * 1024 * 1024)
                     .build()
             }
             // Covers arriving with a hard cut read as the list flickering as
