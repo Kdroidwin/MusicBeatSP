@@ -434,7 +434,7 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
 }
 
-// Keep the existing standard/release directory, but use the requested
+// Keep the existing standard/release directory, but publish only the requested
 // app-full-* artifact names for every ABI split and the universal APK.
 val renameStandardReleaseApks = tasks.register("renameStandardReleaseApks") {
     doLast {
@@ -450,11 +450,24 @@ val renameStandardReleaseApks = tasks.register("renameStandardReleaseApks") {
             .filter { it.isDirectory }
             .flatMap { dir ->
                 dir.walkTopDown()
-                    .filter { it.isFile && it.name.startsWith("app-standard-") && it.name.endsWith("-release.apk") }
+                    .filter {
+                        it.isFile && it.name.startsWith("app-standard-") &&
+                            (it.name.endsWith("-release.apk") || it.name.endsWith("-release-unsigned.apk"))
+                    }
                     .asSequence()
             }
             .distinctBy { it.canonicalPath }
             .groupBy { it.name.replaceFirst("app-standard-", "app-full-") }
+
+        // A previous run may have left artifacts for an ABI that is no longer
+        // produced. Clear published full names before copying the current set.
+        outputDir.walkTopDown()
+            .filter {
+                it.isFile && it.name.startsWith("app-full-") &&
+                    (it.name.endsWith("-release.apk") || it.name.endsWith("-release-unsigned.apk"))
+            }
+            .forEach { it.delete() }
+
         candidates.forEach { (outputName, files) ->
             val source = files.maxByOrNull { it.lastModified() } ?: return@forEach
             val destination = outputDir.resolve(outputName)
@@ -479,6 +492,18 @@ val renameStandardReleaseApks = tasks.register("renameStandardReleaseApks") {
         if (metadata.isFile) {
             metadata.writeText(metadata.readText().replace("app-standard-", "app-full-"))
         }
+
+        // AGP emits app-standard-* as its intermediate public output. Keep the
+        // user-facing output directory unambiguous: Standard artifacts are
+        // named app-full-* only, never a second app-standard-* copy.
+        outputDir.walkTopDown()
+            .filter {
+                it.isFile && it.name.startsWith("app-standard-") &&
+                    (it.name.endsWith("-release.apk") || it.name.endsWith("-release-unsigned.apk"))
+            }
+            .forEach { apk ->
+                if (!apk.delete()) throw GradleException("Could not remove duplicate Standard APK ${apk.name}")
+            }
     }
 }
 

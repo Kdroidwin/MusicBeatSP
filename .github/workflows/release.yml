@@ -109,14 +109,18 @@ jobs:
           mkdir -p release-apks
           for flavor in standard noInternet; do
             case "$flavor" in
-              standard) label='standard' ;;
-              noInternet) label='offline' ;;
+              standard) label='standard'; artifact_prefix='app-full-' ;;
+              noInternet) label='offline'; artifact_prefix='app-noInternet-' ;;
             esac
             dir="app/build/outputs/apk/$flavor/release"
             shopt -s nullglob
             for apk in "$dir"/*.apk; do
               base=$(basename "$apk")
-              abi=${base#app-${flavor}-}
+              if [[ "$base" != "$artifact_prefix"* ]]; then
+                echo "Unexpected APK filename for $flavor: $base" >&2
+                exit 1
+              fi
+              abi=${base#"$artifact_prefix"}
               abi=${abi%-release.apk}
               abi=${abi%-release-unsigned.apk}
               cp -- "$apk" "release-apks/MusicBeat-${TAG}-${label}-${abi}.apk"
