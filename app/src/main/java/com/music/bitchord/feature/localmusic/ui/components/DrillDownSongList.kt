@@ -119,6 +119,7 @@ import java.util.Locale
 import com.music.bitchord.R
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.durationMillis
@@ -1073,6 +1074,8 @@ fun DrillDownSongList(
     modifier: Modifier = Modifier,
 ) {
     val prefetchContext = LocalContext.current.applicationContext
+    val shouldPrefetchSongArtwork = viewType == LibraryViewType.GRID || showArtworkInList || showCollectionArtworkInList
+    val songArtworkSizePx = if (viewType == LibraryViewType.GRID) CARD_ART_PX else ROW_ART_PX
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
     val hideUnknownPlaylistArtist by AppSettings.hideUnknownPlaylistArtist.collectAsStateWithLifecycle()
     val playlistDetailUseCustomLogo by AppSettings.playlistDetailUseCustomLogo.collectAsStateWithLifecycle()
@@ -1188,6 +1191,17 @@ fun DrillDownSongList(
 
     if (viewType == LibraryViewType.GRID) {
         val gridState = rememberLazyGridState()
+        if (shouldPrefetchSongArtwork) {
+            val artworkModels = remember(songs, songArtworkSizePx, folderArtworkFallbackMode) {
+                songs.map { it.artworkAt(songArtworkSizePx) }
+            }
+            PrefetchArtworkAhead(
+                state = gridState,
+                models = artworkModels,
+                headerCount = collectionHeaderItemCount,
+                sizePx = songArtworkSizePx,
+            )
+        }
         if (prefetchLocalPlaylistAudio) {
             LaunchedEffect(prefetchContext, gridState, songs, collectionHeaderItemCount) {
                 snapshotFlow {
@@ -1379,6 +1393,17 @@ fun DrillDownSongList(
                 .collect { rootListScrollOffsetCallback.value?.invoke(it) }
         }
         var displayedSongs by remember(songs) { mutableStateOf(songs) }
+        if (shouldPrefetchSongArtwork) {
+            val artworkModels = remember(displayedSongs, songArtworkSizePx, folderArtworkFallbackMode) {
+                displayedSongs.map { it.artworkAt(songArtworkSizePx) }
+            }
+            PrefetchArtworkAhead(
+                state = listState,
+                models = artworkModels,
+                headerCount = collectionHeaderItemCount,
+                sizePx = songArtworkSizePx,
+            )
+        }
         if (prefetchLocalPlaylistAudio) {
             LaunchedEffect(prefetchContext, listState, displayedSongs, collectionHeaderItemCount) {
                 snapshotFlow {

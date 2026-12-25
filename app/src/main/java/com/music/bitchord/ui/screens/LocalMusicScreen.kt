@@ -134,6 +134,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.sortedByAlbumTrackOrder
 import com.music.bitchord.feature.artistimage.model.ArtistEntry
 import com.music.bitchord.feature.artistimage.model.ArtistImage
@@ -157,6 +159,7 @@ import com.music.bitchord.feature.localmusic.ui.components.CreatePlaylistDialog
 import com.music.bitchord.feature.localmusic.ui.components.SmartPlaylistEditorDialog
 import com.music.bitchord.feature.localsongactions.data.LocalPlayStatsStore
 import com.music.bitchord.feature.localmusic.ui.components.DrillDownSongList
+import com.music.bitchord.feature.localmusic.ui.components.PrefetchArtworkAhead
 import com.music.bitchord.feature.localmusic.ui.components.SongGridCard
 import com.music.bitchord.ui.components.FastScroller
 import com.music.bitchord.ui.components.SectionIndexer
@@ -3017,8 +3020,38 @@ private fun ArtistsTab(
 ) {
     val artistArtworkUris by ArtistArtworkStore.imageUris.collectAsStateWithLifecycle()
     val localOnlyArtistNames by ArtistPageModeStore.localOnlyArtistNames.collectAsStateWithLifecycle()
+    val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
+    val artistArtworkSizePx = if (viewType == LibraryViewType.GRID) CARD_ART_PX else ROW_ART_PX
+    val artistArtworkModels = remember(artists, allowRemoteArtwork, localOnlyArtistNames, artistArtworkUris, artistArtworkSizePx, folderArtworkFallbackMode) {
+        artists.map { entry ->
+            val isLocalOnlyArtist = !allowRemoteArtwork ||
+                entry.name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) in localOnlyArtistNames
+            val localArtworkFallback = if (isLocalOnlyArtist) {
+                entry.songs.firstNotNullOfOrNull { song ->
+                    song.thumbnailUrl?.takeUnless(::isHttpArtworkUrl)
+                }
+            } else {
+                null
+            }
+            ArtistImage(
+                name = entry.name,
+                fallbackUrl = (if (isLocalOnlyArtist) localArtworkFallback else entry.thumbnailUrl)
+                    ?.artworkAt(artistArtworkSizePx),
+                isLarge = false,
+                allowOnlineLookup = allowRemoteArtwork && !isLocalOnlyArtist,
+                customArtworkUrl = ArtistArtworkStore.imageUriForLibraryArtist(entry.name, artistArtworkUris),
+            )
+        }
+    }
+    val artistArtworkHeaderCount = if (quickSearch != null) 2 else 1
     if (viewType == LibraryViewType.GRID) {
         val gridState = rememberLazyGridState()
+        PrefetchArtworkAhead(
+            state = gridState,
+            models = artistArtworkModels,
+            headerCount = artistArtworkHeaderCount,
+            sizePx = artistArtworkSizePx,
+        )
         val gridColumns = rememberGridColumns(gridKind)
         val dragState = remember { ManualDragState() }
         val allKeySet = remember(allKeys) { allKeys.toHashSet() }
@@ -3118,6 +3151,12 @@ private fun ArtistsTab(
         }
     } else {
         val listState = rememberLazyListState()
+        PrefetchArtworkAhead(
+            state = listState,
+            models = artistArtworkModels,
+            headerCount = artistArtworkHeaderCount,
+            sizePx = artistArtworkSizePx,
+        )
         val dragState = remember { ManualDragState() }
         val allKeySet = remember(allKeys) { allKeys.toHashSet() }
         val manualReorder = artistSort == ArtistSort.MANUAL
@@ -3660,11 +3699,23 @@ private fun AlbumsTab(
     selectionToolbar: (@Composable (Color) -> Unit)? = null,
     selectionArtworkUrl: String? = null,
 ) {
+    val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
+    val albumArtworkSizePx = if (viewType == LibraryViewType.GRID) CARD_ART_PX else ROW_ART_PX
+    val albumArtworkModels = remember(albums, albumArtworkSizePx, folderArtworkFallbackMode) {
+        albums.map { it.thumbnailUrl?.artworkAt(albumArtworkSizePx) }
+    }
+    val albumArtworkHeaderCount = 1 + (if (quickSearch != null) 1 else 0) + (if (selectionToolbar != null) 1 else 0)
     val selectionPalette = rememberArtworkPalette(selectionArtworkUrl)
     val selectionToolbarBackground = selectionPalette.wash
     val selectionToolbarContentColor = if (selectionToolbarBackground.luminance() > 0.5f) Color.Black else Color.White
     if (viewType == LibraryViewType.GRID) {
         val gridState = rememberLazyGridState()
+        PrefetchArtworkAhead(
+            state = gridState,
+            models = albumArtworkModels,
+            headerCount = albumArtworkHeaderCount,
+            sizePx = albumArtworkSizePx,
+        )
         val gridColumns = rememberGridColumns(GridKind.ALBUMS)
         val dragState = remember { ManualDragState() }
         val allKeySet = remember(allKeys) { allKeys.toHashSet() }
@@ -3775,6 +3826,12 @@ private fun AlbumsTab(
         }
     } else {
         val listState = rememberLazyListState()
+        PrefetchArtworkAhead(
+            state = listState,
+            models = albumArtworkModels,
+            headerCount = albumArtworkHeaderCount,
+            sizePx = albumArtworkSizePx,
+        )
         val dragState = remember { ManualDragState() }
         val allKeySet = remember(allKeys) { allKeys.toHashSet() }
         val manualReorder = albumSort == CollectionSort.MANUAL
