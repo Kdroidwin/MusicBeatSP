@@ -2345,8 +2345,8 @@
     <string name="remember_last_opened_folder">前回開いたフォルダーに戻る</string>
     <string name="remember_last_opened_folder_subtitle">フォルダータブを開き直したとき、前回表示していたフォルダーを開きます。保存先のパスはこの端末内だけに保存されます。</string>
     <string name="lyrics_editor_title">歌詞エディター</string>
-    <string name="lyrics_editor_artwork_color">歌詞エディターをアルバムアートの色に合わせる</string>
-    <string name="lyrics_editor_artwork_color_subtitle">編集中の曲のアルバムアートから抽出した色を、エディターの背景やアクセントに使います。初期設定はオンです。</string>
+    <string name="lyrics_editor_artwork_color">歌詞エディターをプレイヤーと同じデザインにする</string>
+    <string name="lyrics_editor_artwork_color_subtitle">編集中の曲に合わせ、プレイヤーと同じ背景と配色を使います。初期設定はオンです。</string>
     <string name="lyrics_editor_back">戻る</string>
     <string name="lyrics_editor_search_online">オンラインで歌詞を検索</string>
     <string name="lyrics_editor_save">保存</string>
@@ -2781,8 +2781,8 @@
     <string name="download_destination_folder_permission_failed">フォルダへのアクセスを保持できませんでした。別のフォルダを選択してください。</string>
     <string name="repeat_button_reference_icon">Apple Music風のリピートアイコン</string>
     <string name="repeat_button_reference_icon_subtitle">Tinque風の矢印と、Apple Music風の「オフ・すべてをリピート・1曲をリピート」の状態表示を使います。初期設定はONです。</string>
-    <string name="tag_editor_artwork_color">タグ編集をアルバムアートの色に合わせる</string>
-    <string name="tag_editor_artwork_color_subtitle">タグ編集画面と︙メニューの色を、現在の曲のアルバムアートに合わせます。初期設定はONです。</string>
+    <string name="tag_editor_artwork_color">タグ編集をプレイヤーと同じデザインにする</string>
+    <string name="tag_editor_artwork_color_subtitle">編集中の曲に合わせ、プレイヤーと同じ背景と配色を使います。初期設定はオンです。</string>
     <string name="mini_player_double_arrow_skip_buttons">ミニプレイヤーの前後ボタンを2つの三角にする</string>
     <string name="mini_player_double_arrow_skip_buttons_subtitle">前後ボタンをプレイヤー画面と同じ二重三角のアイコンで表示します。初期設定はONです。</string>
     <string name="player_skip_buttons_match_mini_player">プレイヤー画面の前後ボタンをミニプレイヤーと同じにする</string>

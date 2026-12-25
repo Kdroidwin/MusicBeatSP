@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -56,10 +57,11 @@ import com.music.bitchord.feature.tageditor.domain.model.TagField
 import com.music.bitchord.feature.tageditor.data.TagLibWriter
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.theme.SystemBarIcons
-import com.music.bitchord.data.model.CARD_ART_PX
-import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.PLAYER_ART_PX
+import com.music.bitchord.data.model.playerArtworkAt
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.player.PlayerBackgroundThemeBackdrop
+import com.music.bitchord.ui.theme.rememberPlayerBackdropColorScheme
 
 @Composable
 fun TagEditorScreen(
@@ -72,47 +74,30 @@ fun TagEditorScreen(
     batchSongsWithSubfolders: List<Song>? = null,
     onBatchTagsSaved: ((List<Song>, com.music.bitchord.feature.tageditor.domain.model.SongTagData, Set<TagField>) -> Unit)? = null,
 ) {
-    val useArtworkColor by AppSettings.tagEditorUsesArtworkColor.collectAsStateWithLifecycle()
+    val usePlayerDesign by AppSettings.tagEditorUsesPlayerDesign.collectAsStateWithLifecycle()
     val baseScheme = MaterialTheme.colorScheme
-    val palette = if (useArtworkColor) {
-        rememberArtworkPalette(song.artworkAt(CARD_ART_PX), dark = true, artPx = CARD_ART_PX)
+    val playerScheme = if (usePlayerDesign) {
+        rememberPlayerBackdropColorScheme(song.playerArtworkAt(PLAYER_ART_PX))
     } else {
         null
     }
-    val colorScheme = remember(baseScheme, palette) {
-        palette?.let {
-            baseScheme.copy(
-                primary = it.accent,
-                onPrimary = it.onBackground,
-                primaryContainer = it.elevated,
-                onPrimaryContainer = it.onBackground,
-                secondary = it.accent,
-                onSecondary = it.onBackground,
-                background = it.background,
-                onBackground = it.onBackground,
-                surface = it.background,
-                onSurface = it.onBackground,
-                surfaceVariant = it.elevated,
-                onSurfaceVariant = it.onBackgroundVariant,
-                surfaceContainerLow = it.elevated,
-                surfaceContainer = it.background,
-                surfaceContainerHigh = it.elevated,
-                surfaceContainerHighest = it.elevated,
-                outline = it.divider,
+    Box(modifier.fillMaxSize()) {
+        if (usePlayerDesign) {
+            PlayerBackgroundThemeBackdrop(song = song, queue = emptyList(), modifier = Modifier.matchParentSize())
+        }
+        MaterialTheme(colorScheme = playerScheme ?: baseScheme) {
+            TagEditorScreenContent(
+                song = song,
+                onNavigateBack = onNavigateBack,
+                modifier = Modifier.fillMaxSize(),
+                viewModel = viewModel,
+                onTagsSaved = onTagsSaved,
+                batchSongs = batchSongs,
+                batchSongsWithSubfolders = batchSongsWithSubfolders,
+                onBatchTagsSaved = onBatchTagsSaved,
+                usePlayerDesign = usePlayerDesign,
             )
-        } ?: baseScheme
-    }
-    MaterialTheme(colorScheme = colorScheme) {
-        TagEditorScreenContent(
-            song = song,
-            onNavigateBack = onNavigateBack,
-            modifier = modifier,
-            viewModel = viewModel,
-            onTagsSaved = onTagsSaved,
-            batchSongs = batchSongs,
-            batchSongsWithSubfolders = batchSongsWithSubfolders,
-            onBatchTagsSaved = onBatchTagsSaved,
-        )
+        }
     }
 }
 
@@ -142,6 +127,7 @@ private fun TagEditorScreenContent(
     batchSongs: List<Song>?,
     batchSongsWithSubfolders: List<Song>?,
     onBatchTagsSaved: ((List<Song>, com.music.bitchord.feature.tageditor.domain.model.SongTagData, Set<TagField>) -> Unit)?,
+    usePlayerDesign: Boolean,
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     TagEditorDialogWindowBars()
@@ -330,7 +316,7 @@ private fun TagEditorScreenContent(
             )
         },
         floatingActionButtonPosition = FabPosition.End,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (usePlayerDesign) Color.Transparent else MaterialTheme.colorScheme.background,
         modifier = modifier.fillMaxSize(),
     ) { paddingValues ->
         if (isLoading) {

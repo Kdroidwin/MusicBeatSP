@@ -2376,8 +2376,8 @@
     <string name="remember_last_opened_folder">Reopen the last folder</string>
     <string name="remember_last_opened_folder_subtitle">When you return to the Folders tab, resume at the folder you last opened. The saved path stays on this device.</string>
     <string name="lyrics_editor_title">Lyrics editor</string>
-    <string name="lyrics_editor_artwork_color">Use album artwork colors in lyrics editor</string>
-    <string name="lyrics_editor_artwork_color_subtitle">Tint the editor background and accents using the current song artwork. On by default.</string>
+    <string name="lyrics_editor_artwork_color">Use the player design in the lyrics editor</string>
+    <string name="lyrics_editor_artwork_color_subtitle">Use the current song’s player backdrop and matching colors. On by default.</string>
     <string name="lyrics_editor_back">Back</string>
     <string name="lyrics_editor_search_online">Search online lyrics</string>
     <string name="lyrics_editor_save">Save</string>
@@ -2808,8 +2808,8 @@
     <string name="download_destination_folder_permission_failed">Could not keep access to that folder. Choose another folder.</string>
     <string name="repeat_button_reference_icon">Apple Music-style repeat icon</string>
     <string name="repeat_button_reference_icon_subtitle">Use Tinque’s repeat arrows and Apple Music-like Repeat Off, Repeat All, and Repeat One states. On by default.</string>
-    <string name="tag_editor_artwork_color">Match tag editor to album artwork</string>
-    <string name="tag_editor_artwork_color_subtitle">Tint the tag editor and its overflow menu from the current track’s artwork. On by default.</string>
+    <string name="tag_editor_artwork_color">Use the player design in the tag editor</string>
+    <string name="tag_editor_artwork_color_subtitle">Use the current song’s player backdrop and matching colors. On by default.</string>
     <string name="mini_player_double_arrow_skip_buttons">Use double-arrow skip buttons in the mini player</string>
     <string name="mini_player_double_arrow_skip_buttons_subtitle">Show the mini player’s previous and next controls as two solid triangles, like the main player. On by default.</string>
     <string name="player_skip_buttons_match_mini_player">Match the player’s skip buttons to the mini player</string>

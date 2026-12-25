@@ -1139,7 +1139,7 @@ private fun hideExplicitBadgeSearchEntry(): SettingsSearchEntry {
 
 @Composable
 private fun LyricsEditorArtworkColorSettingsRow() {
-    val enabled by AppSettings.lyricsEditorUsesArtworkColor.collectAsStateWithLifecycle()
+    val enabled by AppSettings.lyricsEditorUsesPlayerDesign.collectAsStateWithLifecycle()
     SettingsRow(
         icon = Icons.Rounded.Palette,
         title = stringResource(R.string.lyrics_editor_artwork_color),
@@ -1147,22 +1147,22 @@ private fun LyricsEditorArtworkColorSettingsRow() {
         trailing = {
             Switch(
                 checked = enabled,
-                onCheckedChange = AppSettings::setLyricsEditorUsesArtworkColor,
+                onCheckedChange = AppSettings::setLyricsEditorUsesPlayerDesign,
             )
         },
-        onClick = { AppSettings.setLyricsEditorUsesArtworkColor(!enabled) },
+        onClick = { AppSettings.setLyricsEditorUsesPlayerDesign(!enabled) },
     )
 }
 
 @Composable
 private fun lyricsEditorArtworkColorSearchEntry(): SettingsSearchEntry {
-    val enabled by AppSettings.lyricsEditorUsesArtworkColor.collectAsStateWithLifecycle()
+    val enabled by AppSettings.lyricsEditorUsesPlayerDesign.collectAsStateWithLifecycle()
     return SettingsSearchEntry(
         title = stringResource(R.string.lyrics_editor_artwork_color),
         subtitle = stringResource(R.string.lyrics_editor_artwork_color_subtitle),
-        keywords = listOf("lyrics", "editor", "album art", "artwork color", "歌詞", "エディター", "アルバムアート", "色"),
+        keywords = listOf("lyrics", "editor", "player design", "player background", "artwork color", "歌詞", "エディター", "プレイヤー", "プレイヤー背景", "色"),
         checked = enabled,
-    ) { AppSettings.setLyricsEditorUsesArtworkColor(!enabled) }
+    ) { AppSettings.setLyricsEditorUsesPlayerDesign(!enabled) }
 }
 
 @Composable
@@ -3212,7 +3212,7 @@ fun SettingsScreen(
     val playerMenusUsePlayerBackgroundColor by AppSettings.playerMenusUsePlayerBackgroundColor.collectAsStateWithLifecycle()
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val detailsSheetArtworkBackdrop by AppSettings.detailsSheetArtworkBackdrop.collectAsStateWithLifecycle()
-    val tagEditorUsesArtworkColor by AppSettings.tagEditorUsesArtworkColor.collectAsStateWithLifecycle()
+    val tagEditorUsesPlayerDesign by AppSettings.tagEditorUsesPlayerDesign.collectAsStateWithLifecycle()
     val showEmbeddedComment by AppSettings.showEmbeddedComment.collectAsStateWithLifecycle()
     val queueManagerEqualsIcon by AppSettings.queueManagerEqualsIcon.collectAsStateWithLifecycle()
     val hideQueueLabel by AppSettings.hideQueueLabel.collectAsStateWithLifecycle()
@@ -3698,9 +3698,9 @@ fun SettingsScreen(
         SettingsSearchEntry(
             stringResource(R.string.tag_editor_artwork_color),
             stringResource(R.string.tag_editor_artwork_color_subtitle),
-            listOf("tag editor", "metadata", "artwork", "color", "タグ編集", "タグ", "アートワーク", "色"),
-            tagEditorUsesArtworkColor,
-        ) { AppSettings.setTagEditorUsesArtworkColor(!tagEditorUsesArtworkColor) },
+            listOf("tag editor", "metadata", "player design", "player background", "artwork", "color", "タグ編集", "タグ", "プレイヤー", "プレイヤー背景", "アートワーク", "色"),
+            tagEditorUsesPlayerDesign,
+        ) { AppSettings.setTagEditorUsesPlayerDesign(!tagEditorUsesPlayerDesign) },
         SettingsSearchEntry(
             stringResource(R.string.show_embedded_comment),
             stringResource(R.string.show_embedded_comment_subtitle),
@@ -7788,11 +7788,11 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.tag_editor_artwork_color_subtitle),
                 trailing = {
                     Switch(
-                        checked = tagEditorUsesArtworkColor,
-                        onCheckedChange = AppSettings::setTagEditorUsesArtworkColor,
+                        checked = tagEditorUsesPlayerDesign,
+                        onCheckedChange = AppSettings::setTagEditorUsesPlayerDesign,
                     )
                 },
-                onClick = { AppSettings.setTagEditorUsesArtworkColor(!tagEditorUsesArtworkColor) },
+                onClick = { AppSettings.setTagEditorUsesPlayerDesign(!tagEditorUsesPlayerDesign) },
             )
             RowDivider()
             SettingsRow(

@@ -1022,8 +1022,8 @@ object AppSettings {
     val hidePlayerPopupHandles = MutableStateFlow(true)
     /** Artwork-colored background for local track metadata and file details. */
     val detailsSheetArtworkBackdrop = MutableStateFlow(true)
-    /** Uses the current track's artwork palette for the tag editor and its overflow menu. */
-    val tagEditorUsesArtworkColor = MutableStateFlow(true)
+    /** Uses the current track's player backdrop and player palette in the tag editor. */
+    val tagEditorUsesPlayerDesign = MutableStateFlow(true)
     /** Shows a non-empty COMMENT tag in the local track details sheet. */
     val showEmbeddedComment = MutableStateFlow(true)
     /** Replaces the queue manager's text action with a compact equals glyph. */
@@ -1548,8 +1548,8 @@ object AppSettings {
     val lyricsGlobeOpensSearch = MutableStateFlow(false)
     /** Automatically search lyric sources when the globe opens the search panel. */
     val lyricsGlobeAutoSearch = MutableStateFlow(true)
-    /** Uses the current song's album-art colours throughout the lyrics editor. */
-    val lyricsEditorUsesArtworkColor = MutableStateFlow(true)
+    /** Uses the current song's player backdrop and player palette throughout the lyrics editor. */
+    val lyricsEditorUsesPlayerDesign = MutableStateFlow(true)
 
     /** The databases [syncedLyrics] may ask. Empty is the same as off. Populated dynamically from extensions. */
     val lyricsSources = MutableStateFlow<Set<LyricsSource>>(emptySet())
@@ -2352,7 +2352,7 @@ object AppSettings {
         playerMenusUsePlayerBackgroundColor.value = prefs.getBoolean(KEY_PLAYER_MENUS_PLAYER_BACKGROUND_COLOR, false)
         hidePlayerPopupHandles.value = prefs.getBoolean(KEY_PLAYER_POPUP_HANDLES_HIDDEN, true)
         detailsSheetArtworkBackdrop.value = prefs.getBoolean(KEY_DETAILS_SHEET_ARTWORK_BACKDROP, true)
-        tagEditorUsesArtworkColor.value = prefs.getBoolean(KEY_TAG_EDITOR_ARTWORK_COLOR, true)
+        tagEditorUsesPlayerDesign.value = prefs.getBoolean(KEY_TAG_EDITOR_ARTWORK_COLOR, true)
         showEmbeddedComment.value = prefs.getBoolean(KEY_SHOW_EMBEDDED_COMMENT, true)
         queueManagerEqualsIcon.value = prefs.getBoolean(KEY_QUEUE_MANAGER_EQUALS_ICON, false)
         redesignedSavedQueueManager.value = prefs.getBoolean(KEY_REDESIGNED_SAVED_QUEUE_MANAGER, true)
@@ -2712,7 +2712,7 @@ object AppSettings {
         showLyricsSourceSwitcher.value = prefs.getBoolean(KEY_SHOW_LYRICS_SOURCE_SWITCHER, true)
         lyricsGlobeOpensSearch.value = prefs.getBoolean(KEY_LYRICS_GLOBE_OPENS_SEARCH, false)
         lyricsGlobeAutoSearch.value = prefs.getBoolean(KEY_LYRICS_GLOBE_AUTO_SEARCH, true)
-        lyricsEditorUsesArtworkColor.value = prefs.getBoolean(KEY_LYRICS_EDITOR_ARTWORK_COLOR, true)
+        lyricsEditorUsesPlayerDesign.value = prefs.getBoolean(KEY_LYRICS_EDITOR_ARTWORK_COLOR, true)
         showLyricsFurigana.value = prefs.getBoolean(KEY_SHOW_LYRICS_FURIGANA, false)
         smoothCharacterLyrics.value = prefs.getBoolean(KEY_SMOOTH_CHARACTER_LYRICS, true)
         autoFitOneLineLyrics.value = prefs.getBoolean(KEY_AUTO_FIT_ONE_LINE_LYRICS, false)
@@ -4056,8 +4056,8 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DETAILS_SHEET_ARTWORK_BACKDROP, value).apply()
     }
 
-    fun setTagEditorUsesArtworkColor(value: Boolean) {
-        tagEditorUsesArtworkColor.value = value
+    fun setTagEditorUsesPlayerDesign(value: Boolean) {
+        tagEditorUsesPlayerDesign.value = value
         prefs.edit().putBoolean(KEY_TAG_EDITOR_ARTWORK_COLOR, value).apply()
     }
 
@@ -5466,8 +5466,8 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_GLOBE_AUTO_SEARCH, value).apply()
     }
 
-    fun setLyricsEditorUsesArtworkColor(value: Boolean) {
-        lyricsEditorUsesArtworkColor.value = value
+    fun setLyricsEditorUsesPlayerDesign(value: Boolean) {
+        lyricsEditorUsesPlayerDesign.value = value
         prefs.edit().putBoolean(KEY_LYRICS_EDITOR_ARTWORK_COLOR, value).apply()
     }
 
