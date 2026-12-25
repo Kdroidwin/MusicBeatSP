@@ -21,8 +21,14 @@ class ScrobbleManager(
     private var scrobbleTimerStartedAt: Long = 0L
     private var songStartedAt: Long = 0L
     private var songStarted = false
+    var useLastFm = true
     var useNowPlaying = true
     var usePrimaryArtistOnly = false
+    var useResonance = false
+    var resonanceServer = ""
+    var resonanceUsername = ""
+    var resonanceApiKey = ""
+    var resonancePrimaryArtistOnly = false
 
     fun destroy() {
         scrobbleJob?.cancel()
@@ -40,13 +46,14 @@ class ScrobbleManager(
         songStartedAt = System.currentTimeMillis() / 1000
         songStarted = true
         startScrobbleTimer(song, durationMs)
-        if (useNowPlaying) {
+        if ((useLastFm && useNowPlaying) || useResonance) {
             updateNowPlaying(song)
         }
     }
 
     fun onSongResume(song: Song) {
         resumeScrobbleTimer(song)
+        if ((useLastFm && useNowPlaying) || useResonance) updateNowPlaying(song)
     }
 
     fun onSongPause() {
@@ -116,38 +123,90 @@ class ScrobbleManager(
 
     private fun scrobbleSong(song: Song, durationSeconds: Int) {
         val scrobbleArtist = song.artist.forScrobble()
+        val listenedAt = songStartedAt
+        val sendLastFm = useLastFm
+        val sendResonance = useResonance && ResonanceManager.isConfigured(
+            resonanceServer,
+            resonanceUsername,
+            resonanceApiKey,
+        )
+        val resonanceArtist = if (resonancePrimaryArtistOnly) song.artist.primaryArtist() else song.artist
+        val server = resonanceServer
+        val username = resonanceUsername
+        val apiKey = resonanceApiKey
         scope.launch {
-            LastFM
-                .scrobble(
-                    artist = scrobbleArtist,
+            if (sendLastFm) {
+                LastFM
+                    .scrobble(
+                        artist = scrobbleArtist,
+                        track = song.title,
+                        duration = durationSeconds,
+                        timestamp = listenedAt,
+                        album = song.albumName,
+                    ).onSuccess {
+                        Log.d(TAG, "Scrobbled: ${song.title} by ${song.artist}")
+                    }.onFailure { throwable ->
+                        if (throwable is CancellationException) throw throwable
+                        Log.e(TAG, "Failed to scrobble: ${song.title}", throwable)
+                    }
+            }
+            if (sendResonance) {
+                val code = ResonanceManager.submitListen(
+                    server = server,
+                    username = username,
+                    apiKey = apiKey,
+                    artist = resonanceArtist,
                     track = song.title,
-                    duration = durationSeconds,
-                    timestamp = songStartedAt,
                     album = song.albumName,
-                ).onSuccess {
-                    Log.d(TAG, "Scrobbled: ${song.title} by ${song.artist}")
-                }.onFailure { throwable ->
-                    if (throwable is CancellationException) throw throwable
-                    Log.e(TAG, "Failed to scrobble: ${song.title}", throwable)
+                    durationMs = durationSeconds.takeIf { it > 0 }?.times(1000L),
+                    listenedAtSeconds = listenedAt,
+                )
+                if (code in 200..299) {
+                    Log.d(TAG, "Scrobbled to Resonance: ${song.title}")
+                } else {
+                    Log.w(TAG, "Resonance scrobble failed: HTTP $code")
                 }
+            }
         }
     }
 
     private fun updateNowPlaying(song: Song) {
+        val sendLastFm = useLastFm && useNowPlaying
+        val sendResonance = useResonance && ResonanceManager.isConfigured(
+            resonanceServer,
+            resonanceUsername,
+            resonanceApiKey,
+        )
         val scrobbleArtist = song.artist.forScrobble()
+        val resonanceArtist = if (resonancePrimaryArtistOnly) song.artist.primaryArtist() else song.artist
+        val server = resonanceServer
+        val username = resonanceUsername
+        val apiKey = resonanceApiKey
         scope.launch {
-            LastFM
-                .updateNowPlaying(
-                    artist = scrobbleArtist,
-                    track = song.title,
-                    album = song.albumName,
-                    duration = song.durationText?.let { parseDurationSeconds(it) },
-                ).onSuccess {
-                    Log.d(TAG, "Updated now playing: ${song.title}")
-                }.onFailure { throwable ->
-                    if (throwable is CancellationException) throw throwable
-                    Log.e(TAG, "Failed to update now playing: ${song.title}", throwable)
-                }
+            if (sendLastFm) {
+                LastFM
+                    .updateNowPlaying(
+                        artist = scrobbleArtist,
+                        track = song.title,
+                        album = song.albumName,
+                        duration = song.durationText?.let { parseDurationSeconds(it) },
+                    ).onSuccess {
+                        Log.d(TAG, "Updated now playing: ${song.title}")
+                    }.onFailure { throwable ->
+                        if (throwable is CancellationException) throw throwable
+                        Log.e(TAG, "Failed to update now playing: ${song.title}", throwable)
+                    }
+            }
+            if (sendResonance) {
+                val code = ResonanceManager.submitPlayingNow(
+                    server = server,
+                    username = username,
+                    apiKey = apiKey,
+                    song = song.copy(artist = resonanceArtist),
+                    positionMs = 0L,
+                )
+                if (!code) Log.w(TAG, "Resonance now-playing update failed")
+            }
         }
     }
 

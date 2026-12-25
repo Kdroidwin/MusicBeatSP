@@ -199,6 +199,7 @@ import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.scrobbling.LastFM
+import com.music.bitchord.data.scrobbling.ResonanceManager
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.QueueArtworkMode
 import com.music.bitchord.data.settings.SponsorBlockCategory
@@ -5444,6 +5445,12 @@ fun SettingsScreen(
     val scrobbleDelaySeconds by AppSettings.scrobbleDelaySeconds.collectAsStateWithLifecycle()
     val listenBrainzEnabled by AppSettings.listenBrainzEnabled.collectAsStateWithLifecycle()
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
+    val resonanceEnabled by AppSettings.resonanceEnabled.collectAsStateWithLifecycle()
+    val resonanceServer by AppSettings.resonanceServer.collectAsStateWithLifecycle()
+    val resonanceUsername by AppSettings.resonanceUsername.collectAsStateWithLifecycle()
+    val resonanceApiKey by AppSettings.resonanceApiKey.collectAsStateWithLifecycle()
+    val resonancePrimaryArtistOnly by AppSettings.resonancePrimaryArtistOnly.collectAsStateWithLifecycle()
+    val resonanceConfigured = resonanceServer.isNotBlank() && resonanceUsername.isNotBlank() && resonanceApiKey.isNotBlank()
 
     // What the last export or import did, shown on the row that did it rather
     // than as a toast: a backup is the one action here whose outcome nobody can
@@ -5720,6 +5727,7 @@ fun SettingsScreen(
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
+    var showResonanceLoginDialog by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
     val settingsScope = rememberCoroutineScope()
     val startPlamoModelDownload: () -> Unit = {
@@ -6110,6 +6118,13 @@ fun SettingsScreen(
                     if (listenBrainzToken.isBlank()) showListenBrainzTokenDialog = true
                     else AppSettings.setListenBrainzEnabled(!listenBrainzEnabled)
                 },
+            ),
+            SettingsSearchEntry(
+                title = stringResource(R.string.resonance),
+                subtitle = if (resonanceConfigured) resonanceUsername else stringResource(R.string.resonance_setup),
+                keywords = listOf("Resonance", "scrobble", "scrobbling", "self-hosted", "スクロブル", "スクロブリング", "自前サーバー"),
+                valueLabel = stringResource(if (resonanceConfigured) R.string.connected else R.string.not_connected),
+                activate = { showResonanceLoginDialog = true },
             ),
             SettingsSearchEntry(
                 title = stringResource(R.string.lastfm_now_playing),
@@ -7196,6 +7211,44 @@ fun SettingsScreen(
                     else AppSettings.setListenBrainzEnabled(!listenBrainzEnabled)
                 },
             )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.GraphicEq,
+                title = stringResource(R.string.resonance),
+                subtitle = if (resonanceConfigured) {
+                    stringResource(R.string.signed_in_as, resonanceUsername)
+                } else {
+                    stringResource(R.string.resonance_setup)
+                },
+                value = if (resonanceConfigured) stringResource(R.string.connected) else null,
+                trailing = {
+                    Switch(
+                        checked = resonanceEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && !resonanceConfigured) showResonanceLoginDialog = true
+                            else AppSettings.setResonanceEnabled(enabled)
+                        },
+                    )
+                },
+                onClick = { showResonanceLoginDialog = true },
+            )
+            if (resonanceEnabled && resonanceConfigured) {
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.GraphicEq,
+                    title = stringResource(R.string.scrobble_primary_artist_only),
+                    subtitle = stringResource(R.string.scrobble_primary_artist_only_subtitle),
+                    trailing = {
+                        Switch(
+                            checked = resonancePrimaryArtistOnly,
+                            onCheckedChange = AppSettings::setResonancePrimaryArtistOnly,
+                        )
+                    },
+                    onClick = {
+                        AppSettings.setResonancePrimaryArtistOnly(!resonancePrimaryArtistOnly)
+                    },
+                )
+            }
         }
 
         SettingsGroup(header = stringResource(R.string.media_controls)) {
@@ -11786,6 +11839,101 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
                     Text(stringResource(R.string.not_yet))
+                }
+            },
+        )
+    }
+
+    if (showResonanceLoginDialog) {
+        var serverInput by remember { mutableStateOf(resonanceServer) }
+        var usernameInput by remember { mutableStateOf(resonanceUsername) }
+        var apiKeyInput by remember { mutableStateOf(resonanceApiKey) }
+        var resonanceError by remember { mutableStateOf<String?>(null) }
+        var resonanceLoading by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!resonanceLoading) showResonanceLoginDialog = false },
+            title = { Text(stringResource(R.string.resonance_login)) },
+            text = {
+                Column {
+                    Text(
+                        resonanceError ?: stringResource(R.string.resonance_login_description),
+                        color = if (resonanceError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    OutlinedTextField(
+                        value = serverInput,
+                        onValueChange = { serverInput = it },
+                        label = { Text(stringResource(R.string.resonance_server)) },
+                        singleLine = true,
+                        enabled = !resonanceLoading,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = usernameInput,
+                        onValueChange = { usernameInput = it },
+                        label = { Text(stringResource(R.string.username)) },
+                        singleLine = true,
+                        enabled = !resonanceLoading,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = apiKeyInput,
+                        onValueChange = { apiKeyInput = it },
+                        label = { Text(stringResource(R.string.resonance_api_key)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        enabled = !resonanceLoading,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !resonanceLoading && serverInput.isNotBlank() &&
+                        usernameInput.isNotBlank() && apiKeyInput.isNotBlank(),
+                    onClick = {
+                        resonanceLoading = true
+                        resonanceError = null
+                        scrobbleScope.launch {
+                            val server = ResonanceManager.normalizeServer(serverInput)
+                            try {
+                                if (server.isBlank()) {
+                                    resonanceError = context.getString(R.string.resonance_https_required)
+                                } else if (ResonanceManager.checkCredentials(server, usernameInput.trim(), apiKeyInput.trim())) {
+                                    AppSettings.setResonanceServer(server)
+                                    AppSettings.setResonanceUsername(usernameInput.trim())
+                                    AppSettings.setResonanceApiKey(apiKeyInput.trim())
+                                    AppSettings.setResonanceEnabled(true)
+                                    showResonanceLoginDialog = false
+                                } else {
+                                    resonanceError = context.getString(R.string.resonance_invalid)
+                                }
+                            } catch (error: Exception) {
+                                resonanceError = error.message ?: context.getString(R.string.resonance_invalid)
+                            } finally {
+                                resonanceLoading = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(if (resonanceLoading) R.string.checking else R.string.save))
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (resonanceConfigured) {
+                        TextButton(
+                            enabled = !resonanceLoading,
+                            onClick = {
+                                AppSettings.clearResonance()
+                                showResonanceLoginDialog = false
+                            },
+                        ) { Text(stringResource(R.string.disconnect)) }
+                    }
+                    TextButton(
+                        enabled = !resonanceLoading,
+                        onClick = { showResonanceLoginDialog = false },
+                    ) { Text(stringResource(R.string.cancel)) }
                 }
             },
         )

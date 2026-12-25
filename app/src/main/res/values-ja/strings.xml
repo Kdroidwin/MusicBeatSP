@@ -739,6 +739,14 @@
     <string name="listenbrainz_token">ListenBrainzトークン</string>
     <string name="listenbrainz_scrobbling_enabled">ListenBrainzにスクロブル</string>
     <string name="listenbrainz_token_description">スクロブリングを有効にするには、ListenBrainzのユーザートークンを貼り付けてください。</string>
+    <string name="resonance">Resonance</string>
+    <string name="resonance_setup">自分で運用するResonanceサーバーを連携</string>
+    <string name="resonance_login">Resonanceに接続</string>
+    <string name="resonance_login_description">サーバーURL、ユーザー名、APIキーを入力してください。HTTPS接続が必要です。</string>
+    <string name="resonance_server">Resonance HTTPSサーバーURL</string>
+    <string name="resonance_api_key">Resonance APIキー</string>
+    <string name="resonance_invalid">サーバー、ユーザー名、APIキーを確認できませんでした。</string>
+    <string name="resonance_https_required">有効なHTTPSサーバーURLを入力してください。</string>
     <string name="listening_history">再生履歴</string>
     <string name="lyrics_not_available">歌詞は利用できません</string>
     <string name="lyrics_sources_order">ソースはこの順番で試されます。ドラッグして並べ替えられます。音節単位の歌詞が優先されていない限り、歌詞が見つかった最初のソースが採用されます。</string>
@@ -785,7 +793,7 @@
     <string name="scrobble_timing">スクロブルのタイミング</string>
     <string name="scrobble_tracks">トラックをスクロブル</string>
     <string name="scrobble_tracks_subtitle">再生をLast.fmのタイムラインに記録します</string>
-    <string name="scrobbling_footer">再生した曲をLast.fmとListenBrainzにスクロブルします。</string>
+    <string name="scrobbling_footer">再生した曲をLast.fm、ListenBrainz、連携したResonanceサーバーにスクロブルします。</string>
     <string name="scrobbling_paused_footer">Last.fmとListenBrainzは今回のリリースでは一時停止しており、後日再開されます。既存の連携は保存されたままです。</string>
     <string name="search_this_folder">このフォルダ内を検索</string>
     <string name="search_this_list">このリスト内を検索</string>

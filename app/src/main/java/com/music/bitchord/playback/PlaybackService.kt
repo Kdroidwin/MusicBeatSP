@@ -113,6 +113,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.scrobbling.ListenBrainzManager
+import com.music.bitchord.data.scrobbling.ResonanceManager
 import com.music.bitchord.data.scrobbling.ScrobbleManager
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ReplayGainLevelingMode
@@ -6749,6 +6750,11 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.scrobbleMinDuration,
                 AppSettings.scrobbleDelayPercent,
                 AppSettings.scrobbleDelaySeconds,
+                AppSettings.resonanceEnabled,
+                AppSettings.resonanceServer,
+                AppSettings.resonanceUsername,
+                AppSettings.resonanceApiKey,
+                AppSettings.resonancePrimaryArtistOnly,
             ) { values ->
                 ScrobblingSnapshot(
                     lastfmEnabled = values[0] as Boolean,
@@ -6762,35 +6768,54 @@ class PlaybackService : MediaLibraryService() {
                     minDuration = values[8] as Int,
                     delayPercent = values[9] as Float,
                     delaySeconds = values[10] as Int,
+                    resonanceEnabled = values[11] as Boolean,
+                    resonanceServer = values[12] as String,
+                    resonanceUsername = values[13] as String,
+                    resonanceApiKey = values[14] as String,
+                    resonancePrimaryArtistOnly = values[15] as Boolean,
                 )
             }.collectLatest { snapshot ->
-                val shouldEnable = AppSettings.scrobblingAvailable &&
+                val lastFmConfigured = AppSettings.scrobblingAvailable &&
                     snapshot.lastfmEnabled &&
                     snapshot.scrobbleEnabled &&
                     snapshot.sessionKey.isNotBlank() &&
                     snapshot.apiKey.isNotBlank() &&
                     snapshot.secret.isNotBlank()
+                val resonanceConfigured = AppSettings.scrobblingAvailable && snapshot.resonanceEnabled &&
+                    ResonanceManager.isConfigured(
+                        snapshot.resonanceServer,
+                        snapshot.resonanceUsername,
+                        snapshot.resonanceApiKey,
+                    )
 
-                if (!shouldEnable) {
+                if (!lastFmConfigured && !resonanceConfigured) {
                     scrobbleManager?.destroy()
                     scrobbleManager = null
                     return@collectLatest
                 }
 
-                LastFM.configure(
-                    endpoint = snapshot.endpoint.ifBlank { LastFM.DEFAULT_API_ENDPOINT },
-                    apiKey = snapshot.apiKey,
-                    secret = snapshot.secret,
-                    sessionKey = snapshot.sessionKey,
-                )
+                if (lastFmConfigured) {
+                    LastFM.configure(
+                        endpoint = snapshot.endpoint.ifBlank { LastFM.DEFAULT_API_ENDPOINT },
+                        apiKey = snapshot.apiKey,
+                        secret = snapshot.secret,
+                        sessionKey = snapshot.sessionKey,
+                    )
+                }
                 val manager = scrobbleManager ?: ScrobbleManager(scope).also {
                     scrobbleManager = it
                 }
                 manager.minSongDuration = snapshot.minDuration
                 manager.scrobbleDelayPercent = snapshot.delayPercent
                 manager.scrobbleDelaySeconds = snapshot.delaySeconds
-                manager.useNowPlaying = snapshot.nowPlaying
+                manager.useLastFm = lastFmConfigured
+                manager.useNowPlaying = lastFmConfigured && snapshot.nowPlaying
                 manager.usePrimaryArtistOnly = snapshot.primaryArtistOnly
+                manager.useResonance = resonanceConfigured
+                manager.resonanceServer = snapshot.resonanceServer
+                manager.resonanceUsername = snapshot.resonanceUsername
+                manager.resonanceApiKey = snapshot.resonanceApiKey
+                manager.resonancePrimaryArtistOnly = snapshot.resonancePrimaryArtistOnly
 
                 player?.let { exoPlayer ->
                     if (exoPlayer.isPlaying) {
@@ -6817,6 +6842,11 @@ class PlaybackService : MediaLibraryService() {
         val minDuration: Int,
         val delayPercent: Float,
         val delaySeconds: Int,
+        val resonanceEnabled: Boolean,
+        val resonanceServer: String,
+        val resonanceUsername: String,
+        val resonanceApiKey: String,
+        val resonancePrimaryArtistOnly: Boolean,
     )
 
     // ---- Discord Rich Presence -------------------------------------------------

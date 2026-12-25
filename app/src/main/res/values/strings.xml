@@ -827,6 +827,14 @@
     <string name="listenbrainz_token">ListenBrainz token</string>
     <string name="listenbrainz_scrobbling_enabled">Scrobble to ListenBrainz</string>
     <string name="listenbrainz_token_description">Paste your ListenBrainz user token to enable scrobbling.</string>
+    <string name="resonance">Resonance</string>
+    <string name="resonance_setup">Connect a self-hosted Resonance server</string>
+    <string name="resonance_login">Connect to Resonance</string>
+    <string name="resonance_login_description">Enter your server, username, and API key. The server must use HTTPS.</string>
+    <string name="resonance_server">Resonance HTTPS server URL</string>
+    <string name="resonance_api_key">Resonance API key</string>
+    <string name="resonance_invalid">Could not verify this server, username, and API key.</string>
+    <string name="resonance_https_required">Enter a valid HTTPS server URL.</string>
     <string name="listening_history">Listening history</string>
     <string name="lyrics_not_available">Lyrics not available</string>
     <string name="lyrics_sources_order">Sources are tried in this order. Drag to reorder them. The first source with lyrics wins unless syllable lyrics are prioritized.</string>
@@ -886,7 +894,7 @@
     <string name="scrobble_timing">Scrobble timing</string>
     <string name="scrobble_tracks">Scrobble tracks</string>
     <string name="scrobble_tracks_subtitle">Log plays to your Last.fm timeline</string>
-    <string name="scrobbling_footer">Scrobble your listens to Last.fm and ListenBrainz.</string>
+    <string name="scrobbling_footer">Scrobble your listens to Last.fm, ListenBrainz, and your Resonance server.</string>
     <string name="scrobbling_paused_footer">Last.fm and ListenBrainz are paused for this release and will return later. Existing connections remain saved.</string>
     <string name="search_this_folder">Search this folder</string>
     <string name="search_this_list">Search this list</string>

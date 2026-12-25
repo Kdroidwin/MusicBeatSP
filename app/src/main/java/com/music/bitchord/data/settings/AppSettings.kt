@@ -1851,6 +1851,12 @@ object AppSettings {
     val listenBrainzEnabled = MutableStateFlow(false)
     val listenBrainzToken = MutableStateFlow("")
     val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
+    /** Self-hosted Resonance account; its destination is local to this device. */
+    val resonanceEnabled = MutableStateFlow(false)
+    val resonanceServer = MutableStateFlow("")
+    val resonanceUsername = MutableStateFlow("")
+    val resonanceApiKey = MutableStateFlow("")
+    val resonancePrimaryArtistOnly = MutableStateFlow(false)
     val spotifySpdcToken = MutableStateFlow("")
 
     // ── Discord Rich Presence ───────────────────────────────────────────
@@ -2042,6 +2048,7 @@ object AppSettings {
             KEY_LASTFM_API_KEY,
             KEY_LASTFM_SECRET,
             KEY_LISTENBRAINZ_TOKEN,
+            KEY_RESONANCE_API_KEY,
             KEY_SPOTIFY_SPDC_TOKEN,
             KEY_WEBDAV_USERNAME,
             KEY_SMB_USERNAME,
@@ -2812,6 +2819,11 @@ object AppSettings {
         listenBrainzEnabled.value = prefs.getBoolean(KEY_LISTENBRAINZ_ENABLED, false)
         listenBrainzToken.value = authStore.getProtectedValue(KEY_LISTENBRAINZ_TOKEN).orEmpty()
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
+        resonanceEnabled.value = prefs.getBoolean(KEY_RESONANCE_ENABLED, false)
+        resonanceServer.value = prefs.getString(KEY_RESONANCE_SERVER, "").orEmpty()
+        resonanceUsername.value = prefs.getString(KEY_RESONANCE_USERNAME, "").orEmpty()
+        resonanceApiKey.value = authStore.getProtectedValue(KEY_RESONANCE_API_KEY).orEmpty()
+        resonancePrimaryArtistOnly.value = prefs.getBoolean(KEY_RESONANCE_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = authStore.getProtectedValue(KEY_SPOTIFY_SPDC_TOKEN).orEmpty()
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, false)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
@@ -6227,6 +6239,51 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, value).apply()
     }
 
+    fun setResonanceEnabled(value: Boolean) {
+        resonanceEnabled.value = value && resonanceServer.value.isNotBlank() &&
+            resonanceUsername.value.isNotBlank() && resonanceApiKey.value.isNotBlank()
+        prefs.edit().putBoolean(KEY_RESONANCE_ENABLED, resonanceEnabled.value).apply()
+    }
+
+    fun setResonanceServer(value: String) {
+        val normalized = com.music.bitchord.data.scrobbling.ResonanceManager.normalizeServer(value)
+        if (normalized != resonanceServer.value) clearResonanceCredential()
+        resonanceServer.value = normalized
+        prefs.edit().putString(KEY_RESONANCE_SERVER, normalized).apply()
+    }
+
+    fun setResonanceUsername(value: String) {
+        val normalized = value.trim()
+        if (normalized != resonanceUsername.value) clearResonanceCredential()
+        resonanceUsername.value = normalized
+        prefs.edit().putString(KEY_RESONANCE_USERNAME, normalized).apply()
+    }
+
+    fun setResonanceApiKey(value: String) {
+        val normalized = value.trim()
+        resonanceApiKey.value = normalized
+        authStore.setProtectedValue(KEY_RESONANCE_API_KEY, normalized)
+    }
+
+    fun setResonancePrimaryArtistOnly(value: Boolean) {
+        resonancePrimaryArtistOnly.value = value
+        prefs.edit().putBoolean(KEY_RESONANCE_PRIMARY_ARTIST_ONLY, value).apply()
+    }
+
+    fun clearResonance() {
+        setResonanceEnabled(false)
+        setResonanceServer("")
+        setResonanceUsername("")
+        setResonanceApiKey("")
+    }
+
+    private fun clearResonanceCredential() {
+        resonanceApiKey.value = ""
+        resonanceEnabled.value = false
+        authStore.setProtectedValue(KEY_RESONANCE_API_KEY, "")
+        prefs.edit().putBoolean(KEY_RESONANCE_ENABLED, false).apply()
+    }
+
     /** Writes through to the encrypted store; pass "" to disconnect. */
     fun setDiscordToken(value: String) {
         discordToken.value = value
@@ -6988,7 +7045,9 @@ object AppSettings {
      * [SECRETS], [PROFILE_DATA], and [DEVICE_LOCAL]. Credentials stay on the
      * device because an exported file may be shared. Non-secret integration
      * preferences, including scrobbling and Discord presence options, are
-     * included with the rest of the settings.
+     * included with the rest of the settings. Resonance's user-configured
+     * destination and account are profile-scoped and stay on this device, so
+     * a backup cannot redirect its protected API key to another server.
      *
      * The Discord token is not here for the same reason and one more: it never
      * reaches this file. It lives in the encrypted store — see [AuthStore] — and
@@ -7049,6 +7108,7 @@ object AppSettings {
         KEY_LASTFM_API_KEY,
         KEY_LASTFM_SECRET,
         KEY_LISTENBRAINZ_TOKEN,
+        KEY_RESONANCE_API_KEY,
         KEY_SPOTIFY_SPDC_TOKEN,
         KEY_WEBDAV_USERNAME,
         KEY_WEBDAV_PASSWORD,
@@ -7057,9 +7117,13 @@ object AppSettings {
         KEY_PROXY_PASSWORD,
     )
 
-    /** Account identity is kept on this device but is not an application setting. */
+    /** Account identity and authenticated server destinations stay on this device. */
     private val PROFILE_DATA = setOf(
         KEY_LASTFM_USERNAME,
+        KEY_RESONANCE_SERVER,
+        KEY_RESONANCE_USERNAME,
+        KEY_RESONANCE_ENABLED,
+        KEY_RESONANCE_PRIMARY_ARTIST_ONLY,
         KEY_DISCORD_USERNAME,
         KEY_DISCORD_NAME,
         KEY_DISCORD_AVATAR,
@@ -7695,6 +7759,11 @@ object AppSettings {
     private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
     private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
     private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
+    private const val KEY_RESONANCE_ENABLED = "resonance_enabled"
+    private const val KEY_RESONANCE_SERVER = "resonance_server"
+    private const val KEY_RESONANCE_USERNAME = "resonance_username"
+    private const val KEY_RESONANCE_API_KEY = "resonance_api_key"
+    private const val KEY_RESONANCE_PRIMARY_ARTIST_ONLY = "resonance_primary_artist_only"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"
 
     private const val KEY_DISCORD_USERNAME = "discord_username"
