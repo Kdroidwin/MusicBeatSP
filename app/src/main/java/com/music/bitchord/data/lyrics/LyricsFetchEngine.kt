@@ -94,6 +94,10 @@ object LyricsFetchEngine {
                 append(";kugouMetadataCleanup=")
                     .append(com.music.bitchord.data.settings.AppSettings.removeKugouLyricMetadata.value)
             }
+            if (sources.any { it.id == "liriqo_kuwo" || it.id == "kuwo" }) {
+                append(";kuwoTrailingTimestampCleanup=")
+                    .append(com.music.bitchord.data.settings.AppSettings.removeKuwoTrailingTimestamp.value)
+            }
         }
         val flightKey = "${artist.lowercase().trim()}|${title.lowercase().trim()}|${durationMs / 1000}|$cacheVariant"
 

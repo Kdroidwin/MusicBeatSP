@@ -134,6 +134,11 @@ object LyricsRepository {
             } else lines
             if (settings.convertKugouToJapaneseKanji.value) cleaned.map(::convertKugouLine) else cleaned
         }
+        "liriqo_kuwo", "kuwo" -> {
+            if (com.music.bitchord.data.settings.AppSettings.removeKuwoTrailingTimestamp.value) {
+                removeKuwoTrailingTimestamp(lines)
+            } else lines
+        }
         "netease" -> if (com.music.bitchord.data.settings.AppSettings
                 .convertNeteaseToJapaneseKanji.value
         ) {
@@ -142,24 +147,58 @@ object LyricsRepository {
         else -> lines
     }
 
-    /** Applies KuGou display options to search-result text without rewriting its timestamps. */
+    /** Applies provider display options to search-result text without rewriting timestamps. */
     internal fun applySourceDisplayOptionsToText(
         source: LyricsSource,
         lyrics: String,
         title: String,
         artist: String,
     ): String {
-        if (source.id != "kugou" || lyrics.isBlank()) return lyrics
+        if (lyrics.isBlank()) return lyrics
         val settings = com.music.bitchord.data.settings.AppSettings
         var rows = lyrics.split(Regex("\r\n|\r|\n"))
-        if (settings.removeKugouLyricMetadata.value) {
-            val removed = kugouMetadataRowsToRemove(rows, title, artist)
-            rows = rows.filterIndexed { index, _ -> index !in removed }
-        }
-        if (settings.convertKugouToJapaneseKanji.value) {
-            rows = rows.map(JapaneseKanji::convertSimplifiedToJapanese)
+        when (source.id) {
+            "kugou" -> {
+                if (settings.removeKugouLyricMetadata.value) {
+                    val removed = kugouMetadataRowsToRemove(rows, title, artist)
+                    rows = rows.filterIndexed { index, _ -> index !in removed }
+                }
+                if (settings.convertKugouToJapaneseKanji.value) {
+                    rows = rows.map(JapaneseKanji::convertSimplifiedToJapanese)
+                }
+            }
+            "liriqo_kuwo", "kuwo" -> {
+                if (settings.removeKuwoTrailingTimestamp.value) {
+                    trailingKuwoMetadataRowIndex(rows)?.let { index ->
+                        rows = rows.filterIndexed { rowIndex, _ -> rowIndex != index }
+                    }
+                }
+            }
+            else -> return lyrics
         }
         return rows.joinToString("\n")
+    }
+
+    /** Kuwo can append one timestamped simplified-Chinese credit after the actual lyrics. */
+    private fun removeKuwoTrailingTimestamp(lines: List<LyricLine>): List<LyricLine> {
+        val index = lines.indexOfLast { line ->
+            line.text.isNotBlank() || line.words.any { word -> word.text.isNotBlank() }
+        }
+        if (index < 0) return lines
+        val line = lines[index]
+        val text = line.text.ifBlank { line.words.joinToString("") { it.text } }.trim()
+        return if (KUWO_TRAILING_METADATA_LABEL.matches(text)) {
+            lines.filterIndexed { lineIndex, _ -> lineIndex != index }
+        } else {
+            lines
+        }
+    }
+
+    private fun trailingKuwoMetadataRowIndex(rows: List<String>): Int? {
+        val index = rows.indexOfLast(String::isNotBlank)
+        if (index < 0) return null
+        val text = stripKugouTimestamps(rows[index]).trim()
+        return index.takeIf { KUWO_TRAILING_METADATA_LABEL.matches(text) }
     }
 
     private fun removeKugouMetadataLines(lines: List<LyricLine>, title: String, artist: String): List<LyricLine> {
@@ -216,6 +255,10 @@ object LyricsRepository {
     private val KUGOU_WHITESPACE = Regex("""\s+""")
     private val KUGOU_LINE_TIMESTAMP = Regex("""^\s*\[\d{1,3}:\d{2}[.:]\d{1,3}]""")
     private val KUGOU_WORD_TIMESTAMP = Regex("""<\d{1,3}:\d{2}[.:]\d{1,3}>""")
+    private val KUWO_TRAILING_METADATA_LABEL = Regex(
+        """^\s*(?:作词(?:者)?|作曲(?:者)?|编曲(?:者)?|填词|谱曲|词曲|歌词|演唱(?:者)?|歌手(?:名)?|歌曲名|歌名|制作(?:人)?|监制|编审|混音|录音|母带|和声|出品|词|曲)\s*[:：=＝]\s*\S.*$""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private const val MAX_KUGOU_METADATA_HEADER_ROWS = 24
 

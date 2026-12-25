@@ -1273,6 +1273,9 @@ object AppSettings {
     /** Removes KuGou's opening title and songwriter/composer credit rows. */
     val removeKugouLyricMetadata = MutableStateFlow(true)
 
+    /** Removes a timestamped simplified-Chinese credit row at the end of Kuwo lyrics. */
+    val removeKuwoTrailingTimestamp = MutableStateFlow(true)
+
     /** Adds an optional on-device translation below each original lyric line. */
     val translateLyricsWithPlamo = MutableStateFlow(false)
 
@@ -2547,6 +2550,7 @@ object AppSettings {
         removeFollowLyricsCreditRows.value = prefs.getBoolean(KEY_REMOVE_FOLLOWLYRICS_CREDIT_ROWS, true)
         convertKugouToJapaneseKanji.value = prefs.getBoolean(KEY_CONVERT_KUGOU_TO_JAPANESE_KANJI, true)
         removeKugouLyricMetadata.value = prefs.getBoolean(KEY_REMOVE_KUGOU_LYRIC_METADATA, true)
+        removeKuwoTrailingTimestamp.value = prefs.getBoolean(KEY_REMOVE_KUWO_TRAILING_TIMESTAMP, true)
         translateLyricsWithPlamo.value = prefs.getBoolean(KEY_TRANSLATE_LYRICS_WITH_PLAMO, false)
         hideLyricsTranslationProgress.value = prefs.getBoolean(KEY_HIDE_LYRICS_TRANSLATION_PROGRESS, false)
         showLyricsCloseButton.value = prefs.getBoolean(KEY_SHOW_LYRICS_CLOSE_BUTTON, false)
@@ -5030,6 +5034,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_REMOVE_KUGOU_LYRIC_METADATA, value).apply()
     }
 
+    fun setRemoveKuwoTrailingTimestamp(value: Boolean) {
+        removeKuwoTrailingTimestamp.value = value
+        prefs.edit().putBoolean(KEY_REMOVE_KUWO_TRAILING_TIMESTAMP, value).apply()
+    }
+
     fun setTranslateLyricsWithPlamo(value: Boolean) {
         translateLyricsWithPlamo.value = value
         prefs.edit().putBoolean(KEY_TRANSLATE_LYRICS_WITH_PLAMO, value).apply()
@@ -7267,6 +7276,7 @@ object AppSettings {
     private const val KEY_REMOVE_FOLLOWLYRICS_CREDIT_ROWS = "remove_followlyrics_credit_rows"
     private const val KEY_CONVERT_KUGOU_TO_JAPANESE_KANJI = "convert_kugou_to_japanese_kanji"
     private const val KEY_REMOVE_KUGOU_LYRIC_METADATA = "remove_kugou_lyric_metadata"
+    private const val KEY_REMOVE_KUWO_TRAILING_TIMESTAMP = "remove_kuwo_trailing_timestamp"
     private const val KEY_TRANSLATE_LYRICS_WITH_PLAMO = "translate_lyrics_with_plamo"
     private const val KEY_HIDE_LYRICS_TRANSLATION_PROGRESS = "hide_lyrics_translation_progress"
     private const val KEY_SHOW_LYRICS_CLOSE_BUTTON = "show_lyrics_close_button"

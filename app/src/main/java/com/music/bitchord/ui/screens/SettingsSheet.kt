@@ -1191,7 +1191,9 @@ private fun supplementalSettingsSearchEntries(
     onOpenEqualizer: () -> Unit,
     onOpenRetroPlayerBackground: () -> Unit,
     onConfirmUsbFixedVolume: () -> Unit,
-): List<SettingsSearchEntry> = listOf(
+): List<SettingsSearchEntry> {
+    val removeKuwoTrailingTimestamp by AppSettings.removeKuwoTrailingTimestamp.collectAsStateWithLifecycle()
+    return listOf(
     SettingsSearchEntry(
         title = stringResource(R.string.settings_hierarchical_navigation),
         subtitle = stringResource(R.string.settings_hierarchical_navigation_subtitle),
@@ -1284,6 +1286,12 @@ private fun supplementalSettingsSearchEntries(
         checked = removeKugouLyricMetadata,
     ) { AppSettings.setRemoveKugouLyricMetadata(!removeKugouLyricMetadata) },
     SettingsSearchEntry(
+        title = stringResource(R.string.remove_kuwo_trailing_timestamp),
+        subtitle = stringResource(R.string.remove_kuwo_trailing_timestamp_subtitle),
+        keywords = listOf("lyrics", "kuwo", "timestamp", "credits", "simplified chinese", "歌詞", "Kuwo", "末尾", "簡体字", "タイムスタンプ", "クレジット"),
+        checked = removeKuwoTrailingTimestamp,
+    ) { AppSettings.setRemoveKuwoTrailingTimestamp(!removeKuwoTrailingTimestamp) },
+    SettingsSearchEntry(
         title = stringResource(R.string.lyrics_debug_logs),
         subtitle = stringResource(R.string.lyrics_debug_logs_subtitle),
         keywords = listOf("lyrics", "debug", "logs", "歌詞", "デバッグ", "ログ"),
@@ -1327,7 +1335,30 @@ private fun supplementalSettingsSearchEntries(
         valueLabel = retroPlayerBackgroundLabel,
         activate = onOpenRetroPlayerBackground,
     ),
-)
+    )
+}
+
+@Composable
+private fun KuwoTrailingTimestampSettingRow() {
+    val enabled by AppSettings.removeKuwoTrailingTimestamp.collectAsStateWithLifecycle()
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.DeleteSweep,
+        title = stringResource(R.string.remove_kuwo_trailing_timestamp),
+        subtitle = stringResource(R.string.remove_kuwo_trailing_timestamp_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setRemoveKuwoTrailingTimestamp,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setRemoveKuwoTrailingTimestamp(!enabled) },
+    )
+}
 
 private enum class SettingsSearchCategory(val titleRes: Int, val icon: ImageVector) {
     PLAYBACK(R.string.settings_category_playback, Icons.Rounded.Headphones),
@@ -9534,6 +9565,7 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setRemoveKugouLyricMetadata(!removeKugouLyricMetadata) },
                 )
+                KuwoTrailingTimestampSettingRow()
             }
         }
 
