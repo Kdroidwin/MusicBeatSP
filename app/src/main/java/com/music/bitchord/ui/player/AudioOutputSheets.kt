@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -119,6 +120,9 @@ internal fun AudioOutputSheet(
     val devices = rememberPlayerOutputDevices()
     val selectedId by AudioRouting.selectedId.collectAsStateWithLifecycle()
     val output by AudioOutputStatus.current.collectAsStateWithLifecycle()
+    val connectPeers by com.music.bitchord.connect.LanConnect.peers.collectAsStateWithLifecycle()
+    val pairedPcs by com.music.bitchord.connect.LanConnect.paired.collectAsStateWithLifecycle()
+    val pcSpeakerPeer by com.music.bitchord.connect.LanConnect.speakerPeer.collectAsStateWithLifecycle()
     val pipelineSubtitle = output.actualSampleRateHz?.let { sampleRate ->
         "${AudioOutputStatus.encodingLabel(output)} · ${"%.1f".format(Locale.ROOT, sampleRate / 1_000f)} kHz"
     } ?: stringResource(R.string.audio_pipeline_subtitle)
@@ -169,6 +173,7 @@ internal fun AudioOutputSheet(
                     useArtworkColor = useArtworkColor,
                     artworkPalette = artworkPalette,
                     onClick = {
+                        com.music.bitchord.connect.LanConnect.leavePeer(resumeHere = true)
                         AudioRouting.select(null)
                         scope.launch { sheetState.hide(); onDismiss() }
                     },
@@ -183,10 +188,48 @@ internal fun AudioOutputSheet(
                         useArtworkColor = useArtworkColor,
                         artworkPalette = artworkPalette,
                         onClick = {
+                            com.music.bitchord.connect.LanConnect.leavePeer(resumeHere = true)
                             AudioRouting.select(device.id)
                             scope.launch { sheetState.hide(); onDismiss() }
                         },
                     )
+                }
+                if (pairedPcs.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.connect_pc_section),
+                        color = if (useArtworkColor) artworkPalette.onBackground else MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp),
+                    )
+                    val onlinePcs = pairedPcs.mapNotNull { paired ->
+                        connectPeers.firstOrNull { it.id == paired.id }?.let { paired to it }
+                    }
+                    if (onlinePcs.isEmpty()) {
+                        Text(
+                            stringResource(R.string.connect_no_online_pcs),
+                            color = if (useArtworkColor) artworkPalette.onBackgroundVariant else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    } else {
+                        onlinePcs.forEach { (paired, peer) ->
+                            val subtitle = peer.state?.track?.takeIf { peer.state?.active == true }?.title
+                                ?.let { stringResource(R.string.connect_peer_playing, it) }
+                                ?: stringResource(R.string.connect_peer_connected)
+                            OutputChoiceRow(
+                                name = peer.name.ifBlank { paired.name },
+                                subtitle = subtitle,
+                                selected = pcSpeakerPeer == paired.id,
+                                icon = Icons.Rounded.Computer,
+                                useArtworkColor = useArtworkColor,
+                                artworkPalette = artworkPalette,
+                                onClick = {
+                                    com.music.bitchord.connect.LanConnect.selectPeer(paired.id)
+                                    scope.launch { sheetState.hide(); onDismiss() }
+                                },
+                            )
+                        }
+                    }
                 }
                 if (devices.isEmpty()) {
                     Text(

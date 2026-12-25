@@ -994,6 +994,7 @@ private fun BitChordApp(
 
     var showSettings by remember { mutableStateOf(false) }
     var showServicesSetup by remember { mutableStateOf(false) }
+    var showConnect by rememberSaveable { mutableStateOf(false) }
     var externalZipSelection by remember { mutableStateOf<ExternalZipSelection?>(null) }
     var openingExternalZipTrack by remember { mutableStateOf(false) }
     var showWearOs by rememberSaveable { mutableStateOf(false) }
@@ -1519,14 +1520,14 @@ private fun BitChordApp(
         }
     }
 
-    val rootHeaderIsRootPage = detail == null && !showSettings && !showReplay && !showSources && !showWearOs &&
+    val rootHeaderIsRootPage = detail == null && !showSettings && !showReplay && !showSources && !showWearOs && !showConnect &&
         !libraryPlaylistDetailOpen && collectionBackHandlers["$TAB_KEY$selectedTab"] == null
     val rootHeaderLayout = rememberRootTabHeaderLayout(
         largeHeaderEnabled = rootTabLargeHeaderSetting,
         floatingSettingsOnlyEnabled = rootTabFloatingSettingsOnlySetting,
         selectedTab = selectedTab,
         isRootPage = rootHeaderIsRootPage,
-        isRootScreen = detail == null && !showSettings && !showReplay && !showSources && !showWearOs,
+        isRootScreen = detail == null && !showSettings && !showReplay && !showSources && !showWearOs && !showConnect,
         pinSetting = pinMusicLibraryTopBarSetting,
         keepHiddenUntilTopSetting = keepMusicLibraryTopBarHiddenUntilTopSetting,
         showStatusBar = showStatusBar,
@@ -2654,7 +2655,7 @@ private fun BitChordApp(
     // The top follows the current system-bar inset, which varies by device and
     // window; inline headings and legacy top bars each reserve their own height.
     val fullBleedArtistDetail = detail?.type == BrowseType.ARTIST &&
-        !showSettings && !showReplay && !showSources && !showWearOs
+        !showSettings && !showReplay && !showSources && !showWearOs && !showConnect
     val listPadding = PaddingValues(
         // Shrink the reserved header space with the same short motion as the
         // system-bar transition, instead of moving the list in one frame.
@@ -3100,6 +3101,10 @@ private fun BitChordApp(
         }
         BackHandler(enabled = showSources) { showSources = false }
         BackHandler(enabled = showWearOs) { showWearOs = false }
+        BackHandler(enabled = showConnect) {
+            showConnect = false
+            showSettings = true
+        }
         BackHandler(enabled = showSettings && !showWearOs) {
             showSettings = false
         }
@@ -3121,6 +3126,7 @@ private fun BitChordApp(
                 AnimatedContent(
                     targetState = when {
                         showSources -> "sources"
+                        showConnect -> "connect"
                         showWearOs -> "wear_os"
                         showSettings -> "settings"
                         showReplay -> "replay"
@@ -3136,7 +3142,7 @@ private fun BitChordApp(
                         val artistDetailSwap = noAnimationArtistDetailId?.let {
                             initialState == it || targetState == it
                         } == true
-                        val transitionlessOverlayRoutes = setOf("sources", "wear_os", "settings", "replay")
+                        val transitionlessOverlayRoutes = setOf("sources", "connect", "wear_os", "settings", "replay")
                         val detailToDetailSwap = !initialState.startsWith(TAB_KEY) &&
                             !targetState.startsWith(TAB_KEY) &&
                             initialState !in transitionlessOverlayRoutes &&
@@ -3186,7 +3192,9 @@ private fun BitChordApp(
                     val held = remember(key) { mutableStateOf(live) }
                     if (live != null) held.value = live
                     val page = held.value
-                    if (key == "wear_os") {
+                    if (key == "connect") {
+                        com.music.bitchord.ui.screens.ConnectScreen(contentPadding = listPadding)
+                    } else if (key == "wear_os") {
                         WearOsScreen(contentPadding = listPadding)
                     } else if (key == "replay") {
                         ReplayScreen(
@@ -3236,6 +3244,10 @@ private fun BitChordApp(
                             onPlayCueSheet = { cueSongs -> play(cueSongs, 0) },
                             onManageSources = { showSources = true },
                             onWearOs = { showWearOs = true },
+                            onOpenConnect = {
+                                showSettings = false
+                                showConnect = true
+                            },
                             onCdRipComplete = { viewModel.loadLocalMusic(isPullToRefresh = true) },
                             onStartHeadphoneBurnIn = { source, durationMinutes, musicUri ->
                                 controller?.startHeadphoneBurnIn(source, durationMinutes, musicUri)
@@ -4349,7 +4361,7 @@ private fun BitChordApp(
                 // Top bars use a fade rather than a pane — see [TopFadeBlur].
                 // Radio is intentionally solid, so its scrolling text never blurs
                 // behind the pinned header (including its nested program details).
-                val isDetailVisible = detail != null && !isLocalDetail && !showSettings && !showReplay
+                val isDetailVisible = detail != null && !isLocalDetail && !showSettings && !showReplay && !showConnect
                 val isArtistDetail = detail?.type == BrowseType.ARTIST &&
                     !showSettings && !showReplay && !showSources && !showWearOs
                 val isRadioScreenVisible = selectedTab == TAB_RADIO && detail == null &&
@@ -4411,6 +4423,7 @@ private fun BitChordApp(
                     FrostedTopBar(
                         title = when {
                             showSources -> stringResource(R.string.sources)
+                            showConnect -> stringResource(R.string.connect_to_pc)
                             showWearOs -> stringResource(R.string.wear_os_page_title)
                             showSettings -> stringResource(R.string.settings)
                             showReplay -> stringResource(R.string.replay)
@@ -4418,7 +4431,7 @@ private fun BitChordApp(
                             else -> allTabs.getOrElse(selectedTab) { allTabs.first() }.label
                         },
                         scrolled = when {
-                            showSources || showWearOs -> true
+                            showSources || showWearOs || showConnect -> true
                             showSettings -> true
                             showReplay -> replayScrolled
                             detail != null -> detailScrolled
@@ -4437,6 +4450,7 @@ private fun BitChordApp(
                         preserveStatusBarInset = selectedTab == TAB_LIBRARY && libraryPlaylistDetailOpen,
                         onBack = if (hideFloatingCollectionControlsNow) null else when {
                             showSources -> ({ showSources = false })
+                            showConnect -> ({ showConnect = false; showSettings = true })
                             showWearOs -> ({ showWearOs = false })
                             showSettings -> ({ showSettings = false })
                             showReplay -> ({ showReplay = false })
@@ -4446,7 +4460,7 @@ private fun BitChordApp(
                         },
                         modifier = Modifier.align(Alignment.TopCenter),
                         actions = {
-                            if (!showSettings) {
+                            if (!showSettings && !showConnect) {
                                 if (showCollectionSortAction) {
                                     IconButton(onClick = { songSortMenuOpen = true }) {
                                         Icon(
@@ -5547,6 +5561,30 @@ private fun BitChordApp(
                     )
                 }
             }
+        }
+
+        val connectPairing by com.music.bitchord.connect.LanConnect.pairing.collectAsStateWithLifecycle()
+        connectPairing?.let { request ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = com.music.bitchord.connect.LanConnect::declinePairing,
+                title = { Text(stringResource(R.string.connect_pair_title, request.name)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(request.code.chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineMedium)
+                        Text(stringResource(R.string.connect_pair_body, request.name))
+                    }
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = com.music.bitchord.connect.LanConnect::acceptPairing) {
+                        Text(stringResource(R.string.connect_pair_accept))
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = com.music.bitchord.connect.LanConnect::declinePairing) {
+                        Text(stringResource(R.string.connect_pair_decline))
+                    }
+                },
+            )
         }
 
         // ---- Download manager ----

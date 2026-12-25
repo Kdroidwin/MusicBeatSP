@@ -90,6 +90,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         com.music.bitchord.data.settings.TrackPlaybackSettings.init(this)
         com.music.bitchord.data.settings.PlaylistPlaybackSettings.init(this)
         SourceRegistry.init(this)
+        // The desktop connection listener remains stopped until the user enables it.
+        com.music.bitchord.connect.LanConnect.init(this)
         SearchHistory.init(this)
         LastPlayed.init(this)
         SavedQueueStore.init(this)

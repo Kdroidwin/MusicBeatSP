@@ -3280,6 +3280,7 @@ fun SettingsScreen(
     onPlayCueSheet: (List<com.music.bitchord.data.model.Song>) -> Unit,
     onManageSources: () -> Unit,
     onWearOs: () -> Unit,
+    onOpenConnect: () -> Unit,
     onCdRipComplete: () -> Unit,
     onStartHeadphoneBurnIn: (HeadphoneBurnInSource, Int, String?) -> Unit,
     onStopHeadphoneBurnIn: () -> Unit,
@@ -4676,6 +4677,12 @@ fun SettingsScreen(
                 if (spotifyIntegrationEnabled) onOpenServices()
                 else setSpotifyIntegrationWithSetup(true)
             },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.connect_to_pc),
+            subtitle = stringResource(R.string.connect_subtitle),
+            keywords = listOf("pc", "computer", "desktop", "connect", "remote playback", "パソコン", "PC", "接続", "リモート再生"),
+            activate = onOpenConnect,
         ),
         SettingsSearchEntry(
             title = stringResource(R.string.output_precision),
@@ -6288,6 +6295,8 @@ fun SettingsScreen(
                     else setSpotifyIntegrationWithSetup(true)
                 },
             )
+            RowDivider()
+            ConnectSettingsRow(onOpenConnect)
             RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,

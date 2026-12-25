@@ -788,8 +788,16 @@ class PlaybackService : MediaLibraryService() {
         WearBridge.createSpeaker(this, scope, localPlayer = { player }, onChanged = { publishWidgetState() })
     }
 
+    /** BitChord desktop is optional and stays inactive until a paired PC is selected. */
+    private val pcSpeaker by lazy {
+        com.music.bitchord.connect.LanConnect.createSpeaker(
+            localPlayer = { player },
+            onChanged = { publishWidgetState() },
+        )
+    }
+
     /** A single remote output presented to the media session; the phone remains queue owner. */
-    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker)) }
+    private val speakers by lazy { Speakers(listOf(castPlayback, watchSpeaker, pcSpeaker)) }
 
     /** Commands exposed as the secondary buttons on the media notification. */
     private val favoriteCommand = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
@@ -7086,6 +7094,7 @@ class PlaybackService : MediaLibraryService() {
         HeadphoneBurnInRuntime.stop()
         WearBridge.attachStreams(null)
         WearBridge.releaseSpeaker()
+        com.music.bitchord.connect.LanConnect.releaseSpeaker()
         externalAudioPopupWindow?.dismiss()
         externalAudioPopupWindow = null
         runCatching { contentResolver.unregisterContentObserver(systemVolumeObserver) }

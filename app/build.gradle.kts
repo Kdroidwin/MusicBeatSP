@@ -387,6 +387,10 @@ dependencies {
     // ---- Discord Rich Presence: the gateway is a WebSocket, so Ktor needs the plugin ----
     implementation("io.ktor:ktor-client-websockets:3.5.2")
 
+    // BitChord Connect: the desktop app pairs with this phone over an encrypted LAN WebSocket.
+    implementation("io.ktor:ktor-server-cio:3.5.2")
+    implementation("io.ktor:ktor-server-websockets:3.5.2")
+
     // Used by SpotifyCanvas for binary protobuf parsing
     implementation("com.google.protobuf:protobuf-javalite:4.35.0")
 
