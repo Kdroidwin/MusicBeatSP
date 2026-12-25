@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -546,39 +545,47 @@ private fun LyricsEditorScreenContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
+                    modifier = Modifier.fillMaxWidth(),
                     // Keep the outer and selected tab corners identical so the
                     // last tab does not leave a thin strip on its right edge.
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         LyricsEditorModeButton(
                             text = stringResource(R.string.lyrics_sync_simple),
                             selected = selectedEditorTab == LyricsEditorTab.SIMPLE,
                             enabled = !isLoading && !isSaving,
+                            modifier = Modifier.weight(1f),
                             onClick = { selectedEditorTab = LyricsEditorTab.SIMPLE },
                         )
                         LyricsEditorModeButton(
                             text = stringResource(R.string.lyrics_sync_mode),
                             selected = syncMode,
                             enabled = !isLoading && !isSaving,
+                            modifier = Modifier.weight(1f),
                             onClick = { selectedEditorTab = LyricsEditorTab.SYNC },
                         )
                         LyricsEditorModeButton(
                             text = stringResource(R.string.lyrics_sync_character_mode),
                             selected = characterSyncMode,
                             enabled = !isLoading && !isSaving,
+                            modifier = Modifier.weight(1f),
                             onClick = { selectedEditorTab = LyricsEditorTab.CHARACTER_SYNC },
                         )
                         LyricsEditorModeButton(
                             text = stringResource(R.string.lyrics_history_tab),
                             selected = historyMode,
                             enabled = !isLoading && !isSaving,
+                            modifier = Modifier.weight(1f),
                             onClick = { selectedEditorTab = LyricsEditorTab.HISTORY },
                         )
                     }
@@ -1160,9 +1167,11 @@ private fun LyricsEditorModeButton(
     text: String,
     selected: Boolean,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Surface(
+        modifier = modifier,
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(10.dp),
@@ -1172,7 +1181,12 @@ private fun LyricsEditorModeButton(
             text = text,
             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 26.dp, vertical = 11.dp),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 11.dp),
         )
     }
 }
