@@ -689,8 +689,7 @@ object InnertubeParser {
             ?: renderer.o("thumbnailRenderer").o("musicThumbnailRenderer")
                 .o("thumbnail").a("thumbnails").best()
         val durationElement = renderer["lengthText"]
-        val duration = durationElement.s("simpleText")
-            ?: durationElement.runs().takeIf(String::isNotBlank)
+        val duration = durationElement.firstDurationText()
         return Song(
             videoId = videoId,
             title = title,
@@ -842,9 +841,9 @@ object InnertubeParser {
         // the extended mix sitting beside it in a source's search results.
         val duration = parts.lastOrNull()?.takeIf { it.matches(DURATION) }
             ?: renderer.a("fixedColumns").orEmpty().firstNotNullOfOrNull { column ->
-                column.o("musicResponsiveListItemFixedColumnRenderer")
-                    .o("text").runs().takeIf { it.matches(DURATION) }
+                column.firstDurationText()
             }
+            ?: renderer.o("lengthText").firstDurationText()
         // On the "All" tab the first segment is the row type ("Song", "Video"),
         // not the artist — skip those so the subtitle reads like a credit.
         val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }?.lowercase(Locale.ROOT)
@@ -1259,7 +1258,7 @@ object InnertubeParser {
                 title = title,
                 artist = artist,
                 thumbnailUrl = renderer.o("thumbnail").a("thumbnails").best(),
-                durationText = renderer.o("lengthText").runs().takeIf { it.isNotBlank() },
+                durationText = renderer.o("lengthText").firstDurationText(),
                 artistId = credits.artistId,
                 albumId = credits.albumId,
                 albumName = credits.albumName,
@@ -1557,7 +1556,7 @@ object InnertubeParser {
             }
         }
 
-    private val DURATION = Regex("""\d+:\d{2}""")
+    private val DURATION = DURATION_TEXT
     private val RUNTIME_PART = Regex("""(\d+)\s*(hours?|hrs?|hr|min|mins|minutes?|sec|secs|seconds?)""", RegexOption.IGNORE_CASE)
     private val YEAR = Regex("""\d{4}""")
     /**
@@ -1640,6 +1639,16 @@ private fun JsonObject.isPodcastEpisode(): Boolean =
 
 private fun JsonElement?.runs(): String =
     this.a("runs")?.joinToString("") { it.s("text").orEmpty() }.orEmpty()
+
+/** Read a clock value anywhere in a renderer's duration container. */
+private fun JsonElement?.firstDurationText(): String? = when (this) {
+    is JsonPrimitive -> contentOrNull?.let { text -> DURATION_TEXT.find(text)?.value }
+    is JsonArray -> firstNotNullOfOrNull { it.firstDurationText() }
+    is JsonObject -> values.firstNotNullOfOrNull { it.firstDurationText() }
+    else -> null
+}
+
+private val DURATION_TEXT = Regex("""(?:\d+:)?\d+:\d{2}""")
 
 /** The first run's text alone — for a field that is a count or a label, never a sentence. */
 private fun JsonElement?.firstRunText(): String? =
