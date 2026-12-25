@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
+import com.music.bitchord.ui.theme.ArtworkPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +38,7 @@ fun TagEditorTopBar(
     onSwapTitleAndComment: (() -> Unit)? = null,
     onResetTags: () -> Unit,
     usePlayerDesign: Boolean = false,
+    playerMenuPalette: ArtworkPalette? = null,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -71,7 +73,7 @@ fun TagEditorTopBar(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                     containerColor = if (usePlayerDesign) {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
+                        playerMenuPalette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh
                     } else {
                         MenuDefaults.containerColor
                     },

@@ -61,6 +61,7 @@ import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.player.PlayerBackgroundThemeBackdrop
 import com.music.bitchord.ui.theme.rememberPlayerBackdropColorScheme
+import com.music.bitchord.ui.theme.rememberPlayerMenuPalette
 import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 
 @Composable
@@ -76,11 +77,13 @@ fun TagEditorScreen(
 ) {
     val usePlayerDesign by AppSettings.tagEditorUsesPlayerDesign.collectAsStateWithLifecycle()
     val baseScheme = MaterialTheme.colorScheme
+    val playerArtworkUrl = if (usePlayerDesign) rememberSongArtworkUrl(song, PLAYER_ART_PX) else null
     val playerScheme = if (usePlayerDesign) {
-        rememberPlayerBackdropColorScheme(rememberSongArtworkUrl(song, PLAYER_ART_PX))
+        rememberPlayerBackdropColorScheme(playerArtworkUrl)
     } else {
         null
     }
+    val playerMenuPalette = if (usePlayerDesign) rememberPlayerMenuPalette(playerArtworkUrl) else null
     Box(modifier.fillMaxSize()) {
         if (usePlayerDesign) {
             PlayerBackgroundThemeBackdrop(song = song, queue = emptyList(), modifier = Modifier.matchParentSize())
@@ -96,6 +99,7 @@ fun TagEditorScreen(
                 batchSongsWithSubfolders = batchSongsWithSubfolders,
                 onBatchTagsSaved = onBatchTagsSaved,
                 usePlayerDesign = usePlayerDesign,
+                playerMenuPalette = playerMenuPalette,
             )
         }
     }
@@ -128,6 +132,7 @@ private fun TagEditorScreenContent(
     batchSongsWithSubfolders: List<Song>?,
     onBatchTagsSaved: ((List<Song>, com.music.bitchord.feature.tageditor.domain.model.SongTagData, Set<TagField>) -> Unit)?,
     usePlayerDesign: Boolean,
+    playerMenuPalette: com.music.bitchord.ui.theme.ArtworkPalette?,
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     TagEditorDialogWindowBars()
@@ -293,6 +298,7 @@ private fun TagEditorScreenContent(
             TagEditorTopBar(
                 onBackClick = onNavigateBack,
                 usePlayerDesign = usePlayerDesign,
+                playerMenuPalette = playerMenuPalette,
                 onSearchOnlineImage = {
                     openWebSearch("${tags.artist} ${tags.album.ifEmpty { tags.title }} album cover")
                 },
