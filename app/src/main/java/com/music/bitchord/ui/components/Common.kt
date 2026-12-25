@@ -620,14 +620,6 @@ private fun SongRowContent(
                 modifier = Modifier.size(20.dp),
             )
         }
-        song.durationText?.let {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelMedium,
-                color = subtitleColor,
-            )
-        }
         // Same sheet the long-press opens, for anyone who doesn't think to hold.
         if (onMore != null || dropdownMenu != null) {
             Box(
