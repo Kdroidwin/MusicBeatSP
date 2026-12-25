@@ -69,6 +69,9 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.spotify.SpItem
 import com.music.bitchord.data.spotify.SpotifyApi
 import com.music.bitchord.data.spotify.SpotifyAuth
+import com.music.bitchord.data.spotify.SpotifyPlaylistTransfer
+import com.music.bitchord.feature.localmusic.data.LocalPlaylistStore
+import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylistSongMetadata
 import com.music.bitchord.external.ExternalMedia
 import com.spotify.android.appremote.api.ConnectionParams
 import com.spotify.android.appremote.api.Connector
@@ -98,6 +101,11 @@ fun ServicesScreen(
     var pendingExternalEnable by rememberSaveable { mutableStateOf(false) }
     val results = remember { mutableStateListOf<SpItem>() }
     val savedTracks = remember { mutableStateListOf<SpItem>() }
+    val spotifyPlaylists = remember { mutableStateListOf<SpItem>() }
+    var playlistsLoaded by remember { mutableStateOf(false) }
+    var playlistsLoading by remember { mutableStateOf(false) }
+    var importingPlaylistId by remember { mutableStateOf<String?>(null) }
+    var transferProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var remote by remember { mutableStateOf<SpotifyAppRemote?>(null) }
 
     val loginLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -164,6 +172,8 @@ fun ServicesScreen(
         } else if (!spotifyEnabled) {
             results.clear()
             savedTracks.clear()
+            spotifyPlaylists.clear()
+            playlistsLoaded = false
         }
     }
 
@@ -312,6 +322,55 @@ fun ServicesScreen(
                             }) { Text(stringResource(R.string.service_refresh)) }
                             if (busy) CircularProgressIndicator()
                         }
+                        HorizontalDivider()
+                        Text(stringResource(R.string.spotify_playlists), style = MaterialTheme.typography.titleMedium)
+                        if (!SpotifyAuth.hasAllScopes(context)) {
+                            Text(
+                                stringResource(R.string.spotify_playlist_scope_required),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedButton(enabled = !busy, onClick = beginSpotifyLogin) {
+                                Text(stringResource(R.string.spotify_reauthorize))
+                            }
+                        } else {
+                            OutlinedButton(
+                                enabled = !busy && !playlistsLoading && importingPlaylistId == null,
+                                onClick = {
+                                    playlistsLoading = true
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                val loaded = mutableListOf<SpItem>()
+                                                var offset = 0
+                                                while (true) {
+                                                    val page = SpotifyApi.myPlaylists(context, offset)
+                                                    loaded += page.items.filter { it.kind == com.music.bitchord.data.spotify.SpKind.PLAYLIST }
+                                                    if (!page.next || page.items.isEmpty()) break
+                                                    offset += SpotifyApi.PAGE
+                                                }
+                                                loaded
+                                            }
+                                        }
+                                        spotifyPlaylists.clear()
+                                        result.getOrNull()?.let(spotifyPlaylists::addAll)
+                                        playlistsLoaded = result.isSuccess
+                                        message = result.exceptionOrNull()?.message
+                                        playlistsLoading = false
+                                    }
+                                },
+                            ) {
+                                if (playlistsLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                else Text(stringResource(R.string.spotify_load_playlists))
+                            }
+                            if (playlistsLoaded && spotifyPlaylists.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.spotify_playlists_empty),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -325,8 +384,105 @@ fun ServicesScreen(
             items(savedTracks, key = { "saved-${it.uri}" }) { item ->
                 SpotifyTrackRow(item, onPlay = { playWithSpotify(context, clientId, item.uri, { remote = it }, { message = it }) })
             }
+            if (spotifyPlaylists.isNotEmpty()) {
+                item { Text(stringResource(R.string.spotify_playlists), style = MaterialTheme.typography.titleMedium) }
+                items(spotifyPlaylists, key = { "playlist-${it.uri}" }) { playlist ->
+                    SpotifyPlaylistTransferRow(
+                        playlist = playlist,
+                        busy = importingPlaylistId != null,
+                        importing = importingPlaylistId == playlist.id,
+                        progress = transferProgress.takeIf { importingPlaylistId == playlist.id },
+                        onImport = {
+                            importingPlaylistId = playlist.id
+                            transferProgress = 0 to 1
+                            message = context.getString(R.string.spotify_playlist_transfer_started)
+                            scope.launch {
+                                val result = runCatching {
+                                    SpotifyPlaylistTransfer.resolve(context, playlist) { done, total ->
+                                        transferProgress = done to total
+                                    }
+                                }
+                                val transfer = result.getOrNull()
+                                if (transfer != null && transfer.tracks.isNotEmpty()) {
+                                    val metadata = transfer.tracks.associate { song ->
+                                        song.videoId to LocalPlaylistSongMetadata(
+                                            title = song.title,
+                                            artist = song.artist,
+                                            thumbnailUrl = song.thumbnailUrl,
+                                            albumName = song.albumName,
+                                            artistId = song.artistId,
+                                            albumId = song.albumId,
+                                            durationText = song.durationText,
+                                            isVideo = song.isVideo,
+                                            isVideoOrigin = song.isVideoOrigin,
+                                            localPath = song.localPath,
+                                            localFolderPath = song.localFolderPath,
+                                            albumArtist = song.albumArtist,
+                                        )
+                                    }
+                                    LocalPlaylistStore.createPlaylist(
+                                        name = playlist.title,
+                                        songIds = transfer.tracks.map { it.videoId },
+                                        songMetadata = metadata,
+                                        coverUrl = playlist.image,
+                                    )
+                                    message = context.getString(
+                                        R.string.spotify_playlist_transfer_done,
+                                        transfer.tracks.size,
+                                        transfer.sourceTrackCount,
+                                        playlist.title,
+                                        transfer.unmatchedCount,
+                                    )
+                                } else {
+                                    message = result.exceptionOrNull()?.message
+                                        ?: context.getString(R.string.spotify_playlist_transfer_empty)
+                                }
+                                importingPlaylistId = null
+                                transferProgress = null
+                            }
+                        },
+                    )
+                }
+            }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun SpotifyPlaylistTransferRow(
+    playlist: SpItem,
+    busy: Boolean,
+    importing: Boolean,
+    progress: Pair<Int, Int>?,
+    onImport: () -> Unit,
+) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Row(
+            Modifier.fillMaxWidth().padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (playlist.image != null) {
+                AsyncImage(
+                    model = playlist.image,
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(playlist.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Text(playlist.sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                if (importing && progress != null) {
+                    Text("${progress.first}/${progress.second}", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            OutlinedButton(enabled = !busy, onClick = onImport) {
+                if (importing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.spotify_playlist_transfer))
+            }
+        }
     }
 }
 

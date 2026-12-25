@@ -30,7 +30,7 @@ object SpotifyAuth {
     /** app-remote-control: 公式 Spotify アプリでの再生の操作(App Remote)に必要 */
     const val REMOTE_SCOPE = "app-remote-control"
     /** Only request permissions currently used by the Spotify library screen and App Remote playback. */
-    private const val SCOPES = "$REMOTE_SCOPE user-library-read"
+    private const val SCOPES = "$REMOTE_SCOPE user-library-read playlist-read-private playlist-read-collaborative"
     private const val PREFS = "spotify"
     private const val K_CLIENT = "clientId"
     private const val K_REFRESH = "refreshToken"

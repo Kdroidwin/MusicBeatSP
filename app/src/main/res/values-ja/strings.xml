@@ -2650,6 +2650,14 @@
     <string name="spotify_integration">Spotifyライブラリ</string>
     <string name="spotify_integration_subtitle">Spotifyを検索し、公式アプリで再生します。再生にはSpotify Premiumが必要です。初期設定はオフです。</string>
     <string name="spotify_integration_description">Spotifyの認証画面でアカウントを連携し、保存済みの曲を表示したり、検索した曲を公式Spotifyアプリで再生したりできます。公式アプリでの再生にはSpotify Premiumが必要です。Spotify Developerアプリを作成し、下にClient IDを入力してください。</string>
+    <string name="spotify_playlists">Spotifyのプレイリスト</string>
+    <string name="spotify_load_playlists">プレイリストを読み込む</string>
+    <string name="spotify_playlist_scope_required">Spotifyを再連携してプレイリストへのアクセスを許可してから、読み込んでください。</string>
+    <string name="spotify_playlist_transfer">MusicBeatSPに引き継ぐ</string>
+    <string name="spotify_playlist_transfer_started">Spotifyの曲をYouTube Musicで照合しています…</string>
+    <string name="spotify_playlist_transfer_done">%3$s に %2$d 曲中 %1$d 曲を保存しました。未照合: %4$d 曲。</string>
+    <string name="spotify_playlist_transfer_empty">このプレイリストに一致する再生可能な曲がありません。</string>
+    <string name="spotify_playlists_empty">Spotifyのプレイリストが見つかりません。</string>
     <string name="spotify_dashboard_setup">Developer Dashboardの設定</string>
     <string name="spotify_dashboard_setup_description">Spotifyがオフでもこの設定は表示されます。Spotify Developer Dashboardでアプリを作成し、ここに表示されるパッケージ名とRedirect URIを登録してClient IDを入力してください。「Spotifyに接続」を押すとSpotifyの認証画面が開き、アカウントを認証できます。Client Secretは使用しません。</string>
     <string name="spotify_dashboard_open">Developer Dashboardを開く</string>

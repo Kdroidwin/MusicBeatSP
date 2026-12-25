@@ -2698,6 +2698,14 @@
     <string name="search_spotify">Search Spotify</string>
     <string name="spotify_search_results">Search results</string>
     <string name="spotify_saved_tracks">Saved tracks</string>
+    <string name="spotify_playlists">Your Spotify playlists</string>
+    <string name="spotify_load_playlists">Load playlists</string>
+    <string name="spotify_playlist_scope_required">Reconnect Spotify to grant playlist access, then load your playlists.</string>
+    <string name="spotify_playlist_transfer">Transfer to MusicBeatSP</string>
+    <string name="spotify_playlist_transfer_started">Matching Spotify tracks with YouTube Music…</string>
+    <string name="spotify_playlist_transfer_done">Saved %1$d of %2$d tracks to “%3$s”. %4$d unmatched.</string>
+    <string name="spotify_playlist_transfer_empty">No playable tracks could be matched in this playlist.</string>
+    <string name="spotify_playlists_empty">No Spotify playlists were found.</string>
     <string name="spotify_play_failed">Spotify could not start playback.</string>
     <string name="spotify_connect_failed">Could not connect to Spotify.</string>
     <string name="spotify_activity_unavailable">Could not open Spotify authorization from this screen.</string>
