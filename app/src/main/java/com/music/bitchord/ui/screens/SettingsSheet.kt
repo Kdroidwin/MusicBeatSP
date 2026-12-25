@@ -3103,7 +3103,7 @@ private fun sponsorBlockCategoryTitleRes(category: SponsorBlockCategory): Int = 
 }
 
 @Composable
-private fun SponsorBlockSettingsGroup() {
+internal fun SponsorBlockSettingsGroup() {
     val enabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
     val colorSegments by AppSettings.sponsorBlockSeekbarColors.collectAsStateWithLifecycle()
     val selectedCategories by AppSettings.sponsorBlockCategories.collectAsStateWithLifecycle()
@@ -10775,8 +10775,6 @@ fun SettingsScreen(
                 onClick = { AppSettings.setShowLyricsLogs(!showLyricsLogs) },
             )
         }
-
-        SponsorBlockSettingsGroup()
 
         Text(
             text = buildAnnotatedString {

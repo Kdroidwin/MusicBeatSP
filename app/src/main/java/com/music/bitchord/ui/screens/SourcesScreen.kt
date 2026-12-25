@@ -329,6 +329,8 @@ fun SourcesScreen(
             onDisconnect = { AppSettings.clearSmb() },
         )
 
+        SponsorBlockSettingsGroup()
+
         Spacer(Modifier.height(32.dp))
 
         pendingVerification?.let { (configId, kind) ->
