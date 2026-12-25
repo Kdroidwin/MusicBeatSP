@@ -1009,7 +1009,7 @@ object AppSettings {
     /** Hides the inline quick-search field in local Songs, Albums, Artists and Playlists. */
     val hideLocalQuickSearch = MutableStateFlow(false)
     val launcherIcon = MutableStateFlow(LauncherIcon.PINK)
-    val frostedQueueManager = MutableStateFlow(true)
+    val frostedQueueManager = MutableStateFlow(false)
     /** Blurs the player behind its action menu without changing the menu layout or colors. */
     val playerDetailsMenuGlass = MutableStateFlow(true)
     val queueArtworkMode = MutableStateFlow(QueueArtworkMode.SQUARE)
@@ -2344,7 +2344,7 @@ object AppSettings {
         launcherIcon.value = runCatching {
             LauncherIcon.valueOf(prefs.getString(KEY_LAUNCHER_ICON, LauncherIcon.PINK.name) ?: LauncherIcon.PINK.name)
         }.getOrDefault(LauncherIcon.PINK)
-        frostedQueueManager.value = prefs.getBoolean(KEY_FROSTED_QUEUE_MANAGER, true)
+        frostedQueueManager.value = prefs.getBoolean(KEY_FROSTED_QUEUE_MANAGER, false)
         playerDetailsMenuGlass.value = prefs.getBoolean(KEY_PLAYER_DETAILS_MENU_GLASS, true)
         queueArtworkMode.value = runCatching {
             QueueArtworkMode.valueOf(prefs.getString(KEY_QUEUE_ARTWORK_MODE, null) ?: QueueArtworkMode.SQUARE.name)
