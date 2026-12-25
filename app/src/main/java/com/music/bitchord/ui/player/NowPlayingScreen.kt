@@ -1302,6 +1302,7 @@ fun NowPlayingScreen(
     val playerArtworkTransitionEnabled by AppSettings.playerArtworkTransition.collectAsStateWithLifecycle()
     val preserveArtworkShapeInCompactTransitions by AppSettings.preserveArtworkShapeInCompactTransitions.collectAsStateWithLifecycle()
     val playerArtworkMode by AppSettings.playerArtworkMode.collectAsStateWithLifecycle()
+    val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
     val playlistPlaybackSettingsRevision by PlaylistPlaybackSettings.revision.collectAsStateWithLifecycle()
     val trackPlaybackSettingsRevision by TrackPlaybackSettings.revision.collectAsStateWithLifecycle()
     val artworkCrop = remember(song.videoId, song.playbackPlaylistId, song.playbackAlbumId, trackPlaybackSettingsRevision, playlistPlaybackSettingsRevision) {
@@ -2865,10 +2866,30 @@ fun NowPlayingScreen(
                 } else {
                     1f
                 }
+                // Match BitChord's optional 3:4 portrait still-cover frame in
+                // the full-screen player. The square source is cropped by the
+                // existing ContentScale.Crop path; animated and video artwork
+                // keep their own geometry. Easing the frame also covers the
+                // moment an animated cover finishes rendering.
+                val portraitCoverProgress by animateFloatAsState(
+                    targetValue = if (portraitCoverArt && heroMode && !canvasRendered && !song.isVideo) 1f else 0f,
+                    animationSpec = if (reducePlayerAnimations) {
+                        snap()
+                    } else {
+                        tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                    },
+                    label = "portraitCoverArt",
+                )
                 // Fit the original image proportion inside the same maximum
                 // square footprint used by the old sleeve layout.
-                val expandedArtWidth = fullArt * minOf(1f, sleeveAspectRatio)
-                val expandedArtHeight = fullArt * minOf(1f, 1f / sleeveAspectRatio)
+                val standardArtWidth = fullArt * minOf(1f, sleeveAspectRatio)
+                val standardArtHeight = fullArt * minOf(1f, 1f / sleeveAspectRatio)
+                val portraitHeightLimit =
+                    (artworkGeometryHeight - ART_TITLE_GAP - HEADER_HEIGHT).coerceAtLeast(THUMB_SIZE)
+                val portraitArtHeight = minOf(fullArt * (4f / 3f), portraitHeightLimit)
+                val portraitArtWidth = portraitArtHeight * (3f / 4f)
+                val expandedArtWidth = lerp(standardArtWidth, portraitArtWidth, portraitCoverProgress)
+                val expandedArtHeight = lerp(standardArtHeight, portraitArtHeight, portraitCoverProgress)
                 val groupTop = if (retroPlayerLayout) {
                     walkmanTopGap
                 } else {

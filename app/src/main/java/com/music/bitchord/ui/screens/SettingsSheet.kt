@@ -3648,6 +3648,7 @@ fun SettingsScreen(
     val playerDetailsVerticalMenu by AppSettings.playerDetailsVerticalMenu.collectAsStateWithLifecycle()
     val preloadAlbumArtOnStartup by AppSettings.preloadAlbumArtOnStartup.collectAsStateWithLifecycle()
     val playerArtworkMode by AppSettings.playerArtworkMode.collectAsStateWithLifecycle()
+    val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
     val fullBleedArtworkBottomBlurStrengthDp by AppSettings.fullBleedArtworkBottomBlurStrengthDp.collectAsStateWithLifecycle()
     val fullBleedPanelsUseSquareBackdrop by AppSettings.fullBleedPanelsUseSquareBackdrop.collectAsStateWithLifecycle()
     val preserveArtworkShapeInCompactTransitions by AppSettings.preserveArtworkShapeInCompactTransitions.collectAsStateWithLifecycle()
@@ -4369,6 +4370,12 @@ fun SettingsScreen(
         ) { AppSettings.setLyricsExtensionsEnabled(!lyricsExtensionsEnabled) },
         *PlayerArtworkMode.entries.map { playerArtworkModeSearchEntry(it, playerArtworkMode) }.toTypedArray(),
         fullBleedArtworkBottomBlurSearchEntry(fullBleedArtworkBottomBlurStrengthDp),
+        SettingsSearchEntry(
+            stringResource(R.string.portrait_cover_art),
+            stringResource(R.string.portrait_cover_art_subtitle),
+            listOf("4:3", "3:4", "portrait", "cover", "artwork", "full screen", "縦長", "カバーアート", "全画面"),
+            portraitCoverArt,
+        ) { AppSettings.setPortraitCoverArt(!portraitCoverArt) },
         SettingsSearchEntry(
             stringResource(R.string.full_bleed_panels_square_backdrop),
             stringResource(R.string.full_bleed_panels_square_backdrop_subtitle),
@@ -9068,6 +9075,19 @@ fun SettingsScreen(
             RowDivider()
             if (playerArtworkMode.usesFullScreenArtwork) {
                 FullBleedArtworkBottomBlurSettingsRow(fullBleedArtworkBottomBlurStrengthDp)
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.Album,
+                    title = stringResource(R.string.portrait_cover_art),
+                    subtitle = stringResource(R.string.portrait_cover_art_subtitle),
+                    trailing = {
+                        Switch(
+                            checked = portraitCoverArt,
+                            onCheckedChange = AppSettings::setPortraitCoverArt,
+                        )
+                    },
+                    onClick = { AppSettings.setPortraitCoverArt(!portraitCoverArt) },
+                )
                 RowDivider()
                 SettingsRow(
                     icon = Icons.Rounded.Gradient,

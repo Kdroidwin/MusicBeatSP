@@ -1499,6 +1499,9 @@ object AppSettings {
     /** Adds a modest extra crop to the existing full-bleed artwork presentation. */
     val largerFullBleedArtwork = MutableStateFlow(false)
 
+    /** Frames still covers as a 3:4 portrait stage in the full-screen player. */
+    val portraitCoverArt = MutableStateFlow(false)
+
     /** Preserves non-square still-cover proportions when the full-bleed treatment is off. */
     val keepOriginalArtworkAspectRatio = MutableStateFlow(false)
 
@@ -2698,6 +2701,7 @@ object AppSettings {
         playerArtworkMode.value = artworkMode
         fullBleedArtwork.value = artworkMode.usesFullScreenArtwork
         largerFullBleedArtwork.value = artworkMode == PlayerArtworkMode.FULL_SCREEN_LARGER
+        portraitCoverArt.value = prefs.getBoolean(KEY_PORTRAIT_COVER_ART, false)
         keepOriginalArtworkAspectRatio.value = artworkMode == PlayerArtworkMode.STANDARD_ORIGINAL_ASPECT
         keepCollectionArtworkAspectRatio.value = prefs.getBoolean(KEY_KEEP_COLLECTION_ARTWORK_ASPECT_RATIO, false)
         localizeLibraryCollectionCount.value = prefs.getBoolean(KEY_LOCALIZE_LIBRARY_COLLECTION_COUNT, true)
@@ -5791,6 +5795,11 @@ object AppSettings {
         setPlayerArtworkMode(next)
     }
 
+    fun setPortraitCoverArt(value: Boolean) {
+        portraitCoverArt.value = value
+        prefs.edit().putBoolean(KEY_PORTRAIT_COVER_ART, value).apply()
+    }
+
     fun setFullBleedArtworkBottomBlurStrengthDp(value: Int) {
         val safe = value.coerceIn(0, 200)
         fullBleedArtworkBottomBlurStrengthDp.value = safe
@@ -7430,6 +7439,7 @@ object AppSettings {
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_PLAYER_ARTWORK_MODE = "player_artwork_mode"
     private const val KEY_LARGER_FULL_BLEED_ARTWORK = "larger_full_bleed_artwork"
+    private const val KEY_PORTRAIT_COVER_ART = "portrait_cover_art"
     private const val KEY_FULL_BLEED_ARTWORK_BOTTOM_BLUR_STRENGTH_DP = "full_bleed_artwork_bottom_blur_strength_dp"
     private const val KEY_FULL_BLEED_PANELS_SQUARE_BACKDROP = "full_bleed_panels_square_backdrop"
     private const val LEGACY_PLAYER_COLOR_PREFERENCE_PREFIX = "player_color_"
