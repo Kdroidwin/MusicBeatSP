@@ -106,6 +106,10 @@ internal object LocalArtworkCache {
         return readRenderedBitmap(appContext, "local-source:$sourceKey:$maxDim")
     }
 
+    fun saveArtworkBitmap(context: Context, sourceKey: String, maxDim: Int, bitmap: Bitmap) {
+        writeRenderedBitmap(context.applicationContext, "local-source:$sourceKey:$maxDim", bitmap)
+    }
+
     /**
      * Encoded embedded covers survive process restarts in app-private cache storage.
      * The caller's key includes the track URI and its modification marker, so updated

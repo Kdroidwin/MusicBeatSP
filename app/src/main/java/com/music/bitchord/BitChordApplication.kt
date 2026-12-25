@@ -9,7 +9,11 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
-import coil3.request.crossfade
+import coil3.decode.DataSource
+import coil3.request.SuccessResult
+import coil3.request.transitionFactory
+import coil3.transition.CrossfadeTransition
+import coil3.transition.Transition
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.canvas.CanvasCache
 import com.music.bitchord.data.canvas.SpotifyToken
@@ -170,9 +174,16 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
                     .maxSizeBytes(512L * 1024 * 1024)
                     .build()
             }
-            // Covers arriving with a hard cut read as the list flickering as
-            // it scrolls; a short fade reads as them developing.
-            .crossfade(200)
+            // Fade in only covers that really had to be downloaded. After the
+            // process is killed the memory cache is empty, and fading in every
+            // cover read back from disk looks like it is being loaded again.
+            .transitionFactory(
+                Transition.Factory { target, result ->
+                    val downloaded = result is SuccessResult && result.dataSource == DataSource.NETWORK
+                    val factory = if (downloaded) CrossfadeTransition.Factory(200) else Transition.Factory.NONE
+                    factory.create(target, result)
+                },
+            )
             .build()
 
     /**

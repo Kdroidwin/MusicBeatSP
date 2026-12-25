@@ -220,18 +220,28 @@ fun Song.artworkAt(px: Int): String? {
     val folderFallbackParameter = LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER
     val folderFallbackMode = AppSettings.folderArtworkFallbackMode.value.persistedValue.toString()
     val sourcePolicyParameter = LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER
+    val modifiedParameter = LOCAL_ARTWORK_MODIFIED_PARAMETER
+    val modifiedMarker = localDateModifiedSeconds
+        ?.takeIf { artworkUri.scheme == "content" && it > 0 }
+        ?.toString()
     if (artworkUri.getQueryParameter(sizeParameter) == px.toString() &&
         artworkUri.getQueryParameter(folderFallbackParameter) == folderFallbackMode &&
-        artworkUri.getQueryParameter(sourcePolicyParameter) == LOCAL_ARTWORK_SOURCE_POLICY_VALUE
+        artworkUri.getQueryParameter(sourcePolicyParameter) == LOCAL_ARTWORK_SOURCE_POLICY_VALUE &&
+        artworkUri.getQueryParameter(modifiedParameter) == modifiedMarker
     ) return artwork
     val builder = artworkUri.buildUpon().clearQuery()
     artworkUri.queryParameterNames.forEach { key ->
-        if (key != sizeParameter && key != folderFallbackParameter && key != sourcePolicyParameter) {
+        if (key != sizeParameter && key != folderFallbackParameter &&
+            key != sourcePolicyParameter && key != modifiedParameter
+        ) {
             artworkUri.getQueryParameters(key).forEach { value ->
                 builder.appendQueryParameter(key, value)
             }
         }
     }
+    // Carry MediaStore's modification marker in the artwork request identity.
+    // Use an app-specific key so provider-owned query parameters remain intact.
+    modifiedMarker?.let { builder.appendQueryParameter(modifiedParameter, it) }
     return builder
         .appendQueryParameter(sizeParameter, px.toString())
         .appendQueryParameter(folderFallbackParameter, folderFallbackMode)
@@ -295,6 +305,8 @@ internal const val LOCAL_AUDIO_ARTWORK_PARAMETER = "bitchordAudioArtwork"
 internal const val LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER = "bitchordFolderArtworkMode"
 /** Invalidates Coil and system artwork caches when the local source order changes. */
 internal const val LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER = "bitchordArtworkSourcePolicy"
+/** Modification marker used only in artwork request/cache identity, never sent to providers. */
+internal const val LOCAL_ARTWORK_MODIFIED_PARAMETER = "bitchordArtworkModified"
 private const val LOCAL_ARTWORK_SOURCE_POLICY_VALUE = "embedded-first-v2"
 
 /**

@@ -23,6 +23,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.FolderArtworkFallbackMode
 import com.music.bitchord.data.model.LOCAL_AUDIO_ARTWORK_PARAMETER
 import com.music.bitchord.data.model.LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER
+import com.music.bitchord.data.model.LOCAL_ARTWORK_MODIFIED_PARAMETER
 import com.music.bitchord.data.model.LOCAL_ARTWORK_SIZE_PARAMETER
 import com.music.bitchord.data.model.LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER
 import kotlinx.coroutines.CancellationException
@@ -35,6 +36,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 private const val DEFAULT_THUMBNAIL_PX = 256
+private const val FAST_THUMBNAIL_PX = 640
 private const val MAX_ARTWORK_PX = 1600
 private const val MAX_CACHED_ARTWORK_BYTES = 8 * 1024 * 1024
 
@@ -72,11 +74,32 @@ class LocalAudioArtworkFetcher(
             uri.getQueryParameter(LOCAL_ARTWORK_SIZE_PARAMETER)?.toIntOrNull() ?: 0,
         ).takeIf { it > 0 }?.coerceIn(256, MAX_ARTWORK_PX) ?: DEFAULT_THUMBNAIL_PX
 
+        // Fast path for list thumbnails: the URI and its modification marker
+        // identify the cover, so no MediaStore query or audio-file stat is
+        // needed. Those are slow once Android has dropped its own caches.
+        // Song artwork requests carry our explicit marker. Collection rows may
+        // carry only the timestamp already attached by MediaStore, so accept
+        // that too; both forms are included in the stable cache key.
+        val modifiedMarker = uri.getQueryParameter(LOCAL_ARTWORK_MODIFIED_PARAMETER)
+            ?.takeIf(String::isNotBlank)
+            ?: uri.getQueryParameter("t")?.takeIf(String::isNotBlank)
+        val fastKey = if (requestedPx <= FAST_THUMBNAIL_PX && uri.scheme == "content" &&
+            !modifiedMarker.isNullOrBlank()
+        ) "uri:$cleanUri|modified=$modifiedMarker" else null
+        fastKey?.let { LocalArtworkCache.cachedArtworkBitmap(context, it, requestedPx) }?.let { cached ->
+            return ImageFetchResult(
+                image = cached.asImage(),
+                isSampled = false,
+                dataSource = DataSource.MEMORY_CACHE,
+            )
+        }
+
         // Read the track itself first. MediaStore's audio thumbnails and album
         // art provider can silently use arbitrary sibling folder images, before
         // the app's fallback setting has a chance to reject them.
         val embeddedCacheKey = embeddedCacheKey(context, uri, cleanUri)
         LocalArtworkCache.cachedArtworkBitmap(context, embeddedCacheKey, requestedPx)?.let { cached ->
+            fastKey?.let { LocalArtworkCache.saveArtworkBitmap(context, it, requestedPx, cached) }
             // Coil skips the crossfade only for MEMORY_CACHE. Fading in a cover
             // that was already saved looks like it is being loaded again.
             return ImageFetchResult(
@@ -93,6 +116,9 @@ class LocalAudioArtworkFetcher(
             decode = ::decodeCoverBitmap,
         )
         if (embeddedBitmap != null) {
+            // Embedded covers only: a folder image can change without the
+            // audio file's modification marker changing.
+            fastKey?.let { LocalArtworkCache.saveArtworkBitmap(context, it, requestedPx, embeddedBitmap) }
             return ImageFetchResult(
                 image = embeddedBitmap.asImage(),
                 isSampled = false,
@@ -136,7 +162,9 @@ class LocalAudioArtworkFetcher(
                 append(cleanUri.normalizeScheme())
                 // If a provider does not expose a filesystem path, MediaStore's
                 // modification marker still separates an edited file's cover.
-                uri.getQueryParameter("t")?.let { append("|modified=").append(it) }
+                uri.getQueryParameter(LOCAL_ARTWORK_MODIFIED_PARAMETER)?.let {
+                    append("|modified=").append(it)
+                }
             }
         }
     }
@@ -233,14 +261,17 @@ class LocalAudioArtworkFetcher(
             val file = File(parent, name)
             if (file.exists() && file.isFile && file.canRead()) {
                 val cacheKey = "folder:${file.absolutePath}|modified=${file.lastModified()}|length=${file.length()}"
-                val bytes = LocalArtworkCache.embeddedBytes(context, cacheKey) {
-                    runCatching { file.inputStream().use(::readBoundedArtworkBytes) }.getOrNull()
-                }
-                val bitmap = bytes?.let { encoded ->
-                    LocalArtworkCache.embeddedBitmap(context, encoded, maxDim) {
-                        decodeCoverBitmap(encoded, maxDim)
-                    }
-                } ?: decodeCoverFile(file, maxDim)
+                // Looks up the saved thumbnail first, so a repeat visit does
+                // not read and hash the full-size cover file again.
+                val bitmap = LocalArtworkCache.embeddedArtworkBitmap(
+                    context = context,
+                    sourceKey = cacheKey,
+                    maxDim = maxDim,
+                    loadEncoded = {
+                        runCatching { file.inputStream().use(::readBoundedArtworkBytes) }.getOrNull()
+                    },
+                    decode = ::decodeCoverBitmap,
+                ) ?: decodeCoverFile(file, maxDim)
                 if (bitmap != null) return bitmap
             }
         }
@@ -482,6 +513,7 @@ private fun Uri.withoutArtworkRequestParameters(): Uri {
         LOCAL_AUDIO_ARTWORK_PARAMETER,
         LOCAL_ARTWORK_FALLBACK_MODE_PARAMETER,
         LOCAL_ARTWORK_SOURCE_POLICY_PARAMETER,
+        LOCAL_ARTWORK_MODIFIED_PARAMETER,
     )
     val existing = queryParameterNames
     if (existing.none(ownParameters::contains)) return this

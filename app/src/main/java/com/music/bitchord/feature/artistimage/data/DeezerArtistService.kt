@@ -8,6 +8,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Service to search and resolve high-quality artist portrait photos from Deezer's public API,
@@ -25,6 +26,10 @@ object DeezerArtistService {
         negativeCache.clear()
     }
 
+    /** True only when Deezer answered and had no match, never after a network error. */
+    fun isConfirmedMiss(artistName: String, isLarge: Boolean): Boolean =
+        negativeCache.contains("${artistName.trim().lowercase()}#$isLarge")
+
     /**
      * Resolves the official artist image URL from Deezer for the given [artistName].
      *
@@ -40,14 +45,15 @@ object DeezerArtistService {
         if (negativeCache.contains(cacheKey)) return null
         urlCache[cacheKey]?.let { return it }
 
+        val failed = AtomicBoolean(false)
         val resolved = withContext(Dispatchers.IO) {
-            fetchFromDeezer(trimmed, isLarge)
-                ?: tryLeadArtist(trimmed, isLarge)
+            fetchFromDeezer(trimmed, isLarge, failed)
+                ?: tryLeadArtist(trimmed, isLarge, failed)
         }
 
         if (resolved != null) {
             urlCache[cacheKey] = resolved
-        } else {
+        } else if (!failed.get()) {
             negativeCache.add(cacheKey)
         }
         return resolved
@@ -58,15 +64,15 @@ object DeezerArtistService {
         return lower == "<unknown>" || lower == "unknown" || lower == "unknown artist" || lower == "various artists"
     }
 
-    private fun tryLeadArtist(compositeName: String, isLarge: Boolean): String? {
+    private fun tryLeadArtist(compositeName: String, isLarge: Boolean, failed: AtomicBoolean): String? {
         val lead = com.music.bitchord.feature.artistimage.util.ArtistSplitter.split(compositeName).firstOrNull()
         if (!lead.isNullOrBlank() && !lead.equals(compositeName, ignoreCase = true)) {
-            return fetchFromDeezer(lead, isLarge)
+            return fetchFromDeezer(lead, isLarge, failed)
         }
         return null
     }
 
-    private fun fetchFromDeezer(query: String, isLarge: Boolean): String? {
+    private fun fetchFromDeezer(query: String, isLarge: Boolean, failed: AtomicBoolean): String? {
         return try {
             val encoded = URLEncoder.encode(query, "UTF-8")
             val url = "https://api.deezer.com/search/artist?q=$encoded&limit=5"
@@ -77,11 +83,18 @@ object DeezerArtistService {
                 .build()
 
             Http.client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val body = Http.readBoundedUtf8(response.body, 2 * 1024 * 1024) ?: return null
+                val body = if (response.isSuccessful) {
+                    Http.readBoundedUtf8(response.body, 2 * 1024 * 1024)
+                } else null
+                // Quota errors arrive as HTTP 200 without a "data" array.
+                if (body == null || !JSONObject(body).has("data")) {
+                    failed.set(true)
+                    return null
+                }
                 parseBestImageUrl(body, query, isLarge)
             }
         } catch (_: Exception) {
+            failed.set(true)
             null
         }
     }

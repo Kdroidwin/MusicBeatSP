@@ -41,7 +41,11 @@ class ArtistImageFetcher(
                 saved == null && ArtistThumbnailUrlCache.isRecentMiss(context, image.name) -> null
                 else -> {
                     val lookup = YtMusicRepository.findArtistPage(image.name)
-                    if (lookup.exceptionOrNull() is NoSuchElementException) {
+                    // An artist page without a picture is a miss too; otherwise
+                    // it is searched again after every process restart.
+                    if (lookup.exceptionOrNull() is NoSuchElementException ||
+                        (lookup.isSuccess && lookup.getOrNull()?.thumbnailUrl == null)
+                    ) {
                         ArtistThumbnailUrlCache.putMiss(context, image.name)
                     }
                     lookup.getOrNull()?.thumbnailUrl
@@ -58,10 +62,19 @@ class ArtistImageFetcher(
             image.allowOnlineLookup && AppSettings.artistDeezerArtworkEnabled.value
         ) {
             val saved = ArtistThumbnailUrlCache.get(context, deezerKey)
-            saved?.takeIf { it.isFresh }?.url
-                ?: DeezerArtistService.getArtistImageUrl(image.name, image.isLarge)
-                    ?.also { ArtistThumbnailUrlCache.put(context, deezerKey, it) }
-                ?: saved?.url
+            when {
+                saved?.isFresh == true -> saved.url
+                saved == null && ArtistThumbnailUrlCache.isRecentMiss(context, deezerKey) -> null
+                else -> {
+                    val url = DeezerArtistService.getArtistImageUrl(image.name, image.isLarge)
+                    if (url != null) {
+                        ArtistThumbnailUrlCache.put(context, deezerKey, url)
+                    } else if (DeezerArtistService.isConfirmedMiss(image.name, image.isLarge)) {
+                        ArtistThumbnailUrlCache.putMiss(context, deezerKey)
+                    }
+                    url ?: saved?.url
+                }
+            }
         } else null
         // Local/old artist mode must stay with local artwork. A fallback may
         // itself be a remote thumbnail, so suppress both HTTP schemes when
