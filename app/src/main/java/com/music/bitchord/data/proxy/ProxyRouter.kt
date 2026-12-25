@@ -75,7 +75,7 @@ object ProxyRouter {
             // SOCKS authentication is requested by the socket implementation;
             // HTTP URL connections identify it as a proxy challenge.
             if (config.protocol != ProxyProtocol.SOCKS5 &&
-                requestingRequestorType != JavaAuthenticator.RequestorType.PROXY
+                requestorType != JavaAuthenticator.RequestorType.PROXY
             ) return null
             return PasswordAuthentication(config.username, config.password.toCharArray())
         }

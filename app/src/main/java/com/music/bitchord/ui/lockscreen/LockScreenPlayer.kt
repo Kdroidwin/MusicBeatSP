@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
@@ -69,7 +69,6 @@ import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
-import kotlin.math.min
 
 private val LockInk = Color.White
 private val LockPanel = Color(0xB3222429)
@@ -182,7 +181,7 @@ internal fun LockScreenPlayer(
             ) {
                 val portrait = tallArtwork
                 val ratio = if (portrait) 0.75f else 1f
-                val artworkWidth = if (portrait) min(maxWidth, maxHeight * ratio) else min(maxWidth, maxHeight)
+                val artworkWidth = if (portrait) minOf(maxWidth, maxHeight * ratio) else minOf(maxWidth, maxHeight)
                 Box(
                     modifier = Modifier.width(artworkWidth).aspectRatio(ratio).clip(RoundedCornerShape(24.dp)),
                     contentAlignment = Alignment.Center,
@@ -203,7 +202,6 @@ internal fun LockScreenPlayer(
                         CanvasArtworkPlayer(
                             canvas = movingArt,
                             isPlaying = playback.isPlaying,
-                            contentMode = com.music.bitchord.ui.player.CanvasContentMode.CROP,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }

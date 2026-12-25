@@ -3938,1251 +3938,78 @@ fun SettingsScreen(
     val chooseCustomFont: () -> Unit = {
         customFontPicker.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/octet-stream", "*/*"))
     }
-    @Composable
-    fun buildPlayerSurfaceSearchEntriesPart1(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(stringResource(R.string.hide_lyrics_status_text), stringResource(R.string.hide_lyrics_status_text_subtitle), listOf("lyrics", "歌詞", "状態", "status"), hideLyricsStatusText) { AppSettings.setHideLyricsStatusText(!hideLyricsStatusText) },
-        SettingsSearchEntry(stringResource(R.string.show_lyrics_close_button), stringResource(R.string.show_lyrics_close_button_subtitle), listOf("lyrics", "歌詞", "close", "閉じる", "×"), showLyricsCloseButton) { AppSettings.setShowLyricsCloseButton(!showLyricsCloseButton) },
-        SettingsSearchEntry(stringResource(R.string.prefer_embedded_local_lyrics), stringResource(R.string.prefer_embedded_local_lyrics_subtitle), listOf("lyrics", "歌詞", "embedded", "埋め込み", "downloaded", "優先順位", "lrc"), preferEmbeddedLocalLyrics) { AppSettings.setPreferEmbeddedLocalLyrics(!preferEmbeddedLocalLyrics) },
-        SettingsSearchEntry(stringResource(R.string.hide_lyrics_saved_message), stringResource(R.string.hide_lyrics_saved_message_subtitle), listOf("lyrics", "歌詞", "保存済み", "downloaded"), hideLyricsSavedMessage) { AppSettings.setHideLyricsSavedMessage(!hideLyricsSavedMessage) },
-        SettingsSearchEntry(stringResource(R.string.hide_lyrics_unavailable_label), stringResource(R.string.hide_lyrics_unavailable_label_subtitle), listOf("lyrics", "歌詞", "ありません", "unavailable"), hideLyricsUnavailableLabel) { AppSettings.setHideLyricsUnavailableLabel(!hideLyricsUnavailableLabel) },
-        SettingsSearchEntry(stringResource(R.string.hide_lyrics_gap_note), stringResource(R.string.hide_lyrics_gap_note_subtitle), listOf("lyrics", "歌詞", "音符", "gap", "instrumental"), hideLyricsGapNote) { AppSettings.setHideLyricsGapNote(!hideLyricsGapNote) },
-        SettingsSearchEntry(stringResource(R.string.lyrics_show_previous), stringResource(R.string.lyrics_transport_visibility_subtitle), listOf("lyrics", "歌詞", "previous", "前の曲"), showLyricsPreviousControl) { AppSettings.setShowLyricsPreviousControl(!showLyricsPreviousControl) },
-        SettingsSearchEntry(stringResource(R.string.lyrics_show_play_pause), stringResource(R.string.lyrics_transport_visibility_subtitle), listOf("lyrics", "歌詞", "play", "pause", "再生", "一時停止"), showLyricsPlayPauseControl) { AppSettings.setShowLyricsPlayPauseControl(!showLyricsPlayPauseControl) },
-        SettingsSearchEntry(stringResource(R.string.lyrics_show_next), stringResource(R.string.lyrics_transport_visibility_subtitle), listOf("lyrics", "歌詞", "next", "次の曲"), showLyricsNextControl) { AppSettings.setShowLyricsNextControl(!showLyricsNextControl) },
-        SettingsSearchEntry(stringResource(R.string.lyrics_transport_controls_centered), stringResource(R.string.lyrics_transport_controls_centered_subtitle), listOf("lyrics", "歌詞", "center", "中央揃え", "ボタン"), lyricsTransportControlsCentered) { AppSettings.setLyricsTransportControlsCentered(!lyricsTransportControlsCentered) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.lyrics_transport_control_size),
-            subtitle = stringResource(R.string.lyrics_transport_control_size_subtitle),
-            keywords = listOf("lyrics", "歌詞", "button", "ボタン", "size", "サイズ", "transport"),
-            valueLabel = stringResource(R.string.lyrics_transport_control_size_value, lyricsTransportControlSize.roundToInt()),
-            sliderValue = lyricsTransportControlSize,
-            sliderValueRange = 14f..64f,
-            sliderSteps = 49,
-            onSliderValueChange = AppSettings::setLyricsTransportControlSize,
-            activate = {},
-        ),
-        SettingsSearchEntry(stringResource(R.string.hide_lossless_label), stringResource(R.string.hide_lossless_label_subtitle), listOf("lossless", "quality", "ロスレス", "高音質"), hideLosslessLabel) { AppSettings.setHideLosslessLabel(!hideLosslessLabel) },
-        SettingsSearchEntry(
-            stringResource(R.string.redesigned_saved_queue_manager),
-            stringResource(R.string.redesigned_saved_queue_manager_subtitle),
-            listOf("queue", "saved queues", "manager", "再生キュー", "保存済みキュー", "管理画面"),
-            redesignedSavedQueueManager,
-        ) { AppSettings.setRedesignedSavedQueueManager(!redesignedSavedQueueManager) },
-        SettingsSearchEntry(
-            stringResource(R.string.hide_saved_queue_heading),
-            stringResource(R.string.hide_saved_queue_heading_subtitle),
-            listOf("queue", "save queue", "heading", "再生キュー", "現在のキュー", "見出し"),
-            hideSavedQueueHeading,
-        ) { AppSettings.setHideSavedQueueHeading(!hideSavedQueueHeading) },
-        SettingsSearchEntry(
-            stringResource(R.string.hide_saved_queues_heading),
-            stringResource(R.string.hide_saved_queues_heading_subtitle),
-            listOf("queue", "saved queues", "heading", "再生キュー", "保存済み再生キュー", "見出し"),
-            hideSavedQueuesHeading,
-        ) { AppSettings.setHideSavedQueuesHeading(!hideSavedQueuesHeading) },
-        hideQueueManagerTitleSearchEntry(hideQueueManagerTitle),
-        SettingsSearchEntry(
-            stringResource(R.string.frosted_player_details),
-            stringResource(R.string.frosted_player_details_subtitle),
-            listOf("player", "details", "glass", "frosted", "プレーヤー", "詳細", "すりガラス"),
-            frostedPlayerDetails,
-        ) { AppSettings.setFrostedPlayerDetails(!frostedPlayerDetails) },
-        playerDetailsMenuGlassSearchEntry(),
-        SettingsSearchEntry(
-            stringResource(R.string.details_sheet_artwork_backdrop),
-            stringResource(R.string.details_sheet_artwork_backdrop_subtitle),
-            listOf("metadata", "file information", "details", "artwork", "メタデータ", "ファイル情報", "詳細", "アートワーク"),
-            detailsSheetArtworkBackdrop,
-        ) { AppSettings.setDetailsSheetArtworkBackdrop(!detailsSheetArtworkBackdrop) },
-        SettingsSearchEntry(
-            stringResource(R.string.tag_editor_artwork_color),
-            stringResource(R.string.tag_editor_artwork_color_subtitle),
-            listOf("tag editor", "metadata", "player design", "player background", "artwork", "color", "タグ編集", "タグ", "プレイヤー", "プレイヤー背景", "アートワーク", "色"),
-            tagEditorUsesPlayerDesign,
-        ) { AppSettings.setTagEditorUsesPlayerDesign(!tagEditorUsesPlayerDesign) },
-        SettingsSearchEntry(
-            stringResource(R.string.show_embedded_comment),
-            stringResource(R.string.show_embedded_comment_subtitle),
-            listOf("comment", "embedded tag", "metadata", "コメント", "埋め込み", "タグ", "詳細"),
-            showEmbeddedComment,
-        ) { AppSettings.setShowEmbeddedComment(!showEmbeddedComment) },
-        SettingsSearchEntry(
-            stringResource(R.string.queue_manage_equals_icon),
-            stringResource(R.string.queue_manage_equals_icon_subtitle),
-            listOf("queue", "manage", "equals", "icon", "再生キュー", "管理", "イコール", "アイコン"),
-            queueManagerEqualsIcon,
-        ) { AppSettings.setQueueManagerEqualsIcon(!queueManagerEqualsIcon) },
-        SettingsSearchEntry(
-            stringResource(R.string.hide_queue_label),
-            stringResource(R.string.hide_queue_label_subtitle),
-            listOf("queue", "label", "hide", "再生キュー", "ラベル", "非表示"),
-            hideQueueLabel,
-        ) { AppSettings.setHideQueueLabel(!hideQueueLabel) },
-        SettingsSearchEntry(
-            stringResource(R.string.queue_clear_trash_icon),
-            stringResource(R.string.queue_clear_trash_icon_subtitle),
-            listOf("queue", "clear", "trash", "delete", "再生キュー", "消去", "ゴミ箱", "アイコン"),
-            queueClearTrashIcon,
-        ) { AppSettings.setQueueClearTrashIcon(!queueClearTrashIcon) },
-        SettingsSearchEntry(
-            stringResource(R.string.hide_playback_tuning_title),
-            stringResource(R.string.hide_playback_tuning_title_subtitle),
-            listOf("speed", "pitch", "playback", "title", "再生速度", "ピッチ", "ラベル", "非表示"),
-            hidePlaybackTuningTitle,
-        ) { AppSettings.setHidePlaybackTuningTitle(!hidePlaybackTuningTitle) },
-        SettingsSearchEntry(
-            stringResource(R.string.playback_tuning_thin_sliders),
-            stringResource(R.string.playback_tuning_thin_sliders_subtitle),
-            listOf("playback", "speed", "pitch", "slider", "再生速度", "ピッチ", "バー", "スライダー"),
-            playbackTuningThinSliders,
-        ) { AppSettings.setPlaybackTuningThinSliders(!playbackTuningThinSliders) },
-        )
-
-    @Composable
-    fun buildPlayerSurfaceSearchEntries(): List<SettingsSearchEntry> =
-        buildPlayerSurfaceSearchEntriesPart1()
-
-    @Composable
-    fun buildSettingsSearchEntriesPart1(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(
-            title = stringResource(R.string.app_icon),
-            subtitle = stringResource(R.string.app_icon_subtitle),
-            keywords = listOf("app icon", "launcher", "pink", "black", "green", "アプリアイコン", "ホーム画面", "ピンク", "黒", "緑"),
-            valueLabel = stringResource(when (launcherIcon) {
-                LauncherIcon.PINK -> R.string.app_icon_pink
-                LauncherIcon.BLACK -> R.string.app_icon_black
-                LauncherIcon.GREEN -> R.string.app_icon_green
-            }),
-            activate = { showLauncherIconPicker = true },
-        ),
-        SettingsSearchEntry(
-            stringResource(R.string.popup_external_audio_player),
-            stringResource(R.string.popup_external_audio_player_subtitle),
-            listOf("popup", "floating", "overlay", "external audio", "ポップアップ", "小窓", "重ねて表示"),
-            popupExternalAudioPlayer,
-        ) { setPopupExternalAudioPlayerWithPermission(!popupExternalAudioPlayer) },
-        SettingsSearchEntry(stringResource(R.string.audio_cutter_enabled), stringResource(R.string.audio_cutter_enabled_subtitle), listOf("audio cutter", "cut", "edit", "オーディオカッター", "曲編集"), audioCutterEnabled) { AppSettings.setAudioCutterEnabled(!audioCutterEnabled) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.cd_ripping_settings),
-            subtitle = stringResource(R.string.cd_ripping_settings_subtitle),
-            keywords = listOf("CD", "CD-DA", "rip", "ripping", "optical drive", "USB", "CD取り込み", "CDリッピング", "光学ドライブ"),
-            activate = { showCdRippingSheet = true },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.artwork_backdrop_blur),
-            subtitle = stringResource(R.string.artwork_backdrop_blur_subtitle),
-            keywords = listOf("artwork", "background", "blur", "ぼかし", "背景", "アルバムアート"),
-            valueLabel = stringResource(R.string.artwork_backdrop_blur_value, artworkBackdropBlurDp.roundToInt()),
-            sliderValue = artworkBackdropBlurDp,
-            sliderValueRange = 0f..MAX_PLAYER_ARTWORK_BLUR_DP,
-            sliderSteps = 31,
-            onSliderValueChange = AppSettings::setArtworkBackdropBlurDp,
-            activate = {},
-        ),
-        SettingsSearchEntry(stringResource(R.string.offline_mode), stringResource(R.string.offline_mode_subtitle), listOf("offline", "オフライン", "通信"), offlineMode) { AppSettings.setOfflineMode(!offlineMode) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.proxy),
-            subtitle = stringResource(R.string.proxy_subtitle),
-            keywords = listOf("proxy", "network proxy", "http proxy", "socks5", "プロキシ", "通信経路", "ネットワーク"),
-            valueLabel = when {
-                !proxyEnabled -> stringResource(R.string.proxy_off)
-                proxyHost.isBlank() || proxyPort !in 1..65535 -> stringResource(R.string.proxy_not_configured)
-                else -> "${proxyProtocol.name} · $proxyHost:$proxyPort"
-            },
-            activate = { showProxyEditor = true },
-        ),
-        SettingsSearchEntry(
-            stringResource(R.string.youtube_music_enabled),
-            stringResource(R.string.youtube_music_enabled_subtitle),
-            listOf("youtube", "youtube music", "ytmusic", "ネット検索", "オンライン音楽", "通信"),
-            youtubeMusicEnabled,
-        ) { AppSettings.setYoutubeMusicEnabled(!youtubeMusicEnabled) },
-        SettingsSearchEntry(
-            stringResource(R.string.youtube_music_search_default),
-            stringResource(R.string.youtube_music_search_default_subtitle),
-            listOf("youtube", "youtube music", "ytmusic", "default search", "search target", "検索先", "検索対象", "初期値"),
-            youtubeMusicSearchDefault,
-        ) { AppSettings.setYoutubeMusicSearchDefault(!youtubeMusicSearchDefault) },
-        SettingsSearchEntry(
-            stringResource(R.string.youtube_music_include_videos),
-            stringResource(R.string.youtube_music_include_videos_subtitle),
-            listOf("youtube", "youtube music", "video", "videos", "動画", "検索結果", "MV"),
-            includeYoutubeMusicVideosInSearch,
-        ) { AppSettings.setIncludeYoutubeMusicVideosInSearch(!includeYoutubeMusicVideosInSearch) },
-        SettingsSearchEntry(stringResource(R.string.keep_screen_on), stringResource(R.string.keep_screen_on_subtitle), listOf("screen", "display", "画面", "常時"), keepScreenOn) { AppSettings.setKeepScreenOn(!keepScreenOn) },
-        SettingsSearchEntry(
-            stringResource(R.string.keep_screen_on_during_lyrics),
-            stringResource(R.string.keep_screen_on_during_lyrics_subtitle),
-            listOf("lyrics", "screen", "stay awake", "歌詞", "画面", "消灯"),
-            keepScreenOnDuringLyrics,
-        ) { AppSettings.setKeepScreenOnDuringLyrics(!keepScreenOnDuringLyrics) },
-        SettingsSearchEntry(
-            stringResource(R.string.show_track_duration_instead_of_remaining),
-            stringResource(R.string.show_track_duration_instead_of_remaining_subtitle),
-            listOf("duration", "remaining", "time", "再生時間", "残り時間", "曲の長さ"),
-            showTrackDurationInsteadOfRemaining,
-        ) { AppSettings.setShowTrackDurationInsteadOfRemaining(!showTrackDurationInsteadOfRemaining) },
-        SettingsSearchEntry(stringResource(R.string.show_status_bar), stringResource(R.string.show_status_bar_search_help), listOf("status bar", "library", "ステータスバー", "ライブラリ", "battery", "電池"), showStatusBar) { AppSettings.setShowStatusBar(!showStatusBar) },
-        hideStatusBarInLibraryPlaylistsSearchEntry(hideStatusBarInLibraryPlaylists),
-        SettingsSearchEntry(stringResource(R.string.show_player_status_bar), stringResource(R.string.show_player_status_bar_subtitle), listOf("status bar", "player", "ステータスバー", "プレイヤー", "battery", "電池"), showPlayerStatusBar) { AppSettings.setShowPlayerStatusBar(!showPlayerStatusBar) },
-        instantStatusBarOnPlayerCloseSearchEntry(instantStatusBarOnPlayerClose),
-        hideRadioTopLabelsSearchEntry(hideRadioTopLabels),
-        SettingsSearchEntry(stringResource(R.string.show_navigation_bar), stringResource(R.string.show_navigation_bar_search_help), listOf("navigation bar", "ナビゲーションバー", "戻る", "home"), showNavigationBar) { AppSettings.setShowNavigationBar(!showNavigationBar) },
-        SettingsSearchEntry(stringResource(R.string.music_only_device_mode), stringResource(R.string.music_only_device_mode_subtitle), listOf("music only", "screen pinning", "lock screen", "home", "音楽専用", "画面固定", "ロック画面", "ホーム"), musicOnlyDeviceMode) { AppSettings.setMusicOnlyDeviceMode(!musicOnlyDeviceMode) },
-        SettingsSearchEntry(stringResource(R.string.hide_player_artist), stringResource(R.string.hide_player_artist_subtitle), listOf("artist", "アーティスト", "player"), hidePlayerArtist) { AppSettings.setHidePlayerArtist(!hidePlayerArtist) },
-        SettingsSearchEntry(stringResource(R.string.player_lyrics_strip), stringResource(R.string.player_lyrics_strip_subtitle), listOf("lyrics", "歌詞", "strip", "player"), showPlayerLyricsStrip) { AppSettings.setShowPlayerLyricsStrip(!showPlayerLyricsStrip) },
-        SettingsSearchEntry(stringResource(R.string.hide_player_lyrics_strip_chevron), stringResource(R.string.hide_player_lyrics_strip_chevron_subtitle), listOf("lyrics", "歌詞", "seek bar", "chevron", "arrow", "矢印", "右向き", "シークバー"), hidePlayerLyricsStripChevron) { AppSettings.setHidePlayerLyricsStripChevron(!hidePlayerLyricsStripChevron) },
-        SettingsSearchEntry(
-            stringResource(R.string.lyrics_replace_artwork_only),
-            stringResource(R.string.lyrics_replace_artwork_only_subtitle),
-            listOf("lyrics", "歌詞", "artwork", "アルバムアート", "controls", "操作を残す"),
-            lyricsReplaceArtworkOnly,
-        ) { AppSettings.setLyricsReplaceArtworkOnly(!lyricsReplaceArtworkOnly) },
-        SettingsSearchEntry(
-            stringResource(R.string.hide_player_header_during_lyrics),
-            stringResource(R.string.hide_player_header_during_lyrics_subtitle),
-            listOf("lyrics", "歌詞", "header", "title", "artist", "favorite", "more", "上部", "曲名", "アーティスト", "お気に入り", "詳細"),
-            hidePlayerHeaderDuringLyrics,
-        ) { AppSettings.setHidePlayerHeaderDuringLyrics(!hidePlayerHeaderDuringLyrics) },
-        SettingsSearchEntry(stringResource(R.string.skip_silence), stringResource(R.string.skip_silence_subtitle), listOf("silence", "無音", "再生"), skipSilence) { AppSettings.setSkipSilence(!skipSilence) },
-        SettingsSearchEntry(
-            stringResource(R.string.loudness_normalization),
-            stringResource(R.string.loudness_normalization_subtitle),
-            listOf("loudness", "normalization", "volume", "音量", "正規化", "ラウドネス"),
-            loudnessNormalization,
-        ) { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
-        SettingsSearchEntry(
-            stringResource(R.string.loudness_off_on_speaker),
-            stringResource(R.string.loudness_off_on_speaker_subtitle),
-            listOf("loudness", "normalization", "speaker", "phone", "音量", "正規化", "スマートフォン", "スピーカー"),
-            loudnessOffOnSpeaker,
-            enabled = loudnessNormalization,
-        ) { if (loudnessNormalization) AppSettings.setLoudnessOffOnSpeaker(!loudnessOffOnSpeaker) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.automix),
-            subtitle = stringResource(if (smartFade) R.string.automix_enabled_subtitle else R.string.automix_disabled_subtitle),
-            keywords = listOf("automix", "smart fade", "mix", "オートミックス", "自動ミックス", "クロスフェード"),
-            checked = smartFade,
-            activate = { AppSettings.setSmartFadeEnabled(!smartFade) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.automix_performance),
-            subtitle = stringResource(R.string.automix_performance_subtitle),
-            keywords = listOf("automix", "performance", "cpu", "battery", "オートミックス", "パフォーマンス", "CPU", "電池"),
-            valueLabel = automixPerformance.localizedLabel(),
-            activate = { showAutomixPerformanceSheet = true },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.vocal_separation),
-            subtitle = stringResource(R.string.vocal_separation_subtitle),
-            keywords = listOf("vocal separation", "stems", "demucs", "open-unmix", "ボーカル分離", "伴奏", "ステム"),
-            checked = vocalSeparationEnabled,
-            activate = { AppSettings.setVocalSeparationEnabled(!vocalSeparationEnabled) },
-        ),
-        )
-
-    @Composable
-    fun buildSettingsSearchEntriesPart2(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(
-            stringResource(R.string.dolby_atmos),
-            stringResource(R.string.dolby_atmos_subtitle),
-            listOf("dolby", "atmos", "eac3", "ドルビー", "空間オーディオ"),
-            dolbyAtmos,
-        ) { AppSettings.setDolbyAtmos(!dolbyAtmos) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.volume_boost),
-            subtitle = stringResource(R.string.volume_boost_subtitle),
-            keywords = listOf("volume", "boost", "gain", "音量", "ブースト", "増幅"),
-            checked = volumeBoostEnabled,
-            activate = { AppSettings.setVolumeBoostEnabled(!volumeBoostEnabled) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.volume_boost),
-            subtitle = stringResource(R.string.volume_boost_subtitle),
-            keywords = listOf("volume", "boost", "gain", "dB", "音量", "ブースト", "増幅"),
-            valueLabel = stringResource(R.string.volume_boost_value, volumeBoostDb),
-            sliderValue = volumeBoostDb,
-            sliderValueRange = 0f..12f,
-            enabled = volumeBoostEnabled,
-            onSliderValueChange = AppSettings::setVolumeBoostDb,
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            stringResource(R.string.dirac_audio_eq),
-            stringResource(R.string.dirac_audio_eq_subtitle),
-            listOf("dirac", "eq", "equalizer", "ディラック", "イコライザー"),
-            diracAudioEnabled,
-        ) { AppSettings.setDiracAudioEnabled(!diracAudioEnabled) },
-        SettingsSearchEntry(
-            stringResource(R.string.autoeq_profiles),
-            stringResource(R.string.autoeq_profiles_subtitle),
-            listOf("autoeq", "headphones", "equalizer", "ヘッドホン", "自動EQ"),
-            activate = { showEqualizerSheet = true },
-        ),
-        SettingsSearchEntry(stringResource(R.string.double_tap_to_seek), stringResource(R.string.double_tap_to_seek_subtitle), listOf("seek", "double tap", "シーク", "ダブルタップ"), doubleTapToSeek) { AppSettings.setDoubleTapToSeek(!doubleTapToSeek) },
-        SettingsSearchEntry(stringResource(R.string.player_gestures_enabled), stringResource(R.string.player_gestures_enabled_subtitle), listOf("player", "gesture", "swipe", "down", "up", "プレイヤー", "ジェスチャー", "スワイプ", "上", "下"), playerGesturesEnabled) { AppSettings.setPlayerGesturesEnabled(!playerGesturesEnabled) },
-        SettingsSearchEntry(stringResource(R.string.widget_liquid_glass), stringResource(R.string.widget_liquid_glass_subtitle), listOf("widget", "liquid glass", "translucent", "ウィジェット", "すりガラス", "半透明"), widgetLiquidGlass) { AppSettings.setWidgetLiquidGlass(!widgetLiquidGlass) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_swipe_up_action),
-            subtitle = stringResource(R.string.player_swipe_up_action_subtitle),
-            keywords = listOf("player", "swipe", "lyrics", "queue", "none", "上スワイプ", "歌詞", "キュー", "何もしない"),
-            valueLabel = stringResource(when (playerSwipeUpAction) {
-                "QUEUE" -> R.string.player_swipe_up_queue
-                "NONE" -> R.string.player_swipe_up_none
-                else -> R.string.player_swipe_up_lyrics
-            }),
-            activate = {
-                val next = when (AppSettings.playerSwipeUpAction.value) {
-                    "LYRICS" -> "QUEUE"
-                    "QUEUE" -> "NONE"
-                    else -> "LYRICS"
-                }
-                AppSettings.setPlayerSwipeUpAction(next)
-            },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.seek_interval),
-            subtitle = stringResource(R.string.seek_interval_subtitle),
-            keywords = listOf("seek", "seconds", "秒", "シーク", "ダブルタップ"),
-            valueLabel = stringResource(R.string.seek_interval_value, seekIntervalSeconds),
-            sliderValue = seekIntervalSeconds.toFloat(),
-            sliderValueRange = 1f..60f,
-            sliderSteps = 58,
-            onSliderValueChange = { AppSettings.setSeekIntervalSeconds(it.roundToInt()) },
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.recent_play_threshold),
-            subtitle = stringResource(R.string.recent_play_threshold_subtitle),
-            keywords = listOf("recent", "recently played", "play count", "再生履歴", "最近再生", "再生回数", "秒"),
-            valueLabel = stringResource(R.string.recent_play_threshold_value, recentlyPlayedThresholdSeconds),
-            sliderValue = recentlyPlayedThresholdSeconds.toFloat(),
-            sliderValueRange = 0f..AppSettings.MAX_RECENT_PLAY_THRESHOLD_SECONDS.toFloat(),
-            onSliderValueChange = { AppSettings.setRecentlyPlayedThresholdSeconds(it.roundToInt()) },
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            stringResource(R.string.hide_seek_button_labels),
-            stringResource(R.string.hide_seek_button_labels_subtitle),
-            listOf("seek", "seconds", "label", "シーク", "秒数", "ラベル"),
-            hideSeekButtonLabels,
-        ) { AppSettings.setHideSeekButtonLabels(!hideSeekButtonLabels) },
-        SettingsSearchEntry(
-            stringResource(R.string.seek_button_mode),
-            stringResource(R.string.seek_button_mode_subtitle),
-            listOf("seek", "button", "15 minutes", "シーク", "ボタン"),
-            valueLabel = stringResource(when (seekButtonMode) {
-                SeekButtonMode.OFF -> R.string.seek_buttons_off
-                SeekButtonMode.ALWAYS -> R.string.seek_buttons_always
-                SeekButtonMode.LONG_TRACKS_ONLY -> R.string.seek_buttons_long_tracks
-            }),
-            activate = {
-                AppSettings.setSeekButtonMode(
-                    when (seekButtonMode) {
-                        SeekButtonMode.OFF -> SeekButtonMode.ALWAYS
-                        SeekButtonMode.ALWAYS -> SeekButtonMode.LONG_TRACKS_ONLY
-                        SeekButtonMode.LONG_TRACKS_ONLY -> SeekButtonMode.OFF
-                    },
-                )
-            },
-        ),
-        seekButtonsInsideTrackControlsSearchEntry(seekButtonsInsideTrackControls),
-        SettingsSearchEntry(
-            title = stringResource(R.string.transport_left_action),
-            subtitle = stringResource(R.string.transport_side_action_subtitle),
-            keywords = listOf("transport", "left", "shuffle", "repeat", "left button", "再生", "左", "シャッフル", "リピート", "ボタン"),
-            valueLabel = transportLeftAction.localizedLabel(),
-            activate = {
-                val next = (TransportSideAction.entries.indexOf(transportLeftAction) + 1) % TransportSideAction.entries.size
-                AppSettings.setTransportLeftAction(TransportSideAction.entries[next])
-            },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.transport_right_action),
-            subtitle = stringResource(R.string.transport_side_action_subtitle),
-            keywords = listOf("transport", "right", "shuffle", "repeat", "right button", "再生", "右", "シャッフル", "リピート", "ボタン"),
-            valueLabel = transportRightAction.localizedLabel(),
-            activate = {
-                val next = (TransportSideAction.entries.indexOf(transportRightAction) + 1) % TransportSideAction.entries.size
-                AppSettings.setTransportRightAction(TransportSideAction.entries[next])
-            },
-        ),
-        SettingsSearchEntry(
-            stringResource(R.string.speaker_playback_allowed),
-            stringResource(R.string.speaker_playback_allowed_subtitle),
-            listOf("speaker", "headphones", "bluetooth", "USB", "スピーカー", "イヤホン", "出力先", "音声出力"),
-            speakerPlaybackAllowed,
-        ) { AppSettings.setSpeakerPlaybackAllowed(!speakerPlaybackAllowed) },
-        SettingsSearchEntry(
-            stringResource(R.string.auto_play_on_headphone_connect),
-            stringResource(R.string.auto_play_on_headphone_connect_subtitle),
-            listOf("headphone", "headset", "bluetooth", "auto play", "イヤホン", "ヘッドホン", "接続", "自動再生"),
-            autoPlayOnHeadphoneConnect,
-        ) { AppSettings.setAutoPlayOnHeadphoneConnect(!autoPlayOnHeadphoneConnect) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.bluetooth_button_action),
-            subtitle = stringResource(R.string.bluetooth_button_action_subtitle),
-            keywords = listOf("bluetooth", "headphone", "button", "media key", "イヤホン", "ボタン", "再生", "次", "前"),
-            valueLabel = bluetoothButtonAction.localizedLabel(),
-            activate = {
-                val next = (BluetoothButtonAction.entries.indexOf(bluetoothButtonAction) + 1) % BluetoothButtonAction.entries.size
-                AppSettings.setBluetoothButtonAction(BluetoothButtonAction.entries[next])
-            },
-        ),
-        SettingsSearchEntry(stringResource(R.string.lyrics_furigana), stringResource(R.string.lyrics_furigana_subtitle), listOf("lyrics", "furigana", "ruby", "ふりがな", "ルビ"), showLyricsFurigana) { AppSettings.setShowLyricsFurigana(!showLyricsFurigana) },
-        SettingsSearchEntry(stringResource(R.string.smooth_character_lyrics), stringResource(R.string.smooth_character_lyrics_subtitle), listOf("lyrics", "character", "syllable", "smooth", "歌詞", "一文字", "文字単位", "滑らか"), smoothCharacterLyrics) { AppSettings.setSmoothCharacterLyrics(!smoothCharacterLyrics) },
-        SettingsSearchEntry(stringResource(R.string.lyrics_auto_fit), stringResource(R.string.lyrics_auto_fit_subtitle), listOf("lyrics", "one line", "fit", "歌詞", "一行", "文字サイズ"), autoFitOneLineLyrics) { AppSettings.setAutoFitOneLineLyrics(!autoFitOneLineLyrics) },
-        SettingsSearchEntry(stringResource(R.string.lyrics_translation_plamo), stringResource(R.string.lyrics_translation_plamo_subtitle), stringResource(R.string.lyrics_translation_plamo_search_keywords).split(' '), translateLyricsWithPlamo) { AppSettings.setTranslateLyricsWithPlamo(!translateLyricsWithPlamo) },
-        SettingsSearchEntry(stringResource(R.string.hide_lyrics_translation_progress), stringResource(R.string.hide_lyrics_translation_progress_subtitle), listOf("lyrics", "translation", "progress", "status", "歌詞", "翻訳", "進捗", "翻訳中"), hideLyricsTranslationProgress) { AppSettings.setHideLyricsTranslationProgress(!hideLyricsTranslationProgress) },
-        compactLyricsSearchSourcesSearchEntry(compactLyricsSearchSources),
-        SettingsSearchEntry(stringResource(R.string.spatial_audio), stringResource(R.string.spatial_audio_subtitle), listOf("spatial", "空間オーディオ"), spatialAudio) { AppSettings.setSpatialAudio(!spatialAudio) },
-        SettingsSearchEntry(stringResource(R.string.surround_360), stringResource(R.string.surround_360_subtitle), listOf("360", "binaural", "head tracking", "spatial audio", "surround", "ヘッドトラッキング", "バイノーラル", "サラウンド"), surround360Enabled) { AppSettings.setSurround360Enabled(!surround360Enabled) },
-        SettingsSearchEntry(stringResource(R.string.panorama_360), stringResource(R.string.panorama_360_subtitle), listOf("360", "panorama", "pinna", "room reverb", "surround", "パノラマ", "耳介", "ルームリバーブ", "サラウンド"), panorama360Enabled) { AppSettings.setPanorama360Enabled(!panorama360Enabled) },
-        SettingsSearchEntry(stringResource(R.string.stereo_width), stringResource(R.string.stereo_width_subtitle), listOf("stereo width", "width", "mid side", "stereo image", "ステレオ幅", "ステレオ", "広がり", "音場"), stereoWidthEnabled) { showEqualizerSheet = true },
-        SettingsSearchEntry(stringResource(R.string.crossfeed), stringResource(R.string.crossfeed_subtitle), listOf("crossfeed", "headphone", "stereo", "クロスフィード", "ヘッドホン", "左右", "音場"), crossfeedEnabled) { showEqualizerSheet = true },
-        SettingsSearchEntry(
-            stringResource(R.string.karaoke_center_cancellation),
-            stringResource(R.string.karaoke_center_cancellation_subtitle),
-            listOf("karaoke", "vocal reduction", "centre cancel", "center cancel", "カラオケ", "ボーカル抑制", "中央成分"),
-            karaokeCenterCancellationEnabled,
-        ) { AppSettings.setKaraokeCenterCancellationEnabled(!karaokeCenterCancellationEnabled) },
-        SettingsSearchEntry(stringResource(R.string.parametric_eq), stringResource(R.string.parametric_eq_subtitle), listOf("parametric", "equalizer", "frequency", "Q", "gain", "パラメトリック", "イコライザー", "周波数"), parametricEqEnabled) { showEqualizerSheet = true },
-        SettingsSearchEntry(stringResource(R.string.ebu_r128), stringResource(R.string.ebu_r128_search_subtitle), listOf("ebu r128", "r128", "bs.1770", "lufs", "loudness", "ラウドネス", "音量統一"), ebuR128Enabled) { showEqualizerSheet = true },
-        SettingsSearchEntry(stringResource(R.string.convolution_eq), stringResource(R.string.convolution_eq_search_subtitle), listOf("convolution", "fir", "impulse response", "FIR", "畳み込み", "インパルス応答", "音響補正"), convolutionEqEnabled) { showEqualizerSheet = true },
-        SettingsSearchEntry(stringResource(R.string.tpdf_dither), stringResource(R.string.tpdf_dither_subtitle), listOf("dither", "TPDF", "quantization", "PCM", "ディザー", "量子化", "音質"), tpdfDitherEnabled) { AppSettings.setTpdfDitherEnabled(!tpdfDitherEnabled) },
-        SettingsSearchEntry(stringResource(R.string.channel_swap), stringResource(R.string.channel_swap_subtitle), listOf("channel swap", "swap channels", "stereo", "left", "right", "左右", "チャンネル", "反転"), channelSwapEnabled) { AppSettings.setChannelSwapEnabled(!channelSwapEnabled) },
-        SettingsSearchEntry(stringResource(R.string.reverb), stringResource(R.string.reverb_subtitle), listOf("reverb", "room", "残響", "リバーブ"), reverbEnabled) { AppSettings.setReverbEnabled(!reverbEnabled) },
-        SettingsSearchEntry(stringResource(R.string.favorite_icon_star), stringResource(R.string.favorite_icon_star_subtitle), listOf("favorite", "star", "お気に入り", "星", "ハート"), favoriteUsesStar) { AppSettings.setFavoriteUsesStar(!favoriteUsesStar) },
-        SettingsSearchEntry(stringResource(R.string.hide_unknown_player_artist), stringResource(R.string.hide_unknown_player_artist_subtitle), listOf("artist", "unknown", "アーティスト", "unknown artist"), hideUnknownPlayerArtist) { AppSettings.setHideUnknownPlayerArtist(!hideUnknownPlayerArtist) },
-        SettingsSearchEntry(stringResource(R.string.hide_unknown_playlist_artist), stringResource(R.string.hide_unknown_playlist_artist_subtitle), listOf("playlist", "artist", "unknown", "プレイリスト", "アーティスト", "不明"), hideUnknownPlaylistArtist) { AppSettings.setHideUnknownPlaylistArtist(!hideUnknownPlaylistArtist) },
-        SettingsSearchEntry(stringResource(R.string.center_player_track_info), stringResource(R.string.center_player_track_info_subtitle), listOf("center", "中央", "曲情報"), centerPlayerTrackInfo) { AppSettings.setCenterPlayerTrackInfo(!centerPlayerTrackInfo) },
-        )
-
-    @Composable
-    fun buildSettingsSearchEntriesPart3(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(stringResource(R.string.player_playlist_library_icon), stringResource(R.string.player_playlist_library_icon_subtitle), listOf("playlist", "library", "プレイリスト", "ライブラリ", "icon"), useLibraryIconForPlaylistControl) { AppSettings.setUseLibraryIconForPlaylistControl(!useLibraryIconForPlaylistControl) },
-        appleMusicLyricsButtonStyleSearchEntry(appleMusicLyricsButtonStyle),
-        appleMusicChromecastButtonStyleSearchEntry(appleMusicChromecastButtonStyle),
-        appleMusicOutputDeviceButtonStyleSearchEntry(appleMusicOutputDeviceButtonStyle),
-        appleMusicQueueButtonStyleSearchEntry(appleMusicQueueButtonStyle),
-        appleMusicStyleMenusSearchEntry(appleMusicStyleMenus),
-        SettingsSearchEntry(stringResource(R.string.prevent_play_at_zero_volume), stringResource(R.string.prevent_play_at_zero_volume_subtitle), listOf("volume", "音量", "zero", "0"), preventPlayAtZeroVolume) { AppSettings.setPreventPlayAtZeroVolume(!preventPlayAtZeroVolume) },
-        SettingsSearchEntry(stringResource(R.string.pause_playback_at_zero_volume), stringResource(R.string.pause_playback_at_zero_volume_subtitle), listOf("volume", "音量", "zero", "0", "pause", "一時停止"), pausePlaybackAtZeroVolume) { AppSettings.setPausePlaybackAtZeroVolume(!pausePlaybackAtZeroVolume) },
-        bitPerfectPlaybackSearchEntry(bitPerfectMode != BitPerfectMode.OFF) { showBitPerfectModeDialog = true },
-        SettingsSearchEntry(stringResource(R.string.preload_album_art), stringResource(R.string.preload_album_art_subtitle), listOf("artwork", "album art", "preload", "先読み", "アルバムアート"), preloadAlbumArtOnStartup) { AppSettings.setPreloadAlbumArtOnStartup(!preloadAlbumArtOnStartup) },
-        SettingsSearchEntry(stringResource(R.string.persistent_local_artwork), stringResource(R.string.persistent_local_artwork_subtitle), listOf("artwork", "album art", "storage", "playlist", "full screen", "画像", "ストレージ", "プレイリスト", "全画面アート"), persistentLocalArtwork) { AppSettings.setPersistentLocalArtwork(!persistentLocalArtwork) },
-        SettingsSearchEntry(stringResource(R.string.synced_lyrics), stringResource(R.string.synced_lyrics_subtitle), listOf("lyrics", "歌詞", "同期"), syncedLyrics) { AppSettings.setSyncedLyrics(!syncedLyrics) },
-        SettingsSearchEntry(stringResource(R.string.show_lyrics_source_switcher), stringResource(R.string.show_lyrics_source_switcher_subtitle), listOf("lyrics", "source", "provider", "globe", "歌詞", "ソース", "地球儀"), showLyricsSourceSwitcher) { AppSettings.setShowLyricsSourceSwitcher(!showLyricsSourceSwitcher) },
-        lyricsEditorArtworkColorSearchEntry(),
-        SettingsSearchEntry(stringResource(R.string.lyrics_globe_opens_search), stringResource(R.string.lyrics_globe_opens_search_subtitle), listOf("lyrics", "search", "globe", "source", "歌詞", "検索", "地球儀"), lyricsGlobeOpensSearch) { AppSettings.setLyricsGlobeOpensSearch(!lyricsGlobeOpensSearch) },
-        *(if (lyricsGlobeOpensSearch) {
-            arrayOf(
-                SettingsSearchEntry(
-                    stringResource(R.string.lyrics_globe_auto_search),
-                    stringResource(R.string.lyrics_globe_auto_search_subtitle),
-                    listOf("lyrics", "search", "globe", "source", "歌詞", "検索", "地球儀", "自動"),
-                    lyricsGlobeAutoSearch,
-                ) { AppSettings.setLyricsGlobeAutoSearch(!lyricsGlobeAutoSearch) },
-            )
-        } else emptyArray<SettingsSearchEntry>()),
-        SettingsSearchEntry(stringResource(R.string.lyrics_sync_five_second_seek), stringResource(R.string.lyrics_sync_five_second_seek_subtitle), listOf("lyrics", "歌詞", "同期", "5 seconds", "5秒", "skip", "スキップ"), lyricsSyncFiveSecondSeek) { AppSettings.setLyricsSyncFiveSecondSeek(!lyricsSyncFiveSecondSeek) },
-        autoShowLyricsSearchEntry(autoShowLyricsOnPlayback),
-        SettingsSearchEntry(stringResource(R.string.blur_unfocused_lyrics), stringResource(R.string.blur_unfocused_lyrics_subtitle), listOf("lyrics", "歌詞", "blur", "ぼかし"), lyricsBlur) { AppSettings.setLyricsBlur(!lyricsBlur) },
-        SettingsSearchEntry(stringResource(R.string.auto_embed_lyrics), stringResource(R.string.auto_embed_lyrics_subtitle), listOf("lyrics", "歌詞", "embed", "埋め込み"), autoEmbedLyrics) { AppSettings.setAutoEmbedLyrics(!autoEmbedLyrics) },
-        SettingsSearchEntry(
-            stringResource(R.string.lyrics_extensions_enabled),
-            stringResource(R.string.lyrics_extensions_enabled_subtitle),
-            listOf("lyrics", "歌詞", "extension", "extensions", "script", "拡張", "スクリプト", "安全", "privacy", "supply chain"),
-            lyricsExtensionsEnabled,
-        ) { AppSettings.setLyricsExtensionsEnabled(!lyricsExtensionsEnabled) },
-        *PlayerArtworkMode.entries.map { playerArtworkModeSearchEntry(it, playerArtworkMode) }.toTypedArray(),
-        fullBleedArtworkBottomBlurSearchEntry(fullBleedArtworkBottomBlurStrengthDp),
-        SettingsSearchEntry(
-            stringResource(R.string.portrait_cover_art),
-            stringResource(R.string.portrait_cover_art_subtitle),
-            listOf("4:3", "3:4", "portrait", "cover", "artwork", "full screen", "縦長", "カバーアート", "全画面"),
-            portraitCoverArt,
-        ) { AppSettings.setPortraitCoverArt(!portraitCoverArt) },
-        SettingsSearchEntry(
-            stringResource(R.string.full_bleed_panels_square_backdrop),
-            stringResource(R.string.full_bleed_panels_square_backdrop_subtitle),
-            listOf("full screen artwork", "lyrics", "queue", "mesh gradient", "全画面アート", "歌詞", "再生キュー", "背景"),
-            fullBleedPanelsUseSquareBackdrop,
-        ) { AppSettings.setFullBleedPanelsUseSquareBackdrop(!fullBleedPanelsUseSquareBackdrop) },
-        SettingsSearchEntry(stringResource(R.string.preserve_artwork_shape_in_compact_transitions), stringResource(R.string.preserve_artwork_shape_in_compact_transitions_subtitle), listOf("artwork", "cover", "aspect ratio", "mini player", "dock", "lyrics", "アート", "カバー", "縦横比", "ミニプレーヤー", "歌詞", "遷移"), preserveArtworkShapeInCompactTransitions) { AppSettings.setPreserveArtworkShapeInCompactTransitions(!preserveArtworkShapeInCompactTransitions) },
-        SettingsSearchEntry(stringResource(R.string.keep_artwork_full_size_paused), stringResource(R.string.keep_artwork_full_size_paused_subtitle), listOf("artwork", "cover", "paused", "停止中", "アート"), keepArtworkFullSizeWhenPaused) { AppSettings.setKeepArtworkFullSizeWhenPaused(!keepArtworkFullSizeWhenPaused) },
-        SettingsSearchEntry(stringResource(R.string.reduce_animation), stringResource(R.string.reduce_animation_subtitle), listOf("animation", "reduce", "アニメーション"), reduceAnimation) { AppSettings.setReduceAnimation(!reduceAnimation) },
-        SettingsSearchEntry(stringResource(R.string.player_artwork_transition), stringResource(R.string.player_artwork_transition_subtitle), listOf("player", "artwork", "cover", "lyrics", "animation", "transition", "プレイヤー", "アート", "歌詞", "遷移", "アニメーション"), playerArtworkTransition) { AppSettings.setPlayerArtworkTransition(!playerArtworkTransition) },
-        nowPlayingSkinSearchEntry(nowPlayingSkin, nowPlayingSkinLabel),
-        SettingsSearchEntry(stringResource(R.string.player_play_pause_animation), stringResource(R.string.player_play_pause_animation_subtitle), listOf("player", "play", "pause", "animation", "motion", "再生", "一時停止", "アニメーション"), playerPlayPauseAnimation) { AppSettings.setPlayerPlayPauseAnimation(!playerPlayPauseAnimation) },
-        SettingsSearchEntry(stringResource(R.string.player_skip_animations), stringResource(R.string.player_skip_animations_subtitle), listOf("player", "next", "previous", "skip", "animation", "motion", "次へ", "前へ", "アニメーション"), playerSkipAnimations) { AppSettings.setPlayerSkipAnimations(!playerSkipAnimations) },
-        SettingsSearchEntry(stringResource(R.string.repeat_button_reference_icon), stringResource(R.string.repeat_button_reference_icon_subtitle), listOf("repeat", "icon", "design", "Tinque", "Apple Music", "リピート", "アイコン", "デザイン"), repeatButtonUsesReferenceIcon) { AppSettings.setRepeatButtonUsesReferenceIcon(!repeatButtonUsesReferenceIcon) },
-        SettingsSearchEntry(stringResource(R.string.player_skip_buttons_match_mini_player), stringResource(R.string.player_skip_buttons_match_mini_player_subtitle), listOf("player", "mini player", "previous", "next", "skip", "icon", "プレイヤー", "ミニプレイヤー", "前の曲", "次の曲", "アイコン"), playerSkipButtonsMatchMiniPlayer) { AppSettings.setPlayerSkipButtonsMatchMiniPlayer(!playerSkipButtonsMatchMiniPlayer) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.pill_motion_style),
-            subtitle = stringResource(R.string.pill_motion_style_subtitle),
-            keywords = listOf("tab", "pill", "motion", "speed", "animation", "タブ", "ピル", "モーション", "速度"),
-            valueLabel = pillMotionStyle.localizedLabel(),
-        ) {
-            val next = (PillMotionStyle.entries.indexOf(pillMotionStyle) + 1) % PillMotionStyle.entries.size
-            AppSettings.setPillMotionStyle(PillMotionStyle.entries[next])
-        },
-        SettingsSearchEntry(stringResource(R.string.reduce_dynamic_blur), stringResource(R.string.reduce_dynamic_blur_subtitle), listOf("blur", "ぼかし", "performance", "動的"), reduceDynamicBlur) { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
-        SettingsSearchEntry(stringResource(R.string.classic_nav_bar), stringResource(R.string.classic_nav_bar_subtitle), listOf("navigation", "nav bar", "ナビゲーション", "classic"), classicNavBar) { AppSettings.setClassicNavBar(!classicNavBar) },
-        SettingsSearchEntry(stringResource(R.string.navigation_bar_matches_mini_player_color), stringResource(R.string.navigation_bar_matches_mini_player_color_subtitle), listOf("navigation", "tab bar", "mini player", "artwork", "color", "タブバー", "ミニプレイヤー", "アルバムアート", "色"), navigationBarMatchesMiniPlayerColor) { AppSettings.setNavigationBarMatchesMiniPlayerColor(!navigationBarMatchesMiniPlayerColor) },
-        )
-
-    @Composable
-    fun buildSettingsSearchEntriesPart4(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(stringResource(R.string.main_navigation_popup), stringResource(R.string.main_navigation_popup_subtitle), listOf("navigation", "tabs", "popup", "menu", "bottom bar", "ナビゲーション", "タブ", "ポップアップ", "メニュー"), mainNavigationTabsPopup) { AppSettings.setMainNavigationTabsPopup(!mainNavigationTabsPopup) },
-        SettingsSearchEntry(stringResource(R.string.settings_top_bar_more_icon), stringResource(R.string.settings_top_bar_more_icon_subtitle), listOf("settings", "gear", "ellipsis", "more", "歯車", "設定", "三点", "︙"), settingsTopBarUsesMoreIcon) { AppSettings.setSettingsTopBarUsesMoreIcon(!settingsTopBarUsesMoreIcon) },
-        rootTabLargeHeaderSearchEntry(),
-        rootTabLabelsEnglishSearchEntry(),
-        homeTabTitleModeSearchEntry(homeTabTitleMode) { showHomeTabTitleModeDialog = true },
-        SettingsSearchEntry(stringResource(R.string.root_tab_floating_settings_only), stringResource(R.string.root_tab_floating_settings_only_subtitle), listOf("settings", "floating", "top bar", "header", "title", "gear", "上部バー", "設定アイコン", "フローティング"), rootTabFloatingSettingsOnly) { AppSettings.setRootTabFloatingSettingsOnly(!rootTabFloatingSettingsOnly) },
-        hideSettingsIconOnScrollSearchEntry(hideSettingsIconOnScroll),
-        SettingsSearchEntry(stringResource(R.string.hide_nav_bar_labels), stringResource(R.string.hide_nav_bar_labels_subtitle), listOf("navigation", "nav bar", "label", "ラベル", "ナビゲーション"), hideNavBarLabels) { AppSettings.setHideNavigationBarLabels(!hideNavBarLabels) },
-        SettingsSearchEntry(stringResource(R.string.legacy_mesh_gradient), stringResource(R.string.legacy_mesh_gradient_subtitle), listOf("theme", "gradient", "テーマ", "グラデーション"), legacyMeshGradient) { AppSettings.setLegacyMeshGradient(!legacyMeshGradient) },
-        SettingsSearchEntry(
-            stringResource(R.string.match_button_accent_to_artwork),
-            stringResource(R.string.match_button_accent_to_artwork_subtitle),
-            listOf("artwork", "button", "accent", "color", "アートワーク", "ボタン", "アクセント色"),
-            matchButtonAccentToArtwork,
-        ) { AppSettings.setMatchButtonAccentToArtwork(!matchButtonAccentToArtwork) },
-        SettingsSearchEntry(
-            stringResource(R.string.mini_player_artwork_color),
-            stringResource(R.string.mini_player_artwork_color_subtitle),
-            listOf("mini player", "album art", "color", "ミニプレイヤー", "アルバムアート", "色"),
-            miniPlayerArtworkColor,
-        ) { AppSettings.setMiniPlayerArtworkColor(!miniPlayerArtworkColor) },
-        SettingsSearchEntry(
-            stringResource(R.string.mini_player_artwork_outline),
-            stringResource(R.string.mini_player_artwork_outline_subtitle),
-            listOf("mini player", "outline", "border", "edge", "album art", "ミニプレイヤー", "枠線", "縁", "アートワーク"),
-            miniPlayerArtworkOutline,
-        ) { AppSettings.setMiniPlayerArtworkOutline(!miniPlayerArtworkOutline) },
-        SettingsSearchEntry(
-            stringResource(R.string.mini_player_previous_button),
-            stringResource(R.string.mini_player_previous_button_subtitle),
-            listOf("mini player", "previous", "back", "skip previous", "ミニプレイヤー", "前の曲", "前へ"),
-            miniPlayerPreviousButton,
-        ) { AppSettings.setMiniPlayerPreviousButton(!miniPlayerPreviousButton) },
-        SettingsSearchEntry(
-            stringResource(R.string.mini_player_double_arrow_skip_buttons),
-            stringResource(R.string.mini_player_double_arrow_skip_buttons_subtitle),
-            listOf("mini player", "previous", "next", "skip", "double arrow", "ミニプレイヤー", "前の曲", "次の曲", "二重矢印", "アイコン"),
-            miniPlayerUseDoubleArrowSkipButtons,
-        ) { AppSettings.setMiniPlayerUseDoubleArrowSkipButtons(!miniPlayerUseDoubleArrowSkipButtons) },
-        SettingsSearchEntry(
-            stringResource(R.string.mini_player_swipe_changes_track),
-            stringResource(R.string.mini_player_swipe_changes_track_subtitle),
-            listOf("mini player", "swipe", "gesture", "previous", "next", "ミニプレイヤー", "スワイプ", "ジェスチャー", "前の曲", "次の曲"),
-            miniPlayerSwipeChangesTrack,
-        ) { AppSettings.setMiniPlayerSwipeChangesTrack(!miniPlayerSwipeChangesTrack) },
-        SettingsSearchEntry(
-            stringResource(R.string.mini_player_swipe_up_expands),
-            stringResource(R.string.mini_player_swipe_up_expands_subtitle),
-            listOf("mini player", "swipe up", "expand", "open player", "ミニプレイヤー", "上スワイプ", "プレイヤーを開く"),
-            miniPlayerSwipeUpExpands,
-        ) { AppSettings.setMiniPlayerSwipeUpExpands(!miniPlayerSwipeUpExpands) },
-        miniPlayerSwipeDownDismissSearchEntry(),
-        SettingsSearchEntry(
-            stringResource(R.string.playlist_track_menu_artwork_color),
-            stringResource(R.string.playlist_track_menu_artwork_color_subtitle),
-            listOf("playlist", "track menu", "grid menu", "tag editor", "bulk tag", "selected songs", "artwork", "color", "プレイリスト", "曲メニュー", "グリッド", "タグ編集", "一括タグ編集", "選択した曲", "アートワーク", "色"),
-            playlistTrackMenuUsesArtworkColor,
-        ) { AppSettings.setPlaylistTrackMenuUsesArtworkColor(!playlistTrackMenuUsesArtworkColor) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_title_font_size),
-            subtitle = stringResource(R.string.player_title_font_size_subtitle),
-            keywords = listOf("player", "title", "font", "size", "プレーヤー", "曲名", "文字", "大きさ"),
-            valueLabel = stringResource(R.string.player_font_size_value, playerTitleFontSizeSp.roundToInt()),
-            sliderValue = playerTitleFontSizeSp,
-            sliderValueRange = 12f..36f,
-            sliderSteps = 23,
-            onSliderValueChange = AppSettings::setPlayerTitleFontSizeSp,
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_artist_font_size),
-            subtitle = stringResource(R.string.player_artist_font_size_subtitle),
-            keywords = listOf("player", "artist", "font", "size", "プレーヤー", "アーティスト", "文字", "大きさ"),
-            valueLabel = stringResource(R.string.player_font_size_value, playerArtistFontSizeSp.roundToInt()),
-            sliderValue = playerArtistFontSizeSp,
-            sliderValueRange = 12f..36f,
-            sliderSteps = 23,
-            onSliderValueChange = AppSettings::setPlayerArtistFontSizeSp,
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_play_pause_icon_size),
-            subtitle = stringResource(R.string.player_play_pause_icon_size_subtitle),
-            keywords = listOf("player", "play", "pause", "icon", "size", "再生", "一時停止", "アイコン", "大きさ"),
-            valueLabel = stringResource(R.string.player_icon_size_value, playerPlayPauseIconSizeDp.roundToInt()),
-            sliderValue = playerPlayPauseIconSizeDp,
-            sliderValueRange = 40f..78f,
-            sliderSteps = 37,
-            onSliderValueChange = AppSettings::setPlayerPlayPauseIconSizeDp,
-            activate = {},
-        ),
-        playerQueueRainbowBackdropSearchEntry(playerQueueRainbowBackdrop),
-        SettingsSearchEntry(
-            title = stringResource(R.string.collection_queue_rainbow_backdrop),
-            subtitle = stringResource(R.string.collection_queue_rainbow_backdrop_subtitle),
-            keywords = listOf("playlist", "album", "artist", "collection", "background", "gradient", "rainbow", "プレイリスト", "アルバム", "アーティスト", "曲一覧", "背景", "グラデーション", "虹"),
-            enabled = collectionQueueRainbowBackdrop,
-        ) { AppSettings.setCollectionQueueRainbowBackdrop(!collectionQueueRainbowBackdrop) },
-        *playerControlLayoutSearchEntries(
+    val settingsSearchExtras = object {
+        val hideQueueManagerTitle = hideQueueManagerTitleSearchEntry(hideQueueManagerTitle)
+        val playerDetailsMenuGlass = playerDetailsMenuGlassSearchEntry()
+        val hideStatusBarInLibraryPlaylists = hideStatusBarInLibraryPlaylistsSearchEntry(hideStatusBarInLibraryPlaylists)
+        val instantStatusBarOnPlayerClose = instantStatusBarOnPlayerCloseSearchEntry(instantStatusBarOnPlayerClose)
+        val hideRadioTopLabels = hideRadioTopLabelsSearchEntry(hideRadioTopLabels)
+        val seekButtonsInsideTrackControls = seekButtonsInsideTrackControlsSearchEntry(seekButtonsInsideTrackControls)
+        val compactLyricsSearchSources = compactLyricsSearchSourcesSearchEntry(compactLyricsSearchSources)
+        val appleMusicLyricsButtonStyle = appleMusicLyricsButtonStyleSearchEntry(appleMusicLyricsButtonStyle)
+        val appleMusicChromecastButtonStyle = appleMusicChromecastButtonStyleSearchEntry(appleMusicChromecastButtonStyle)
+        val appleMusicOutputDeviceButtonStyle = appleMusicOutputDeviceButtonStyleSearchEntry(appleMusicOutputDeviceButtonStyle)
+        val appleMusicQueueButtonStyle = appleMusicQueueButtonStyleSearchEntry(appleMusicQueueButtonStyle)
+        val appleMusicStyleMenus = appleMusicStyleMenusSearchEntry(appleMusicStyleMenus)
+        val bitPerfectPlayback = bitPerfectPlaybackSearchEntry(bitPerfectMode != BitPerfectMode.OFF) { showBitPerfectModeDialog = true }
+        val lyricsEditorArtworkColor = lyricsEditorArtworkColorSearchEntry()
+        val autoShowLyrics = autoShowLyricsSearchEntry(autoShowLyricsOnPlayback)
+        val playerArtworkModes = PlayerArtworkMode.entries.map { playerArtworkModeSearchEntry(it, playerArtworkMode) }.toTypedArray()
+        val fullBleedArtworkBottomBlur = fullBleedArtworkBottomBlurSearchEntry(fullBleedArtworkBottomBlurStrengthDp)
+        val rootTabLargeHeader = rootTabLargeHeaderSearchEntry()
+        val rootTabLabelsEnglish = rootTabLabelsEnglishSearchEntry()
+        val homeTabTitleMode = homeTabTitleModeSearchEntry(homeTabTitleMode) { showHomeTabTitleModeDialog = true }
+        val hideSettingsIconOnScroll = hideSettingsIconOnScrollSearchEntry(hideSettingsIconOnScroll)
+        val miniPlayerSwipeDownDismiss = miniPlayerSwipeDownDismissSearchEntry()
+        val playerQueueRainbowBackdrop = playerQueueRainbowBackdropSearchEntry(playerQueueRainbowBackdrop)
+        val playerControlLayout = playerControlLayoutSearchEntries(
             sideControlScale = playerSideControlScale,
             outerActionControlScale = playerOuterActionControlScale,
             playPauseCornerRadiusPercent = playerPlayPauseCornerRadiusPercent,
             transportSpacingDp = playerTransportButtonSpacingDp,
             actionSpacingDp = playerActionButtonSpacingDp,
-        ).toTypedArray(),
-        SettingsSearchEntry(
-            stringResource(R.string.show_player_top_grabber),
-            stringResource(R.string.show_player_top_grabber_subtitle),
-            listOf("player", "grabber", "handle", "line", "プレーヤー", "上部", "線", "バー"),
-            showPlayerTopGrabber,
-        ) { AppSettings.setShowPlayerTopGrabber(!showPlayerTopGrabber) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.local_music_minimum_duration),
-            subtitle = stringResource(R.string.local_music_minimum_duration_subtitle),
-            keywords = listOf("filter", "audio", "music", "duration", "seconds", "clip", "音楽", "フィルター", "秒数", "時間", "音声"),
-            valueLabel = stringResource(R.string.local_music_minimum_duration_value, localMusicMinimumDurationSeconds),
-            sliderValue = localMusicMinimumDurationSeconds.toFloat(),
-            sliderValueRange = AppSettings.MIN_LOCAL_MUSIC_DURATION_SECONDS.toFloat()..AppSettings.MAX_LOCAL_MUSIC_DURATION_SECONDS.toFloat(),
-            sliderSteps = 59,
-            onSliderValueChange = { AppSettings.setLocalMusicMinimumDurationSeconds(it.roundToInt()) },
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            stringResource(R.string.keep_wav_when_filtering_non_music),
-            stringResource(R.string.keep_wav_when_filtering_non_music_subtitle),
-            listOf("filter", "audio", "music", "wav", "音楽", "フィルター", "音声", "WAV"),
-            keepWavWhenFilteringNonMusicAudio,
-        ) { AppSettings.setKeepWavWhenFilteringNonMusicAudio(!keepWavWhenFilteringNonMusicAudio) },
-        SettingsSearchEntry(
-            stringResource(R.string.auto_fit_library_playlist_names),
-            stringResource(R.string.auto_fit_library_playlist_names_subtitle),
-            listOf("library", "playlist", "name", "text size", "ライブラリ", "プレイリスト", "名前", "文字", "縮小"),
-            autoFitLibraryPlaylistNames,
-        ) { AppSettings.setAutoFitLibraryPlaylistNames(!autoFitLibraryPlaylistNames) },
-        SettingsSearchEntry(
-            stringResource(R.string.playlist_detail_title_no_wrap),
-            stringResource(R.string.playlist_detail_title_no_wrap_subtitle),
-            listOf("playlist", "title", "wrap", "line break", "プレイリスト", "タイトル", "改行", "折り返し"),
-            playlistDetailTitleNoWrap,
-        ) { AppSettings.setPlaylistDetailTitleNoWrap(!playlistDetailTitleNoWrap) },
-        SettingsSearchEntry(
-            stringResource(R.string.playlist_detail_use_custom_logo),
-            stringResource(R.string.playlist_detail_use_custom_logo_subtitle),
-            listOf("playlist", "logo", "title", "detail", "プレイリスト", "ロゴ", "タイトル", "詳細画面"),
-            playlistDetailUseCustomLogo,
-        ) { AppSettings.setPlaylistDetailUseCustomLogo(!playlistDetailUseCustomLogo) },
-        SettingsSearchEntry(
-            stringResource(R.string.auto_enlarge_playlist_detail_logo),
-            stringResource(R.string.auto_enlarge_playlist_detail_logo_subtitle),
-            listOf("playlist", "logo", "resize", "enlarge", "プレイリスト", "ロゴ", "拡大", "自動調整"),
-            autoEnlargePlaylistDetailLogo,
-        ) { AppSettings.setAutoEnlargePlaylistDetailLogo(!autoEnlargePlaylistDetailLogo) },
-        SettingsSearchEntry(stringResource(R.string.filter_non_music_audio), stringResource(R.string.filter_non_music_audio_subtitle), listOf("filter", "audio", "music", "音楽", "フィルター"), filterNonMusicAudio) { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
-        SettingsSearchEntry(stringResource(R.string.playlist_song_artwork), stringResource(R.string.playlist_song_artwork_subtitle), listOf("playlist", "artwork", "プレイリスト", "アルバムアート"), showPlaylistSongArtwork) { AppSettings.setShowPlaylistSongArtwork(!showPlaylistSongArtwork) },
-        SettingsSearchEntry(stringResource(R.string.refresh_playlist_tags_on_pull), stringResource(R.string.refresh_playlist_tags_on_pull_subtitle), listOf("playlist", "refresh", "metadata", "tags", "artist", "title", "プレイリスト", "更新", "タグ", "アーティスト", "曲名"), refreshPlaylistTagsOnPull) { AppSettings.setRefreshPlaylistTagsOnPull(!refreshPlaylistTagsOnPull) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.playlist_refresh_indicator_style),
-            subtitle = stringResource(R.string.playlist_refresh_indicator_style_subtitle),
-            keywords = listOf("playlist", "refresh", "indicator", "spinner", "color", "opacity", "hide", "プレイリスト", "更新", "インジケーター", "色", "透明", "非表示"),
-            valueLabel = stringResource(
-                when (playlistRefreshIndicatorStyle) {
-                    PlaylistRefreshIndicatorStyle.ORIGINAL -> R.string.playlist_refresh_indicator_original
-                    PlaylistRefreshIndicatorStyle.SEMI_TRANSPARENT -> R.string.playlist_refresh_indicator_semi_transparent
-                    PlaylistRefreshIndicatorStyle.HIDDEN -> R.string.playlist_refresh_indicator_hidden
-                },
-            ),
-            activate = { showPlaylistRefreshIndicatorStyleDialog = true },
-        ),
-        hideCollectionPlayLabelSearchEntry(hidePlaylistPlayButtonLabel),
-        hideLibraryNewPlaylistTapLabelSearchEntry(hideLibraryNewPlaylistTapLabel),
-        frostedLibraryNewPlaylistMenuSearchEntry(),
-        frostedLibraryOverflowMenuSearchEntry(),
-        addToPlaylistMenuArtworkColorSearchEntry(),
-        showSongRecognitionIconSearchEntry(),
-        SettingsSearchEntry(
-            stringResource(R.string.collection_song_artwork),
-            stringResource(R.string.collection_song_artwork_subtitle),
-            listOf("album", "artist", "album artist", "artwork", "アルバム", "アーティスト", "アルバムアーティスト", "アートワーク"),
-            showCollectionSongArtwork,
-        ) { AppSettings.setShowCollectionSongArtwork(!showCollectionSongArtwork) },
-        )
-
-    @Composable
-    fun buildSettingsSearchEntriesPart5(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(
-            stringResource(R.string.local_search_collection_song_artwork),
-            stringResource(R.string.local_search_collection_song_artwork_subtitle),
-            listOf("search", "this device", "artist", "album", "artwork", "検索", "この端末", "アーティスト", "アルバム", "画像", "曲番号"),
-            localSearchCollectionSongArtwork,
-        ) { AppSettings.setLocalSearchCollectionSongArtwork(!localSearchCollectionSongArtwork) },
-        SettingsSearchEntry(
-            stringResource(R.string.hide_local_quick_search),
-            stringResource(R.string.hide_local_quick_search_subtitle),
-            listOf("quick search", "search box", "search field", "songs", "albums", "artists", "playlists", "クイック検索", "検索欄", "検索ボックス", "曲", "アルバム", "アーティスト", "プレイリスト"),
-            hideLocalQuickSearch,
-        ) { AppSettings.setHideLocalQuickSearch(!hideLocalQuickSearch) },
-        SettingsSearchEntry(
-            stringResource(R.string.local_search_full_screen_artwork),
-            stringResource(R.string.local_search_full_screen_artwork_subtitle),
-            listOf("search", "this device", "artist", "album", "full screen", "検索", "この端末", "アーティスト", "アルバム", "全画面アート"),
-            localSearchFullScreenArtwork,
-        ) { AppSettings.setLocalSearchFullScreenArtwork(!localSearchFullScreenArtwork) },
-        SettingsSearchEntry(stringResource(R.string.keep_collection_artwork_aspect_ratio), stringResource(R.string.keep_collection_artwork_aspect_ratio_subtitle), listOf("playlist", "album", "artwork", "aspect ratio", "cover", "プレイリスト", "アルバム", "アート", "縦横比"), keepCollectionArtworkAspectRatio) { AppSettings.setKeepCollectionArtworkAspectRatio(!keepCollectionArtworkAspectRatio) },
-        SettingsSearchEntry(stringResource(R.string.localize_library_collection_count), stringResource(R.string.localize_library_collection_count_subtitle), listOf("library", "collections", "count", "language", "ライブラリ", "コレクション", "件数", "日本語"), localizeLibraryCollectionCount) { AppSettings.setLocalizeLibraryCollectionCount(!localizeLibraryCollectionCount) },
-        SettingsSearchEntry(stringResource(R.string.artist_slash_separators), stringResource(R.string.artist_slash_separators_subtitle), listOf("artist", "split", "slash", "アーティスト", "区切り", "スラッシュ", "/", "／"), artistSlashSeparators) { AppSettings.setArtistSlashSeparators(!artistSlashSeparators) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.artist_slash_exceptions_title),
-            subtitle = stringResource(R.string.artist_slash_exceptions_subtitle),
-            keywords = listOf("artist", "slash", "exception", "22/7", "アイドル", "スラッシュ", "除外", "例外"),
-            valueLabel = artistSlashSeparatorExceptions.size.toString(),
-            activate = { showArtistSlashSeparatorExceptionsDialog = true },
-        ),
-        localizeLibraryAllLabelSearchEntry(localizeLibraryAllLabel),
-        )
-
-    @Composable
-    fun buildPreviouslyUnindexedPlaybackSearchEntries(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(
-            title = stringResource(R.string.weighted_shuffle),
-            subtitle = stringResource(R.string.weighted_shuffle_subtitle),
-            keywords = listOf("shuffle", "play history", "play count", "random", "シャッフル", "再生履歴", "再生回数", "加重"),
-            checked = weightedShuffleEnabled,
-            activate = { AppSettings.setWeightedShuffleEnabled(!weightedShuffleEnabled) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.external_media_control),
-            subtitle = stringResource(R.string.external_media_control_subtitle),
-            keywords = listOf("notification access", "other player", "external app", "media control", "通知アクセス", "他のプレイヤー", "外部アプリ", "メディア操作"),
-            checked = externalMediaAccessActive,
-            activate = {
-                if (externalMediaAccessActive) onOpenServices()
-                else setExternalMediaControlWithPermission(true)
-            },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.spotify_integration),
-            subtitle = stringResource(R.string.spotify_integration_subtitle),
-            keywords = listOf("spotify", "premium", "developer dashboard", "official app", "account", "Spotify Premium", "連携", "アカウント"),
-            checked = spotifyIntegrationEnabled,
-            activate = {
-                if (spotifyIntegrationEnabled) onOpenServices()
-                else setSpotifyIntegrationWithSetup(true)
-            },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.connect_to_pc),
-            subtitle = stringResource(R.string.connect_subtitle),
-            keywords = listOf("pc", "computer", "desktop", "connect", "remote playback", "パソコン", "PC", "接続", "リモート再生"),
-            activate = onOpenConnect,
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.output_precision),
-            subtitle = "${outputStatus.sink} · ${outputStatus.deviceName} · ${AudioOutputStatus.encodingLabel(outputStatus)}",
-            keywords = listOf("PCM", "output format", "bit depth", "sample format", "audio output", "出力形式", "ビット深度", "PCM出力"),
-            valueLabel = outputPcmMode.label,
-            activate = {
-                val modes = OutputPcmMode.entries
-                AppSettings.setOutputPcmMode(modes[(modes.indexOf(outputPcmMode) + 1) % modes.size])
-            },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.audio_focus_level),
-            subtitle = stringResource(R.string.audio_focus_level_subtitle),
-            keywords = listOf("audio focus", "ducking", "other apps", "音声フォーカス", "他のアプリ", "音量低下"),
-            valueLabel = audioFocusLevel.toString(),
-            sliderValue = audioFocusLevel.toFloat(),
-            sliderValueRange = 0f..4f,
-            sliderSteps = 3,
-            onSliderValueChange = { AppSettings.setAudioFocusLevel(it.roundToInt()) },
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.restart_queue_when_ended),
-            subtitle = stringResource(R.string.restart_queue_when_ended_subtitle),
-            keywords = listOf("queue", "restart", "end of queue", "再生キュー", "最後", "最初から"),
-            checked = restartQueueWhenEnded,
-            activate = { AppSettings.setRestartQueueWhenEnded(!restartQueueWhenEnded) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.advance_queue_when_repeat_off),
-            subtitle = stringResource(R.string.advance_queue_when_repeat_off_subtitle),
-            keywords = listOf("queue", "next track", "repeat off", "再生キュー", "次の曲", "リピート", "オフ"),
-            checked = advanceQueueWhenRepeatOff,
-            activate = { AppSettings.setAdvanceQueueWhenRepeatOff(!advanceQueueWhenRepeatOff) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.dont_repeat_songs),
-            subtitle = stringResource(R.string.dont_repeat_songs_subtitle),
-            keywords = listOf("repeat", "radio", "suggestions", "same song", "リピート", "ラジオ", "同じ曲", "重複"),
-            checked = dontRepeatSuggestions,
-            activate = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.play_next_on_swipe),
-            subtitle = stringResource(if (swipeToPlayNext) R.string.swipe_plays_next else R.string.swipe_adds_to_queue),
-            keywords = listOf("swipe", "play next", "queue", "スワイプ", "次に再生", "キュー"),
-            checked = swipeToPlayNext,
-            activate = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.media_control_secondary_action),
-            subtitle = stringResource(R.string.media_control_secondary_action_subtitle),
-            keywords = listOf("notification", "media controls", "shuffle", "queue", "通知", "メディア操作", "シャッフル", "キュー"),
-            valueLabel = mediaControlSecondaryAction.localizedLabel(),
-            activate = { showMediaControlActionPicker = true },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.media_control_favorite_star),
-            subtitle = stringResource(R.string.media_control_favorite_star_subtitle),
-            keywords = listOf("notification", "media controls", "favorite", "star", "通知", "メディア操作", "お気に入り", "星"),
-            checked = mediaControlFavoriteUsesStar,
-            activate = { AppSettings.setMediaControlFavoriteUsesStar(!mediaControlFavoriteUsesStar) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.hide_media_control_custom_actions),
-            subtitle = stringResource(R.string.hide_media_control_custom_actions_subtitle),
-            keywords = listOf("notification", "media controls", "custom action", "buttons", "通知", "メディア操作", "ボタン", "非表示"),
-            checked = hideMediaControlCustomActions,
-            activate = { AppSettings.setHideMediaControlCustomActions(!hideMediaControlCustomActions) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.hide_volume_bar),
-            subtitle = stringResource(R.string.hide_volume_bar_subtitle),
-            keywords = listOf("player", "volume", "slider", "プレイヤー", "音量", "バー", "スライダー"),
-            checked = hideVolumeBar,
-            activate = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.hide_radio_playback_bar),
-            subtitle = stringResource(R.string.hide_radio_playback_bar_subtitle),
-            keywords = listOf("radio", "playback", "player", "ラジオ", "再生バー", "プレイヤー"),
-            checked = hideRadioPlaybackBar,
-            activate = { AppSettings.setHideRadioPlaybackBar(!hideRadioPlaybackBar) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.stop_music_on_close),
-            subtitle = stringResource(R.string.stop_music_on_close_subtitle),
-            keywords = listOf("stop playback", "close app", "exit", "task removed", "終了", "アプリを閉じる", "再生停止"),
-            checked = stopOnTaskRemoved,
-            activate = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.work_out_genres),
-            subtitle = stringResource(if (replayGenres) R.string.replay_genres_enabled_subtitle else R.string.replay_genres_disabled_subtitle),
-            keywords = listOf("replay", "genres", "genre tab", "再生まとめ", "ジャンル", "タブ"),
-            checked = replayGenres,
-            activate = { AppSettings.setReplayGenres(!replayGenres) },
-        ),
-    )
-
-    @Composable
-    fun buildPreviouslyUnindexedPlayerAndLyricsSearchEntries(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(
-            title = stringResource(R.string.artwork_tap_opens_lyrics),
-            subtitle = stringResource(R.string.artwork_tap_opens_lyrics_subtitle),
-            keywords = listOf("player", "artwork", "tap", "lyrics", "プレイヤー", "アートワーク", "タップ", "歌詞"),
-            checked = artworkTapOpensLyrics,
-            activate = { AppSettings.setArtworkTapOpensLyrics(!artworkTapOpensLyrics) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.lyrics_font_size),
-            subtitle = stringResource(R.string.lyrics_font_size_value, (lyricsFontScale * 100f).roundToInt()),
-            keywords = listOf("lyrics", "font", "size", "scale", "歌詞", "文字", "サイズ", "大きさ"),
-            valueLabel = stringResource(R.string.lyrics_font_size_value, (lyricsFontScale * 100f).roundToInt()),
-            sliderValue = lyricsFontScale,
-            sliderValueRange = 0.6f..1.6f,
-            sliderSteps = 19,
-            onSliderValueChange = AppSettings::setLyricsFontScale,
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.lyrics_text_alignment),
-            subtitle = stringResource(R.string.lyrics_display),
-            keywords = listOf("lyrics", "alignment", "left", "center", "right", "歌詞", "配置", "左揃え", "中央揃え", "右揃え"),
-            valueLabel = stringResource(
-                when (lyricsTextAlignment) {
-                    LyricsTextAlignment.LEFT -> R.string.lyrics_align_left
-                    LyricsTextAlignment.CENTER -> R.string.lyrics_align_center
-                    LyricsTextAlignment.RIGHT -> R.string.lyrics_align_right
-                },
-            ),
-            activate = {
-                val alignments = LyricsTextAlignment.entries
-                AppSettings.setLyricsTextAlignment(alignments[(alignments.indexOf(lyricsTextAlignment) + 1) % alignments.size])
-            },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_quick_action_size),
-            subtitle = stringResource(R.string.player_quick_action_size_subtitle),
-            keywords = listOf("player", "quick action", "size", "プレイヤー", "クイック操作", "サイズ"),
-            valueLabel = "${(playerQuickActionScale * 100f).roundToInt()}%",
-            sliderValue = playerQuickActionScale,
-            sliderValueRange = 0.7f..1.6f,
-            sliderSteps = 8,
-            onSliderValueChange = AppSettings::setPlayerQuickActionScale,
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_quick_action_glass),
-            subtitle = stringResource(R.string.player_quick_action_glass_subtitle),
-            keywords = listOf("player", "quick action", "liquid glass", "プレイヤー", "クイック操作", "ガラス"),
-            checked = playerQuickActionGlass,
-            activate = { AppSettings.setPlayerQuickActionLiquidGlass(!playerQuickActionGlass) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.hide_player_quick_action_circles),
-            subtitle = stringResource(R.string.hide_player_quick_action_circles_subtitle),
-            keywords = listOf("player", "quick action", "circle", "highlight", "プレイヤー", "クイックアクション", "円", "丸"),
-            checked = hidePlayerQuickActionCircles,
-            activate = { AppSettings.setHidePlayerQuickActionCircles(!hidePlayerQuickActionCircles) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.hide_player_control_highlight_circles),
-            subtitle = stringResource(R.string.hide_player_control_highlight_circles_subtitle),
-            keywords = listOf("player", "controls", "highlight", "circle", "buttons", "プレイヤー", "操作ボタン", "選択", "円"),
-            checked = hidePlayerControlHighlightCircles,
-            activate = { AppSettings.setHidePlayerControlHighlightCircles(!hidePlayerControlHighlightCircles) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_details_vertical_menu),
-            subtitle = stringResource(R.string.player_details_vertical_menu_subtitle),
-            keywords = listOf("player", "details", "menu", "vertical", "ellipsis", "プレイヤー", "詳細", "メニュー", "縦", "︙"),
-            checked = playerDetailsVerticalMenu,
-            activate = { AppSettings.setPlayerDetailsVerticalMenu(!playerDetailsVerticalMenu) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_seek_bar_thickness),
-            subtitle = stringResource(R.string.player_bar_thickness_subtitle),
-            keywords = listOf("player", "seek", "progress", "bar", "thickness", "プレイヤー", "シーク", "再生位置", "太さ"),
-            valueLabel = stringResource(R.string.player_bar_thickness_value, playerSeekBarThicknessDp),
-            sliderValue = playerSeekBarThicknessDp.toFloat(),
-            sliderValueRange = 2f..14f,
-            sliderSteps = 11,
-            onSliderValueChange = { AppSettings.setPlayerSeekBarThicknessDp(it.roundToInt()) },
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.player_volume_bar_thickness),
-            subtitle = stringResource(R.string.player_bar_thickness_subtitle),
-            keywords = listOf("player", "volume", "bar", "thickness", "プレイヤー", "音量", "太さ"),
-            valueLabel = stringResource(R.string.player_bar_thickness_value, playerVolumeBarThicknessDp),
-            sliderValue = playerVolumeBarThicknessDp.toFloat(),
-            sliderValueRange = 2f..14f,
-            sliderSteps = 11,
-            onSliderValueChange = { AppSettings.setPlayerVolumeBarThicknessDp(it.roundToInt()) },
-            activate = {},
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.resampler_cutoff),
-            subtitle = stringResource(R.string.resampler_cutoff_subtitle),
-            keywords = listOf("PCM", "resampler", "cutoff", "filter", "frequency", "リサンプラー", "カットオフ", "周波数", "音質"),
-            checked = resamplerCutoffHz > 0,
-            valueLabel = if (resamplerCutoffHz > 0) stringResource(R.string.resampler_cutoff_value, resamplerCutoffHz) else stringResource(R.string.off),
-            sliderValue = resamplerCutoffHz.takeIf { it > 0 }?.toFloat(),
-            sliderValueRange = 8_000f..22_000f,
-            sliderSteps = 13,
-            onSliderValueChange = { AppSettings.setResamplerCutoffHz(it.roundToInt()) },
-            activate = { AppSettings.setResamplerCutoffHz(if (resamplerCutoffHz > 0) 0 else 20_000) },
-        ),
-    )
-
-    @Composable
-    fun buildPreviouslyUnindexedAppearanceSearchEntries(): List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry(
-            title = stringResource(R.string.theme),
-            subtitle = theme.localizedLabel(),
-            keywords = listOf("appearance", "theme", "color", "colour", "dark", "light", "AMOLED", "外観", "テーマ", "色", "ダーク", "ライト"),
-            valueLabel = theme.localizedLabel(),
-            activate = { showThemePicker.value = true },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.choose_theme_image),
-            subtitle = stringResource(R.string.choose_theme_image_subtitle),
-            keywords = listOf("theme", "custom image", "background", "appearance", "テーマ", "画像", "背景"),
-            valueLabel = stringResource(if (customThemeImageUri.isNullOrBlank()) R.string.choose_image else R.string.theme_image_selected),
-            activate = chooseThemeImage,
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.liquid_glass),
-            subtitle = stringResource(if (liquidGlassSupported) R.string.liquid_glass_subtitle else R.string.liquid_glass_unavailable),
-            keywords = listOf("Liquid Glass", "glass", "translucent", "blur", "液体ガラス", "透明", "ぼかし", "BitChord"),
-            checked = liquidGlass,
-            enabled = liquidGlassSupported,
-            activate = { if (liquidGlassSupported) AppSettings.setLiquidGlass(!liquidGlass) },
-        ),
-        liquidGlassAppleSearchEntry(liquidGlassApple, liquidGlassSupported),
-        SettingsSearchEntry(
-            title = stringResource(R.string.high_performance_mode),
-            subtitle = if (highPerformanceMode) {
-                stringResource(R.string.high_performance_active, selectedPerformanceRefreshRate)
-            } else {
-                stringResource(R.string.high_performance_subtitle)
-            },
-            keywords = listOf("performance", "refresh rate", "120Hz", "display", "パフォーマンス", "リフレッシュレート", "高性能"),
-            checked = highPerformanceMode,
-            activate = {
-                if (highPerformanceMode) AppSettings.setHighPerformanceMode(false)
-                else showPerformanceWarning = true
-            },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.show_nerd_stats),
-            subtitle = stringResource(R.string.show_nerd_stats_subtitle),
-            keywords = listOf("technical information", "codec", "bitrate", "nerd stats", "技術情報", "コーデック", "ビットレート"),
-            checked = nerdStats,
-            activate = { AppSettings.setShowNerdStats(!nerdStats) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.screen_orientation),
-            subtitle = stringResource(R.string.screen_orientation_subtitle),
-            keywords = listOf("rotation", "portrait", "landscape", "画面", "回転", "縦向き", "横向き"),
-            valueLabel = stringResource(
-                when (orientationMode) {
-                    ScreenOrientationMode.SYSTEM -> R.string.orientation_system
-                    ScreenOrientationMode.PORTRAIT -> R.string.orientation_portrait
-                    ScreenOrientationMode.LANDSCAPE -> R.string.orientation_landscape
-                },
-            ),
-            activate = {
-                val modes = ScreenOrientationMode.entries
-                AppSettings.setScreenOrientationMode(modes[(modes.indexOf(orientationMode) + 1) % modes.size])
-            },
-        ),
-    )
-
-    @Composable
-    fun buildSettingsSearchTailEntries(): List<SettingsSearchEntry> =
-        PlayerQuickAction.entries.map { action ->
-        val titleRes = when (action) {
-            PlayerQuickAction.LYRICS -> R.string.quick_action_lyrics
-            PlayerQuickAction.ADD_TO_PLAYLIST -> R.string.quick_action_add_to_playlist
-            PlayerQuickAction.PLAYBACK_TUNING -> R.string.quick_action_playback_tuning
-            PlayerQuickAction.QUEUE -> R.string.quick_action_queue
-            PlayerQuickAction.PLAYLISTS -> R.string.quick_action_playlists
-            PlayerQuickAction.SEARCH -> R.string.quick_action_search
-            PlayerQuickAction.ALBUM -> R.string.go_to_album
-            PlayerQuickAction.ARTIST -> R.string.go_to_artist
-            PlayerQuickAction.EQUALIZER -> R.string.equalizer
-            PlayerQuickAction.CHROMECAST -> R.string.chromecast
-            PlayerQuickAction.SLEEP_TIMER -> R.string.sleep_timer
-            PlayerQuickAction.TAG_EDITOR -> R.string.tag_editor
-            PlayerQuickAction.EDIT_LYRICS -> R.string.edit_lyrics
-            PlayerQuickAction.DETAILS -> R.string.details
-            PlayerQuickAction.SHARE_FILE -> R.string.share_file
-            PlayerQuickAction.FAVORITE -> R.string.quick_action_favorite
-            PlayerQuickAction.SHUFFLE -> R.string.player_control_shuffle
-            PlayerQuickAction.REPEAT -> R.string.player_control_repeat
-        }
-        val title = stringResource(titleRes)
-        SettingsSearchEntry(
-            title = title,
-            subtitle = stringResource(R.string.player_quick_action_order_subtitle),
-            keywords = listOf("player", "quick action", "shortcut", "order", "プレーヤー", "クイック", "ショートカット", "並び替え"),
-            checked = action in quickActions,
-        ) {
-            AppSettings.setPlayerQuickActions(
-                if (action in quickActions) quickActions - action else quickActions + action,
-            )
-        }
-    } + playerDetailsMenuSearchEntries(playerDetailsActionOrder, hiddenPlayerDetailsActions) + listOf(
-        SettingsSearchEntry(
-            stringResource(R.string.local_folder_hierarchy),
-            stringResource(R.string.local_folder_hierarchy_subtitle),
-            listOf("folder", "hierarchy", "search", "フォルダ", "階層", "検索"),
-            localFolderHierarchy,
-        ) { AppSettings.setLocalFolderHierarchy(!localFolderHierarchy) },
-        SettingsSearchEntry(
-            stringResource(R.string.remember_last_opened_folder),
-            stringResource(R.string.remember_last_opened_folder_subtitle),
-            listOf("folder", "recent", "last opened", "remember", "フォルダ", "最近", "前回", "開いた場所"),
-            rememberLastOpenedFolder,
-        ) { AppSettings.setRememberLastOpenedFolder(!rememberLastOpenedFolder) },
-        SettingsSearchEntry(
-            stringResource(R.string.include_remote_source_media_in_library),
-            stringResource(R.string.include_remote_source_media_in_library_subtitle),
-            listOf("library", "remote", "server", "webdav", "jellyfin", "navidrome", "subsonic", "nextcloud", "ライブラリ", "リモート", "サーバー", "音源"),
-            includeRemoteSourceMediaInLibrary,
-        ) { AppSettings.setIncludeRemoteSourceMediaInLibrary(!includeRemoteSourceMediaInLibrary) },
-        musicFolderRootSearchEntry(localMusicFolderRoots, allFilesAccessGranted) {
+        ).toTypedArray()
+        val hideCollectionPlayLabel = hideCollectionPlayLabelSearchEntry(hidePlaylistPlayButtonLabel)
+        val hideLibraryNewPlaylistTapLabel = hideLibraryNewPlaylistTapLabelSearchEntry(hideLibraryNewPlaylistTapLabel)
+        val frostedLibraryNewPlaylistMenu = frostedLibraryNewPlaylistMenuSearchEntry()
+        val frostedLibraryOverflowMenu = frostedLibraryOverflowMenuSearchEntry()
+        val addToPlaylistMenuArtworkColor = addToPlaylistMenuArtworkColorSearchEntry()
+        val showSongRecognitionIcon = showSongRecognitionIconSearchEntry()
+        val localizeLibraryAllLabel = localizeLibraryAllLabelSearchEntry(localizeLibraryAllLabel)
+        val liquidGlassApple = liquidGlassAppleSearchEntry(liquidGlassApple, liquidGlassSupported)
+        val playerDetailsMenu = playerDetailsMenuSearchEntries(playerDetailsActionOrder, hiddenPlayerDetailsActions)
+        val musicFolderRoot = musicFolderRootSearchEntry(localMusicFolderRoots, allFilesAccessGranted) {
             musicFolderRootPicker.launch(null)
-        },
-        SettingsSearchEntry(
-            stringResource(R.string.full_screen_collection_artwork),
-            stringResource(R.string.full_screen_collection_artwork_subtitle),
-            listOf("artwork", "collection", "library", "album", "全画面", "アート", "背景"),
-            fullScreenCollectionArtwork,
-        ) { AppSettings.setFullScreenCollectionArtwork(!fullScreenCollectionArtwork) },
-        SettingsSearchEntry(
-            stringResource(R.string.persistent_playlist_artwork),
-            stringResource(R.string.persistent_playlist_artwork_subtitle),
-            listOf("playlist", "artwork", "cache", "cover", "プレイリスト", "アート", "永続", "キャッシュ", "読み込み"),
-            persistentPlaylistArtwork,
-        ) { AppSettings.setPersistentPlaylistArtwork(!persistentPlaylistArtwork) },
-        SettingsSearchEntry(
-            stringResource(R.string.white_collection_action_buttons),
-            stringResource(R.string.white_collection_action_buttons_subtitle),
-            listOf("album", "playlist", "play", "shuffle", "white", "アルバム", "プレイリスト", "再生", "シャッフル", "白背景"),
-            whiteCollectionActionButtons,
-        ) { AppSettings.setWhiteCollectionActionButtons(!whiteCollectionActionButtons) },
-        whiteCollectionPlayButtonSearchEntry(whiteCollectionPlayButton),
-        SettingsSearchEntry(
-            stringResource(R.string.tablet_lyrics_beside_player),
-            stringResource(R.string.tablet_lyrics_beside_player_subtitle),
-            listOf("tablet", "fullscreen", "full screen", "player", "wide screen", "タブレット", "全画面", "プレイヤー", "横長"),
-            tabletFullscreenPlayer,
-        ) { AppSettings.setTabletFullscreenPlayer(!tabletFullscreenPlayer) },
-        SettingsSearchEntry(
-            stringResource(R.string.hide_collection_top_bar),
-            stringResource(R.string.hide_collection_top_bar_subtitle),
-            listOf("library", "album", "artist", "playlist", "header", "ライブラリ", "アルバム", "アーティスト", "上部バー"),
-            hideCollectionTopBar,
-        ) { AppSettings.setHideCollectionTopBar(!hideCollectionTopBar) },
-        SettingsSearchEntry(
-            title = stringResource(R.string.source),
-            subtitle = stringResource(R.string.sources_subtitle),
-            keywords = listOf("source", "addon", "webdav", "smb", "server", "音源", "ソース", "アドオン", "WebDAV", "共有フォルダ"),
-            activate = onManageSources,
-        ),
-        SettingsSearchEntry(
-            stringResource(R.string.hide_floating_collection_controls),
-            stringResource(R.string.hide_floating_collection_controls_subtitle),
-            listOf("album", "playlist", "artwork", "back", "settings", "アルバム", "プレイリスト", "アート", "戻る", "設定", "ボタン"),
-            hideFloatingCollectionControls,
-        ) { AppSettings.setHideFloatingCollectionControls(!hideFloatingCollectionControls) },
-        SettingsSearchEntry(
-            stringResource(R.string.artists_open_albums),
-            stringResource(R.string.artists_open_albums_subtitle),
-            listOf("artist", "album", "アーティスト", "アルバム", "曲一覧"),
-            artistsOpenAlbums,
-        ) { AppSettings.setArtistsOpenAlbums(!artistsOpenAlbums) },
-        SettingsSearchEntry(
-            stringResource(R.string.shuffle_artist_albums),
-            stringResource(R.string.shuffle_artist_albums_subtitle),
-            listOf("artist", "album", "shuffle", "アーティスト", "アルバム", "シャッフル"),
-            shuffleArtistAlbums,
-        ) { AppSettings.setShuffleArtistAlbums(!shuffleArtistAlbums) },
-        SettingsSearchEntry(
-            stringResource(R.string.online_album_artist_artwork),
-            stringResource(R.string.online_album_artist_artwork_subtitle),
-            listOf("album artist", "artist image", "cover", "deezer", "アルバムアーティスト", "カバー", "画像", "オンライン", "通信"),
-            onlineAlbumArtistArtwork,
-        ) { AppSettings.setOnlineAlbumArtistArtwork(!onlineAlbumArtistArtwork) },
-    )
-
-    @Composable
-    fun buildSettingsSearchEntries(): List<SettingsSearchEntry> =
-        buildPlayerSurfaceSearchEntries() +
-        queueHeaderControlSearchEntries() +
-        listOf(hideExplicitBadgeSearchEntry()) +
-        buildSettingsSearchEntriesPart1() +
-        sponsorBlockSearchEntries() +
-        buildSettingsSearchEntriesPart2() +
-        buildSettingsSearchEntriesPart3() +
-        buildSettingsSearchEntriesPart4() +
-        buildSettingsSearchEntriesPart5() +
-        buildPreviouslyUnindexedPlaybackSearchEntries() +
-        buildPreviouslyUnindexedPlayerAndLyricsSearchEntries() +
-        buildPreviouslyUnindexedAppearanceSearchEntries() +
-        buildSettingsSearchTailEntries()
-
-    val playerInkSearchEntries = PlayerInkGroup.entries.map { group ->
-        playerInkSearchEntry(
-            group = group,
-            value = playerInkColors[group] ?: PLAYER_INK_DEFAULT_COLOR,
-            onSelect = { openPlayerInkPicker(group) },
+        }
+        val whiteCollectionPlayButton = whiteCollectionPlayButtonSearchEntry(whiteCollectionPlayButton)
+        val queueHeaderControl = queueHeaderControlSearchEntries()
+        val hideExplicitBadge = hideExplicitBadgeSearchEntry()
+        val sponsorBlock = sponsorBlockSearchEntries()
+        val lockScreenPlayerEntries = lockScreenPlayerSearchEntries()
+        val downmixAndPauseEntries = downmixAndPauseSearchEntries()
+        val queueManagerAppearanceEntries = queueManagerAppearanceSearchEntries()
+        val searchArtistArtworkEntries = searchArtistArtworkSearchEntries()
+        val dedicatedFontEntries = dedicatedFontSettingsSearchEntries()
+        val playerVolumeBarVerticalOffsetEntries = playerVolumeBarVerticalOffsetSearchEntries()
+        val expandArtworkWhenVolumeBarHidden = expandArtworkWhenVolumeBarHiddenSearchEntry()
+        val playlistDisplayEntries = playlistDisplaySearchEntries(
+            liquidGlassButtons = playlistDetailLiquidGlassButtons,
+            playButtonScale = playlistDetailPlayButtonScale,
+            hideAutoPlayDescription = hideAutoPlayQueueDescription,
+            artworkVibrancy = playlistArtworkVibrancy,
+            hideAutoPlayQueueSection = hideAutoPlayQueueSection,
         )
-    }
-    val settingsSearchEntries = buildSettingsSearchEntries() +
-        lockScreenPlayerSearchEntries() +
-        downmixAndPauseSearchEntries() +
-        queueManagerAppearanceSearchEntries() +
-        searchArtistArtworkSearchEntries() +
-        dedicatedFontSettingsSearchEntries() +
-        playerVolumeBarVerticalOffsetSearchEntries() +
-        listOf(expandArtworkWhenVolumeBarHiddenSearchEntry()) +
-        playlistDisplaySearchEntries(
-        liquidGlassButtons = playlistDetailLiquidGlassButtons,
-        playButtonScale = playlistDetailPlayButtonScale,
-        hideAutoPlayDescription = hideAutoPlayQueueDescription,
-        artworkVibrancy = playlistArtworkVibrancy,
-        hideAutoPlayQueueSection = hideAutoPlayQueueSection,
-    ) + listOf(
-        SettingsSearchEntry(
-            title = stringResource(R.string.download_storage_mode),
-            subtitle = stringResource(R.string.download_storage_mode_subtitle),
-            keywords = listOf("download", "source", "quality", "folder", "ダウンロード", "保存先", "音質", "オンラインソース"),
-            valueLabel = stringResource(
-                if (downloadStorageMode == DownloadStorageMode.SOURCE_BEST_TO_FOLDER) {
-                    R.string.download_storage_source_best
-                } else {
-                    R.string.download_storage_app_managed
-                },
-            ),
-            activate = {
-                AppSettings.setDownloadStorageMode(
-                    if (downloadStorageMode == DownloadStorageMode.SOURCE_BEST_TO_FOLDER) {
-                        DownloadStorageMode.APP_MANAGED
-                    } else {
-                        DownloadStorageMode.SOURCE_BEST_TO_FOLDER
-                    },
-                )
-            },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.download_destination_folder),
-            subtitle = stringResource(
-                if (!downloadDestinationFolderAvailable) R.string.download_destination_folder_not_set
-                else R.string.download_destination_folder_selected,
-            ),
-            keywords = listOf("download", "folder", "destination", "SAF", "ダウンロード", "保存先", "フォルダ"),
-            valueLabel = stringResource(
-                if (!downloadDestinationFolderAvailable) R.string.download_destination_folder_not_set
-                else R.string.download_destination_folder_selected,
-            ),
-            activate = { downloadDestinationFolderPicker.launch(null) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.ffmpeg_unsupported_audio_transcode),
-            subtitle = stringResource(R.string.ffmpeg_unsupported_audio_transcode_subtitle),
-            keywords = listOf("FFmpeg", "unsupported audio", "APE", "WavPack", "TTA", "TAK", "PCM", "未対応音源", "デコード", "変換"),
-            checked = ffmpegUnsupportedAudioTranscodeEnabled,
-            activate = { AppSettings.setFfmpegUnsupportedAudioTranscodeEnabled(!ffmpegUnsupportedAudioTranscodeEnabled) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.in_app_video_playback),
-            subtitle = stringResource(R.string.in_app_video_playback_subtitle),
-            keywords = listOf("video", "YouTube video", "local video", "動画", "映像", "ローカル動画", "YouTube"),
-            checked = inAppVideoPlaybackEnabled,
-            activate = { AppSettings.setInAppVideoPlaybackEnabled(!inAppVideoPlaybackEnabled) },
-        ),
-        SettingsSearchEntry(
-            title = stringResource(R.string.show_video_audio_version_button),
-            subtitle = stringResource(R.string.show_video_audio_version_button_subtitle),
-            keywords = listOf("YouTube", "video", "audio version", "switch", "動画", "音声", "切り替え", "ボタン"),
-            checked = showVideoAudioVersionButton,
-            activate = { AppSettings.setShowVideoAudioVersionButton(!showVideoAudioVersionButton) },
-        ),
-    ) +
-        songsShuffleFloatingButtonSearchEntry(songsShuffleFloatingButton) +
-        playerBackdropColorSearchEntries(
+        val songsShuffleFloatingButton = songsShuffleFloatingButtonSearchEntry(songsShuffleFloatingButton)
+        val playerBackdropColorEntries = playerBackdropColorSearchEntries(
             miniPlayerEnabled = miniPlayerPlayerBackgroundColor,
             navigationBarEnabled = navigationBarPlayerBackgroundColor,
-        ) +
-        musicLibraryTopBarSettingsSearchEntries(
+        )
+        val musicLibraryTopBarEntries = musicLibraryTopBarSettingsSearchEntries(
             pinned = pinMusicLibraryTopBar,
             hiddenUntilTop = keepMusicLibraryTopBarHiddenUntilTop,
             stopLibraryAtScrollBounds = stopLibraryAtScrollBounds,
-        ) +
-        crossfadeSettingsSearchEntries(
+        )
+        val crossfadeEntries = crossfadeSettingsSearchEntries(
             durationMs = crossfadeDurationMs,
             sliderIndex = crossfadeSliderIndex,
             maximumIndex = crossfadeOptions.lastIndex,
@@ -5191,46 +4018,23 @@ fun SettingsScreen(
             darPcmUpsamplingEnabled = darPcmUpsamplingEnabled,
             pioneerMsrEnabled = pioneerMsrEnabled && pioneerMsrAvailable,
             dseeHxEnabled = dseeHxEnabled,
-        ) +
-        pioneerMsrSearchEntry(pioneerMsrEnabled, pioneerMsrDeviceSupported, pioneerMsrLibraryAvailable) +
-        dseeHxSearchEntry(dseeHxEnabled) +
-        listOf(
-            SettingsSearchEntry(
-                title = stringResource(R.string.ab_repeat),
-                subtitle = stringResource(R.string.ab_repeat_subtitle),
-                keywords = listOf("A-B", "AB repeat", "loop section", "リピート", "区間リピート", "A-Bリピート"),
-                checked = abRepeatEnabled,
-                activate = { AppSettings.setAbRepeatEnabled(!abRepeatEnabled) },
-            ),
-            SettingsSearchEntry(
-                title = stringResource(R.string.scheduled_playlist),
-                subtitle = stringResource(R.string.scheduled_playlist_subtitle),
-                keywords = listOf("playlist", "schedule", "time", "alarm", "自動再生", "時刻", "プレイリスト"),
-                checked = scheduledPlaylistSpec.enabled,
-                activate = { showScheduledPlaylistDialog = true },
-            ),
-            SettingsSearchEntry(
-                title = stringResource(R.string.headphone_burn_in),
-                subtitle = stringResource(R.string.headphone_burn_in_subtitle),
-                keywords = listOf("headphones", "earphones", "burn-in", "noise", "sweep", "慣らし", "イヤホン", "ヘッドホン", "ノイズ", "スイープ"),
-                checked = headphoneBurnInEnabled,
-                activate = { showHeadphoneBurnInDialog = true },
-            ),
-        ) +
-        widgetOpacitySearchEntry(widgetOpacity) +
-        widgetBackgroundOpacitySearchEntry(widgetBackgroundOpacity) +
-        navigationTabSettingsSearchEntries(
+        )
+        val pioneerMsr = pioneerMsrSearchEntry(pioneerMsrEnabled, pioneerMsrDeviceSupported, pioneerMsrLibraryAvailable)
+        val dseeHx = dseeHxSearchEntry(dseeHxEnabled)
+        val widgetOpacityEntry = widgetOpacitySearchEntry(widgetOpacity)
+        val widgetBackgroundOpacityEntry = widgetBackgroundOpacitySearchEntry(widgetBackgroundOpacity)
+        val navigationTabEntries = navigationTabSettingsSearchEntries(
             mainTabOrder = mainTabOrder,
             visibleMainTabs = visibleMainTabs,
             localTabs = localTabs,
             localTabOrder = localTabOrder,
-        ) +
-        libraryCategorySettingsSearchEntries(
+        )
+        val libraryCategoryEntries = libraryCategorySettingsSearchEntries(
             visibleCategories = libraryCategories,
             showPlayHistorySongArtwork = showPlayHistorySongArtwork,
             categoryOrder = libraryCategoryOrder,
-        ) +
-        supplementalSettingsSearchEntries(
+        )
+        val supplementalEntries = supplementalSettingsSearchEntries(
             hierarchicalNavigation = settingsHierarchicalNavigation,
             bitChordCategoryStyle = settingsBitChordCategoryStyle,
             autoFetchYoutubeLyrics = autoFetchLyricsOnYoutubePlayback,
@@ -5251,16 +4055,15 @@ fun SettingsScreen(
             convertForLimitedDac = convertForLimitedDac,
             usbAllowFixedVolume = usbAllowFixedVolume,
             retroPlayerBackgroundLabel = stringResource(
-                if (retroPlayerBackground == RetroPlayerBackground.BLACK) {
-                    R.string.retro_player_background_black
-                } else R.string.retro_player_background_artwork,
+                if (retroPlayerBackground == RetroPlayerBackground.BLACK) R.string.retro_player_background_black
+                else R.string.retro_player_background_artwork,
             ),
             onEditLyricsSearchQuery = { showLyricsWebSearchQueryDialog = true },
             onOpenEqualizer = { showEqualizerSheet = true },
             onOpenRetroPlayerBackground = { showRetroPlayerBackgroundPicker = true },
             onConfirmUsbFixedVolume = { showFixedVolumeConfirmation = true },
-        ) +
-        additionalArtworkSettingsSearchEntries(
+        )
+        val additionalArtworkEntries = additionalArtworkSettingsSearchEntries(
             playerPopupsUseArtworkColor = playerPopupsUseArtworkColor,
             playerMenusUsePlayerBackgroundColor = playerMenusUsePlayerBackgroundColor,
             playlistPlaybackSettingsUseArtworkColor = playlistPlaybackSettingsUseArtworkColor,
@@ -5288,53 +4091,1304 @@ fun SettingsScreen(
             ),
             onChooseFolderArtworkFallback = { showFolderArtworkFallbackModeDialog = true },
             context = context,
-        ) + collectionActionSettingsSearchEntries() + playerInkSearchEntries + SettingsSearchEntry(
-        stringResource(R.string.navigation_bar_force_white),
-        stringResource(R.string.navigation_bar_force_white_subtitle),
+        )
+        val collectionActionEntries = collectionActionSettingsSearchEntries()
+        val playerInkEntries = PlayerInkGroup.entries.map { group ->
+            playerInkSearchEntry(group, playerInkColors[group] ?: PLAYER_INK_DEFAULT_COLOR) { openPlayerInkPicker(group) }
+        }
+        val automixPerformanceLabel = automixPerformance.localizedLabel()
+        val transportLeftActionLabel = transportLeftAction.localizedLabel()
+        val transportRightActionLabel = transportRightAction.localizedLabel()
+        val bluetoothButtonActionLabel = bluetoothButtonAction.localizedLabel()
+        val pillMotionStyleLabel = pillMotionStyle.localizedLabel()
+        val mediaControlSecondaryActionLabel = mediaControlSecondaryAction.localizedLabel()
+        val themeLabel = theme.localizedLabel()
+        val nowPlayingSkinEntry = nowPlayingSkinSearchEntry(nowPlayingSkin, nowPlayingSkinLabel)
+    }
+
+    val settingsSearchBuilder = object {
+    fun buildPlayerSurfaceSearchEntriesPart1(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(context.getString(R.string.hide_lyrics_status_text), context.getString(R.string.hide_lyrics_status_text_subtitle), listOf("lyrics", "歌詞", "状態", "status"), hideLyricsStatusText) { AppSettings.setHideLyricsStatusText(!hideLyricsStatusText) },
+        SettingsSearchEntry(context.getString(R.string.show_lyrics_close_button), context.getString(R.string.show_lyrics_close_button_subtitle), listOf("lyrics", "歌詞", "close", "閉じる", "×"), showLyricsCloseButton) { AppSettings.setShowLyricsCloseButton(!showLyricsCloseButton) },
+        SettingsSearchEntry(context.getString(R.string.prefer_embedded_local_lyrics), context.getString(R.string.prefer_embedded_local_lyrics_subtitle), listOf("lyrics", "歌詞", "embedded", "埋め込み", "downloaded", "優先順位", "lrc"), preferEmbeddedLocalLyrics) { AppSettings.setPreferEmbeddedLocalLyrics(!preferEmbeddedLocalLyrics) },
+        SettingsSearchEntry(context.getString(R.string.hide_lyrics_saved_message), context.getString(R.string.hide_lyrics_saved_message_subtitle), listOf("lyrics", "歌詞", "保存済み", "downloaded"), hideLyricsSavedMessage) { AppSettings.setHideLyricsSavedMessage(!hideLyricsSavedMessage) },
+        SettingsSearchEntry(context.getString(R.string.hide_lyrics_unavailable_label), context.getString(R.string.hide_lyrics_unavailable_label_subtitle), listOf("lyrics", "歌詞", "ありません", "unavailable"), hideLyricsUnavailableLabel) { AppSettings.setHideLyricsUnavailableLabel(!hideLyricsUnavailableLabel) },
+        SettingsSearchEntry(context.getString(R.string.hide_lyrics_gap_note), context.getString(R.string.hide_lyrics_gap_note_subtitle), listOf("lyrics", "歌詞", "音符", "gap", "instrumental"), hideLyricsGapNote) { AppSettings.setHideLyricsGapNote(!hideLyricsGapNote) },
+        SettingsSearchEntry(context.getString(R.string.lyrics_show_previous), context.getString(R.string.lyrics_transport_visibility_subtitle), listOf("lyrics", "歌詞", "previous", "前の曲"), showLyricsPreviousControl) { AppSettings.setShowLyricsPreviousControl(!showLyricsPreviousControl) },
+        SettingsSearchEntry(context.getString(R.string.lyrics_show_play_pause), context.getString(R.string.lyrics_transport_visibility_subtitle), listOf("lyrics", "歌詞", "play", "pause", "再生", "一時停止"), showLyricsPlayPauseControl) { AppSettings.setShowLyricsPlayPauseControl(!showLyricsPlayPauseControl) },
+        SettingsSearchEntry(context.getString(R.string.lyrics_show_next), context.getString(R.string.lyrics_transport_visibility_subtitle), listOf("lyrics", "歌詞", "next", "次の曲"), showLyricsNextControl) { AppSettings.setShowLyricsNextControl(!showLyricsNextControl) },
+        SettingsSearchEntry(context.getString(R.string.lyrics_transport_controls_centered), context.getString(R.string.lyrics_transport_controls_centered_subtitle), listOf("lyrics", "歌詞", "center", "中央揃え", "ボタン"), lyricsTransportControlsCentered) { AppSettings.setLyricsTransportControlsCentered(!lyricsTransportControlsCentered) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.lyrics_transport_control_size),
+            subtitle = context.getString(R.string.lyrics_transport_control_size_subtitle),
+            keywords = listOf("lyrics", "歌詞", "button", "ボタン", "size", "サイズ", "transport"),
+            valueLabel = context.getString(R.string.lyrics_transport_control_size_value, lyricsTransportControlSize.roundToInt()),
+            sliderValue = lyricsTransportControlSize,
+            sliderValueRange = 14f..64f,
+            sliderSteps = 49,
+            onSliderValueChange = AppSettings::setLyricsTransportControlSize,
+            activate = {},
+        ),
+        SettingsSearchEntry(context.getString(R.string.hide_lossless_label), context.getString(R.string.hide_lossless_label_subtitle), listOf("lossless", "quality", "ロスレス", "高音質"), hideLosslessLabel) { AppSettings.setHideLosslessLabel(!hideLosslessLabel) },
+        SettingsSearchEntry(
+            context.getString(R.string.redesigned_saved_queue_manager),
+            context.getString(R.string.redesigned_saved_queue_manager_subtitle),
+            listOf("queue", "saved queues", "manager", "再生キュー", "保存済みキュー", "管理画面"),
+            redesignedSavedQueueManager,
+        ) { AppSettings.setRedesignedSavedQueueManager(!redesignedSavedQueueManager) },
+        SettingsSearchEntry(
+            context.getString(R.string.hide_saved_queue_heading),
+            context.getString(R.string.hide_saved_queue_heading_subtitle),
+            listOf("queue", "save queue", "heading", "再生キュー", "現在のキュー", "見出し"),
+            hideSavedQueueHeading,
+        ) { AppSettings.setHideSavedQueueHeading(!hideSavedQueueHeading) },
+        SettingsSearchEntry(
+            context.getString(R.string.hide_saved_queues_heading),
+            context.getString(R.string.hide_saved_queues_heading_subtitle),
+            listOf("queue", "saved queues", "heading", "再生キュー", "保存済み再生キュー", "見出し"),
+            hideSavedQueuesHeading,
+        ) { AppSettings.setHideSavedQueuesHeading(!hideSavedQueuesHeading) },
+        settingsSearchExtras.hideQueueManagerTitle,
+        SettingsSearchEntry(
+            context.getString(R.string.frosted_player_details),
+            context.getString(R.string.frosted_player_details_subtitle),
+            listOf("player", "details", "glass", "frosted", "プレーヤー", "詳細", "すりガラス"),
+            frostedPlayerDetails,
+        ) { AppSettings.setFrostedPlayerDetails(!frostedPlayerDetails) },
+        settingsSearchExtras.playerDetailsMenuGlass,
+        SettingsSearchEntry(
+            context.getString(R.string.details_sheet_artwork_backdrop),
+            context.getString(R.string.details_sheet_artwork_backdrop_subtitle),
+            listOf("metadata", "file information", "details", "artwork", "メタデータ", "ファイル情報", "詳細", "アートワーク"),
+            detailsSheetArtworkBackdrop,
+        ) { AppSettings.setDetailsSheetArtworkBackdrop(!detailsSheetArtworkBackdrop) },
+        SettingsSearchEntry(
+            context.getString(R.string.tag_editor_artwork_color),
+            context.getString(R.string.tag_editor_artwork_color_subtitle),
+            listOf("tag editor", "metadata", "player design", "player background", "artwork", "color", "タグ編集", "タグ", "プレイヤー", "プレイヤー背景", "アートワーク", "色"),
+            tagEditorUsesPlayerDesign,
+        ) { AppSettings.setTagEditorUsesPlayerDesign(!tagEditorUsesPlayerDesign) },
+        SettingsSearchEntry(
+            context.getString(R.string.show_embedded_comment),
+            context.getString(R.string.show_embedded_comment_subtitle),
+            listOf("comment", "embedded tag", "metadata", "コメント", "埋め込み", "タグ", "詳細"),
+            showEmbeddedComment,
+        ) { AppSettings.setShowEmbeddedComment(!showEmbeddedComment) },
+        SettingsSearchEntry(
+            context.getString(R.string.queue_manage_equals_icon),
+            context.getString(R.string.queue_manage_equals_icon_subtitle),
+            listOf("queue", "manage", "equals", "icon", "再生キュー", "管理", "イコール", "アイコン"),
+            queueManagerEqualsIcon,
+        ) { AppSettings.setQueueManagerEqualsIcon(!queueManagerEqualsIcon) },
+        SettingsSearchEntry(
+            context.getString(R.string.hide_queue_label),
+            context.getString(R.string.hide_queue_label_subtitle),
+            listOf("queue", "label", "hide", "再生キュー", "ラベル", "非表示"),
+            hideQueueLabel,
+        ) { AppSettings.setHideQueueLabel(!hideQueueLabel) },
+        SettingsSearchEntry(
+            context.getString(R.string.queue_clear_trash_icon),
+            context.getString(R.string.queue_clear_trash_icon_subtitle),
+            listOf("queue", "clear", "trash", "delete", "再生キュー", "消去", "ゴミ箱", "アイコン"),
+            queueClearTrashIcon,
+        ) { AppSettings.setQueueClearTrashIcon(!queueClearTrashIcon) },
+        SettingsSearchEntry(
+            context.getString(R.string.hide_playback_tuning_title),
+            context.getString(R.string.hide_playback_tuning_title_subtitle),
+            listOf("speed", "pitch", "playback", "title", "再生速度", "ピッチ", "ラベル", "非表示"),
+            hidePlaybackTuningTitle,
+        ) { AppSettings.setHidePlaybackTuningTitle(!hidePlaybackTuningTitle) },
+        SettingsSearchEntry(
+            context.getString(R.string.playback_tuning_thin_sliders),
+            context.getString(R.string.playback_tuning_thin_sliders_subtitle),
+            listOf("playback", "speed", "pitch", "slider", "再生速度", "ピッチ", "バー", "スライダー"),
+            playbackTuningThinSliders,
+        ) { AppSettings.setPlaybackTuningThinSliders(!playbackTuningThinSliders) },
+        )
+
+    fun buildPlayerSurfaceSearchEntries(): List<SettingsSearchEntry> =
+        buildPlayerSurfaceSearchEntriesPart1()
+
+    fun buildSettingsSearchEntriesPart1(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(
+            title = context.getString(R.string.app_icon),
+            subtitle = context.getString(R.string.app_icon_subtitle),
+            keywords = listOf("app icon", "launcher", "pink", "black", "green", "アプリアイコン", "ホーム画面", "ピンク", "黒", "緑"),
+            valueLabel = context.getString(when (launcherIcon) {
+                LauncherIcon.PINK -> R.string.app_icon_pink
+                LauncherIcon.BLACK -> R.string.app_icon_black
+                LauncherIcon.GREEN -> R.string.app_icon_green
+            }),
+            activate = { showLauncherIconPicker = true },
+        ),
+        SettingsSearchEntry(
+            context.getString(R.string.popup_external_audio_player),
+            context.getString(R.string.popup_external_audio_player_subtitle),
+            listOf("popup", "floating", "overlay", "external audio", "ポップアップ", "小窓", "重ねて表示"),
+            popupExternalAudioPlayer,
+        ) { setPopupExternalAudioPlayerWithPermission(!popupExternalAudioPlayer) },
+        SettingsSearchEntry(context.getString(R.string.audio_cutter_enabled), context.getString(R.string.audio_cutter_enabled_subtitle), listOf("audio cutter", "cut", "edit", "オーディオカッター", "曲編集"), audioCutterEnabled) { AppSettings.setAudioCutterEnabled(!audioCutterEnabled) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.cd_ripping_settings),
+            subtitle = context.getString(R.string.cd_ripping_settings_subtitle),
+            keywords = listOf("CD", "CD-DA", "rip", "ripping", "optical drive", "USB", "CD取り込み", "CDリッピング", "光学ドライブ"),
+            activate = { showCdRippingSheet = true },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.artwork_backdrop_blur),
+            subtitle = context.getString(R.string.artwork_backdrop_blur_subtitle),
+            keywords = listOf("artwork", "background", "blur", "ぼかし", "背景", "アルバムアート"),
+            valueLabel = context.getString(R.string.artwork_backdrop_blur_value, artworkBackdropBlurDp.roundToInt()),
+            sliderValue = artworkBackdropBlurDp,
+            sliderValueRange = 0f..MAX_PLAYER_ARTWORK_BLUR_DP,
+            sliderSteps = 31,
+            onSliderValueChange = AppSettings::setArtworkBackdropBlurDp,
+            activate = {},
+        ),
+        SettingsSearchEntry(context.getString(R.string.offline_mode), context.getString(R.string.offline_mode_subtitle), listOf("offline", "オフライン", "通信"), offlineMode) { AppSettings.setOfflineMode(!offlineMode) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.proxy),
+            subtitle = context.getString(R.string.proxy_subtitle),
+            keywords = listOf("proxy", "network proxy", "http proxy", "socks5", "プロキシ", "通信経路", "ネットワーク"),
+            valueLabel = when {
+                !proxyEnabled -> context.getString(R.string.proxy_off)
+                proxyHost.isBlank() || proxyPort !in 1..65535 -> context.getString(R.string.proxy_not_configured)
+                else -> "${proxyProtocol.name} · $proxyHost:$proxyPort"
+            },
+            activate = { showProxyEditor = true },
+        ),
+        SettingsSearchEntry(
+            context.getString(R.string.youtube_music_enabled),
+            context.getString(R.string.youtube_music_enabled_subtitle),
+            listOf("youtube", "youtube music", "ytmusic", "ネット検索", "オンライン音楽", "通信"),
+            youtubeMusicEnabled,
+        ) { AppSettings.setYoutubeMusicEnabled(!youtubeMusicEnabled) },
+        SettingsSearchEntry(
+            context.getString(R.string.youtube_music_search_default),
+            context.getString(R.string.youtube_music_search_default_subtitle),
+            listOf("youtube", "youtube music", "ytmusic", "default search", "search target", "検索先", "検索対象", "初期値"),
+            youtubeMusicSearchDefault,
+        ) { AppSettings.setYoutubeMusicSearchDefault(!youtubeMusicSearchDefault) },
+        SettingsSearchEntry(
+            context.getString(R.string.youtube_music_include_videos),
+            context.getString(R.string.youtube_music_include_videos_subtitle),
+            listOf("youtube", "youtube music", "video", "videos", "動画", "検索結果", "MV"),
+            includeYoutubeMusicVideosInSearch,
+        ) { AppSettings.setIncludeYoutubeMusicVideosInSearch(!includeYoutubeMusicVideosInSearch) },
+        SettingsSearchEntry(context.getString(R.string.keep_screen_on), context.getString(R.string.keep_screen_on_subtitle), listOf("screen", "display", "画面", "常時"), keepScreenOn) { AppSettings.setKeepScreenOn(!keepScreenOn) },
+        SettingsSearchEntry(
+            context.getString(R.string.keep_screen_on_during_lyrics),
+            context.getString(R.string.keep_screen_on_during_lyrics_subtitle),
+            listOf("lyrics", "screen", "stay awake", "歌詞", "画面", "消灯"),
+            keepScreenOnDuringLyrics,
+        ) { AppSettings.setKeepScreenOnDuringLyrics(!keepScreenOnDuringLyrics) },
+        SettingsSearchEntry(
+            context.getString(R.string.show_track_duration_instead_of_remaining),
+            context.getString(R.string.show_track_duration_instead_of_remaining_subtitle),
+            listOf("duration", "remaining", "time", "再生時間", "残り時間", "曲の長さ"),
+            showTrackDurationInsteadOfRemaining,
+        ) { AppSettings.setShowTrackDurationInsteadOfRemaining(!showTrackDurationInsteadOfRemaining) },
+        SettingsSearchEntry(context.getString(R.string.show_status_bar), context.getString(R.string.show_status_bar_search_help), listOf("status bar", "library", "ステータスバー", "ライブラリ", "battery", "電池"), showStatusBar) { AppSettings.setShowStatusBar(!showStatusBar) },
+        settingsSearchExtras.hideStatusBarInLibraryPlaylists,
+        SettingsSearchEntry(context.getString(R.string.show_player_status_bar), context.getString(R.string.show_player_status_bar_subtitle), listOf("status bar", "player", "ステータスバー", "プレイヤー", "battery", "電池"), showPlayerStatusBar) { AppSettings.setShowPlayerStatusBar(!showPlayerStatusBar) },
+        settingsSearchExtras.instantStatusBarOnPlayerClose,
+        settingsSearchExtras.hideRadioTopLabels,
+        SettingsSearchEntry(context.getString(R.string.show_navigation_bar), context.getString(R.string.show_navigation_bar_search_help), listOf("navigation bar", "ナビゲーションバー", "戻る", "home"), showNavigationBar) { AppSettings.setShowNavigationBar(!showNavigationBar) },
+        SettingsSearchEntry(context.getString(R.string.music_only_device_mode), context.getString(R.string.music_only_device_mode_subtitle), listOf("music only", "screen pinning", "lock screen", "home", "音楽専用", "画面固定", "ロック画面", "ホーム"), musicOnlyDeviceMode) { AppSettings.setMusicOnlyDeviceMode(!musicOnlyDeviceMode) },
+        SettingsSearchEntry(context.getString(R.string.hide_player_artist), context.getString(R.string.hide_player_artist_subtitle), listOf("artist", "アーティスト", "player"), hidePlayerArtist) { AppSettings.setHidePlayerArtist(!hidePlayerArtist) },
+        SettingsSearchEntry(context.getString(R.string.player_lyrics_strip), context.getString(R.string.player_lyrics_strip_subtitle), listOf("lyrics", "歌詞", "strip", "player"), showPlayerLyricsStrip) { AppSettings.setShowPlayerLyricsStrip(!showPlayerLyricsStrip) },
+        SettingsSearchEntry(context.getString(R.string.hide_player_lyrics_strip_chevron), context.getString(R.string.hide_player_lyrics_strip_chevron_subtitle), listOf("lyrics", "歌詞", "seek bar", "chevron", "arrow", "矢印", "右向き", "シークバー"), hidePlayerLyricsStripChevron) { AppSettings.setHidePlayerLyricsStripChevron(!hidePlayerLyricsStripChevron) },
+        SettingsSearchEntry(
+            context.getString(R.string.lyrics_replace_artwork_only),
+            context.getString(R.string.lyrics_replace_artwork_only_subtitle),
+            listOf("lyrics", "歌詞", "artwork", "アルバムアート", "controls", "操作を残す"),
+            lyricsReplaceArtworkOnly,
+        ) { AppSettings.setLyricsReplaceArtworkOnly(!lyricsReplaceArtworkOnly) },
+        SettingsSearchEntry(
+            context.getString(R.string.hide_player_header_during_lyrics),
+            context.getString(R.string.hide_player_header_during_lyrics_subtitle),
+            listOf("lyrics", "歌詞", "header", "title", "artist", "favorite", "more", "上部", "曲名", "アーティスト", "お気に入り", "詳細"),
+            hidePlayerHeaderDuringLyrics,
+        ) { AppSettings.setHidePlayerHeaderDuringLyrics(!hidePlayerHeaderDuringLyrics) },
+        SettingsSearchEntry(context.getString(R.string.skip_silence), context.getString(R.string.skip_silence_subtitle), listOf("silence", "無音", "再生"), skipSilence) { AppSettings.setSkipSilence(!skipSilence) },
+        SettingsSearchEntry(
+            context.getString(R.string.loudness_normalization),
+            context.getString(R.string.loudness_normalization_subtitle),
+            listOf("loudness", "normalization", "volume", "音量", "正規化", "ラウドネス"),
+            loudnessNormalization,
+        ) { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
+        SettingsSearchEntry(
+            context.getString(R.string.loudness_off_on_speaker),
+            context.getString(R.string.loudness_off_on_speaker_subtitle),
+            listOf("loudness", "normalization", "speaker", "phone", "音量", "正規化", "スマートフォン", "スピーカー"),
+            loudnessOffOnSpeaker,
+            enabled = loudnessNormalization,
+        ) { if (loudnessNormalization) AppSettings.setLoudnessOffOnSpeaker(!loudnessOffOnSpeaker) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.automix),
+            subtitle = context.getString(if (smartFade) R.string.automix_enabled_subtitle else R.string.automix_disabled_subtitle),
+            keywords = listOf("automix", "smart fade", "mix", "オートミックス", "自動ミックス", "クロスフェード"),
+            checked = smartFade,
+            activate = { AppSettings.setSmartFadeEnabled(!smartFade) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.automix_performance),
+            subtitle = context.getString(R.string.automix_performance_subtitle),
+            keywords = listOf("automix", "performance", "cpu", "battery", "オートミックス", "パフォーマンス", "CPU", "電池"),
+            valueLabel = settingsSearchExtras.automixPerformanceLabel,
+            activate = { showAutomixPerformanceSheet = true },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.vocal_separation),
+            subtitle = context.getString(R.string.vocal_separation_subtitle),
+            keywords = listOf("vocal separation", "stems", "demucs", "open-unmix", "ボーカル分離", "伴奏", "ステム"),
+            checked = vocalSeparationEnabled,
+            activate = { AppSettings.setVocalSeparationEnabled(!vocalSeparationEnabled) },
+        ),
+        )
+
+    fun buildSettingsSearchEntriesPart2(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(
+            context.getString(R.string.dolby_atmos),
+            context.getString(R.string.dolby_atmos_subtitle),
+            listOf("dolby", "atmos", "eac3", "ドルビー", "空間オーディオ"),
+            dolbyAtmos,
+        ) { AppSettings.setDolbyAtmos(!dolbyAtmos) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.volume_boost),
+            subtitle = context.getString(R.string.volume_boost_subtitle),
+            keywords = listOf("volume", "boost", "gain", "音量", "ブースト", "増幅"),
+            checked = volumeBoostEnabled,
+            activate = { AppSettings.setVolumeBoostEnabled(!volumeBoostEnabled) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.volume_boost),
+            subtitle = context.getString(R.string.volume_boost_subtitle),
+            keywords = listOf("volume", "boost", "gain", "dB", "音量", "ブースト", "増幅"),
+            valueLabel = context.getString(R.string.volume_boost_value, volumeBoostDb),
+            sliderValue = volumeBoostDb,
+            sliderValueRange = 0f..12f,
+            enabled = volumeBoostEnabled,
+            onSliderValueChange = AppSettings::setVolumeBoostDb,
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            context.getString(R.string.dirac_audio_eq),
+            context.getString(R.string.dirac_audio_eq_subtitle),
+            listOf("dirac", "eq", "equalizer", "ディラック", "イコライザー"),
+            diracAudioEnabled,
+        ) { AppSettings.setDiracAudioEnabled(!diracAudioEnabled) },
+        SettingsSearchEntry(
+            context.getString(R.string.autoeq_profiles),
+            context.getString(R.string.autoeq_profiles_subtitle),
+            listOf("autoeq", "headphones", "equalizer", "ヘッドホン", "自動EQ"),
+            activate = { showEqualizerSheet = true },
+        ),
+        SettingsSearchEntry(context.getString(R.string.double_tap_to_seek), context.getString(R.string.double_tap_to_seek_subtitle), listOf("seek", "double tap", "シーク", "ダブルタップ"), doubleTapToSeek) { AppSettings.setDoubleTapToSeek(!doubleTapToSeek) },
+        SettingsSearchEntry(context.getString(R.string.player_gestures_enabled), context.getString(R.string.player_gestures_enabled_subtitle), listOf("player", "gesture", "swipe", "down", "up", "プレイヤー", "ジェスチャー", "スワイプ", "上", "下"), playerGesturesEnabled) { AppSettings.setPlayerGesturesEnabled(!playerGesturesEnabled) },
+        SettingsSearchEntry(context.getString(R.string.widget_liquid_glass), context.getString(R.string.widget_liquid_glass_subtitle), listOf("widget", "liquid glass", "translucent", "ウィジェット", "すりガラス", "半透明"), widgetLiquidGlass) { AppSettings.setWidgetLiquidGlass(!widgetLiquidGlass) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_swipe_up_action),
+            subtitle = context.getString(R.string.player_swipe_up_action_subtitle),
+            keywords = listOf("player", "swipe", "lyrics", "queue", "none", "上スワイプ", "歌詞", "キュー", "何もしない"),
+            valueLabel = context.getString(when (playerSwipeUpAction) {
+                "QUEUE" -> R.string.player_swipe_up_queue
+                "NONE" -> R.string.player_swipe_up_none
+                else -> R.string.player_swipe_up_lyrics
+            }),
+            activate = {
+                val next = when (AppSettings.playerSwipeUpAction.value) {
+                    "LYRICS" -> "QUEUE"
+                    "QUEUE" -> "NONE"
+                    else -> "LYRICS"
+                }
+                AppSettings.setPlayerSwipeUpAction(next)
+            },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.seek_interval),
+            subtitle = context.getString(R.string.seek_interval_subtitle),
+            keywords = listOf("seek", "seconds", "秒", "シーク", "ダブルタップ"),
+            valueLabel = context.getString(R.string.seek_interval_value, seekIntervalSeconds),
+            sliderValue = seekIntervalSeconds.toFloat(),
+            sliderValueRange = 1f..60f,
+            sliderSteps = 58,
+            onSliderValueChange = { AppSettings.setSeekIntervalSeconds(it.roundToInt()) },
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.recent_play_threshold),
+            subtitle = context.getString(R.string.recent_play_threshold_subtitle),
+            keywords = listOf("recent", "recently played", "play count", "再生履歴", "最近再生", "再生回数", "秒"),
+            valueLabel = context.getString(R.string.recent_play_threshold_value, recentlyPlayedThresholdSeconds),
+            sliderValue = recentlyPlayedThresholdSeconds.toFloat(),
+            sliderValueRange = 0f..AppSettings.MAX_RECENT_PLAY_THRESHOLD_SECONDS.toFloat(),
+            onSliderValueChange = { AppSettings.setRecentlyPlayedThresholdSeconds(it.roundToInt()) },
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            context.getString(R.string.hide_seek_button_labels),
+            context.getString(R.string.hide_seek_button_labels_subtitle),
+            listOf("seek", "seconds", "label", "シーク", "秒数", "ラベル"),
+            hideSeekButtonLabels,
+        ) { AppSettings.setHideSeekButtonLabels(!hideSeekButtonLabels) },
+        SettingsSearchEntry(
+            context.getString(R.string.seek_button_mode),
+            context.getString(R.string.seek_button_mode_subtitle),
+            listOf("seek", "button", "15 minutes", "シーク", "ボタン"),
+            valueLabel = context.getString(when (seekButtonMode) {
+                SeekButtonMode.OFF -> R.string.seek_buttons_off
+                SeekButtonMode.ALWAYS -> R.string.seek_buttons_always
+                SeekButtonMode.LONG_TRACKS_ONLY -> R.string.seek_buttons_long_tracks
+            }),
+            activate = {
+                AppSettings.setSeekButtonMode(
+                    when (seekButtonMode) {
+                        SeekButtonMode.OFF -> SeekButtonMode.ALWAYS
+                        SeekButtonMode.ALWAYS -> SeekButtonMode.LONG_TRACKS_ONLY
+                        SeekButtonMode.LONG_TRACKS_ONLY -> SeekButtonMode.OFF
+                    },
+                )
+            },
+        ),
+        settingsSearchExtras.seekButtonsInsideTrackControls,
+        SettingsSearchEntry(
+            title = context.getString(R.string.transport_left_action),
+            subtitle = context.getString(R.string.transport_side_action_subtitle),
+            keywords = listOf("transport", "left", "shuffle", "repeat", "left button", "再生", "左", "シャッフル", "リピート", "ボタン"),
+            valueLabel = settingsSearchExtras.transportLeftActionLabel,
+            activate = {
+                val next = (TransportSideAction.entries.indexOf(transportLeftAction) + 1) % TransportSideAction.entries.size
+                AppSettings.setTransportLeftAction(TransportSideAction.entries[next])
+            },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.transport_right_action),
+            subtitle = context.getString(R.string.transport_side_action_subtitle),
+            keywords = listOf("transport", "right", "shuffle", "repeat", "right button", "再生", "右", "シャッフル", "リピート", "ボタン"),
+            valueLabel = settingsSearchExtras.transportRightActionLabel,
+            activate = {
+                val next = (TransportSideAction.entries.indexOf(transportRightAction) + 1) % TransportSideAction.entries.size
+                AppSettings.setTransportRightAction(TransportSideAction.entries[next])
+            },
+        ),
+        SettingsSearchEntry(
+            context.getString(R.string.speaker_playback_allowed),
+            context.getString(R.string.speaker_playback_allowed_subtitle),
+            listOf("speaker", "headphones", "bluetooth", "USB", "スピーカー", "イヤホン", "出力先", "音声出力"),
+            speakerPlaybackAllowed,
+        ) { AppSettings.setSpeakerPlaybackAllowed(!speakerPlaybackAllowed) },
+        SettingsSearchEntry(
+            context.getString(R.string.auto_play_on_headphone_connect),
+            context.getString(R.string.auto_play_on_headphone_connect_subtitle),
+            listOf("headphone", "headset", "bluetooth", "auto play", "イヤホン", "ヘッドホン", "接続", "自動再生"),
+            autoPlayOnHeadphoneConnect,
+        ) { AppSettings.setAutoPlayOnHeadphoneConnect(!autoPlayOnHeadphoneConnect) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.bluetooth_button_action),
+            subtitle = context.getString(R.string.bluetooth_button_action_subtitle),
+            keywords = listOf("bluetooth", "headphone", "button", "media key", "イヤホン", "ボタン", "再生", "次", "前"),
+            valueLabel = settingsSearchExtras.bluetoothButtonActionLabel,
+            activate = {
+                val next = (BluetoothButtonAction.entries.indexOf(bluetoothButtonAction) + 1) % BluetoothButtonAction.entries.size
+                AppSettings.setBluetoothButtonAction(BluetoothButtonAction.entries[next])
+            },
+        ),
+        SettingsSearchEntry(context.getString(R.string.lyrics_furigana), context.getString(R.string.lyrics_furigana_subtitle), listOf("lyrics", "furigana", "ruby", "ふりがな", "ルビ"), showLyricsFurigana) { AppSettings.setShowLyricsFurigana(!showLyricsFurigana) },
+        SettingsSearchEntry(context.getString(R.string.smooth_character_lyrics), context.getString(R.string.smooth_character_lyrics_subtitle), listOf("lyrics", "character", "syllable", "smooth", "歌詞", "一文字", "文字単位", "滑らか"), smoothCharacterLyrics) { AppSettings.setSmoothCharacterLyrics(!smoothCharacterLyrics) },
+        SettingsSearchEntry(context.getString(R.string.lyrics_auto_fit), context.getString(R.string.lyrics_auto_fit_subtitle), listOf("lyrics", "one line", "fit", "歌詞", "一行", "文字サイズ"), autoFitOneLineLyrics) { AppSettings.setAutoFitOneLineLyrics(!autoFitOneLineLyrics) },
+        SettingsSearchEntry(context.getString(R.string.lyrics_translation_plamo), context.getString(R.string.lyrics_translation_plamo_subtitle), context.getString(R.string.lyrics_translation_plamo_search_keywords).split(' '), translateLyricsWithPlamo) { AppSettings.setTranslateLyricsWithPlamo(!translateLyricsWithPlamo) },
+        SettingsSearchEntry(context.getString(R.string.hide_lyrics_translation_progress), context.getString(R.string.hide_lyrics_translation_progress_subtitle), listOf("lyrics", "translation", "progress", "status", "歌詞", "翻訳", "進捗", "翻訳中"), hideLyricsTranslationProgress) { AppSettings.setHideLyricsTranslationProgress(!hideLyricsTranslationProgress) },
+        settingsSearchExtras.compactLyricsSearchSources,
+        SettingsSearchEntry(context.getString(R.string.spatial_audio), context.getString(R.string.spatial_audio_subtitle), listOf("spatial", "空間オーディオ"), spatialAudio) { AppSettings.setSpatialAudio(!spatialAudio) },
+        SettingsSearchEntry(context.getString(R.string.surround_360), context.getString(R.string.surround_360_subtitle), listOf("360", "binaural", "head tracking", "spatial audio", "surround", "ヘッドトラッキング", "バイノーラル", "サラウンド"), surround360Enabled) { AppSettings.setSurround360Enabled(!surround360Enabled) },
+        SettingsSearchEntry(context.getString(R.string.panorama_360), context.getString(R.string.panorama_360_subtitle), listOf("360", "panorama", "pinna", "room reverb", "surround", "パノラマ", "耳介", "ルームリバーブ", "サラウンド"), panorama360Enabled) { AppSettings.setPanorama360Enabled(!panorama360Enabled) },
+        SettingsSearchEntry(context.getString(R.string.stereo_width), context.getString(R.string.stereo_width_subtitle), listOf("stereo width", "width", "mid side", "stereo image", "ステレオ幅", "ステレオ", "広がり", "音場"), stereoWidthEnabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(context.getString(R.string.crossfeed), context.getString(R.string.crossfeed_subtitle), listOf("crossfeed", "headphone", "stereo", "クロスフィード", "ヘッドホン", "左右", "音場"), crossfeedEnabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(
+            context.getString(R.string.karaoke_center_cancellation),
+            context.getString(R.string.karaoke_center_cancellation_subtitle),
+            listOf("karaoke", "vocal reduction", "centre cancel", "center cancel", "カラオケ", "ボーカル抑制", "中央成分"),
+            karaokeCenterCancellationEnabled,
+        ) { AppSettings.setKaraokeCenterCancellationEnabled(!karaokeCenterCancellationEnabled) },
+        SettingsSearchEntry(context.getString(R.string.parametric_eq), context.getString(R.string.parametric_eq_subtitle), listOf("parametric", "equalizer", "frequency", "Q", "gain", "パラメトリック", "イコライザー", "周波数"), parametricEqEnabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(context.getString(R.string.ebu_r128), context.getString(R.string.ebu_r128_search_subtitle), listOf("ebu r128", "r128", "bs.1770", "lufs", "loudness", "ラウドネス", "音量統一"), ebuR128Enabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(context.getString(R.string.convolution_eq), context.getString(R.string.convolution_eq_search_subtitle), listOf("convolution", "fir", "impulse response", "FIR", "畳み込み", "インパルス応答", "音響補正"), convolutionEqEnabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(context.getString(R.string.tpdf_dither), context.getString(R.string.tpdf_dither_subtitle), listOf("dither", "TPDF", "quantization", "PCM", "ディザー", "量子化", "音質"), tpdfDitherEnabled) { AppSettings.setTpdfDitherEnabled(!tpdfDitherEnabled) },
+        SettingsSearchEntry(context.getString(R.string.channel_swap), context.getString(R.string.channel_swap_subtitle), listOf("channel swap", "swap channels", "stereo", "left", "right", "左右", "チャンネル", "反転"), channelSwapEnabled) { AppSettings.setChannelSwapEnabled(!channelSwapEnabled) },
+        SettingsSearchEntry(context.getString(R.string.reverb), context.getString(R.string.reverb_subtitle), listOf("reverb", "room", "残響", "リバーブ"), reverbEnabled) { AppSettings.setReverbEnabled(!reverbEnabled) },
+        SettingsSearchEntry(context.getString(R.string.favorite_icon_star), context.getString(R.string.favorite_icon_star_subtitle), listOf("favorite", "star", "お気に入り", "星", "ハート"), favoriteUsesStar) { AppSettings.setFavoriteUsesStar(!favoriteUsesStar) },
+        SettingsSearchEntry(context.getString(R.string.hide_unknown_player_artist), context.getString(R.string.hide_unknown_player_artist_subtitle), listOf("artist", "unknown", "アーティスト", "unknown artist"), hideUnknownPlayerArtist) { AppSettings.setHideUnknownPlayerArtist(!hideUnknownPlayerArtist) },
+        SettingsSearchEntry(context.getString(R.string.hide_unknown_playlist_artist), context.getString(R.string.hide_unknown_playlist_artist_subtitle), listOf("playlist", "artist", "unknown", "プレイリスト", "アーティスト", "不明"), hideUnknownPlaylistArtist) { AppSettings.setHideUnknownPlaylistArtist(!hideUnknownPlaylistArtist) },
+        SettingsSearchEntry(context.getString(R.string.center_player_track_info), context.getString(R.string.center_player_track_info_subtitle), listOf("center", "中央", "曲情報"), centerPlayerTrackInfo) { AppSettings.setCenterPlayerTrackInfo(!centerPlayerTrackInfo) },
+        )
+
+    fun buildSettingsSearchEntriesPart3(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(context.getString(R.string.player_playlist_library_icon), context.getString(R.string.player_playlist_library_icon_subtitle), listOf("playlist", "library", "プレイリスト", "ライブラリ", "icon"), useLibraryIconForPlaylistControl) { AppSettings.setUseLibraryIconForPlaylistControl(!useLibraryIconForPlaylistControl) },
+        settingsSearchExtras.appleMusicLyricsButtonStyle,
+        settingsSearchExtras.appleMusicChromecastButtonStyle,
+        settingsSearchExtras.appleMusicOutputDeviceButtonStyle,
+        settingsSearchExtras.appleMusicQueueButtonStyle,
+        settingsSearchExtras.appleMusicStyleMenus,
+        SettingsSearchEntry(context.getString(R.string.prevent_play_at_zero_volume), context.getString(R.string.prevent_play_at_zero_volume_subtitle), listOf("volume", "音量", "zero", "0"), preventPlayAtZeroVolume) { AppSettings.setPreventPlayAtZeroVolume(!preventPlayAtZeroVolume) },
+        SettingsSearchEntry(context.getString(R.string.pause_playback_at_zero_volume), context.getString(R.string.pause_playback_at_zero_volume_subtitle), listOf("volume", "音量", "zero", "0", "pause", "一時停止"), pausePlaybackAtZeroVolume) { AppSettings.setPausePlaybackAtZeroVolume(!pausePlaybackAtZeroVolume) },
+        settingsSearchExtras.bitPerfectPlayback,
+        SettingsSearchEntry(context.getString(R.string.preload_album_art), context.getString(R.string.preload_album_art_subtitle), listOf("artwork", "album art", "preload", "先読み", "アルバムアート"), preloadAlbumArtOnStartup) { AppSettings.setPreloadAlbumArtOnStartup(!preloadAlbumArtOnStartup) },
+        SettingsSearchEntry(context.getString(R.string.persistent_local_artwork), context.getString(R.string.persistent_local_artwork_subtitle), listOf("artwork", "album art", "storage", "playlist", "full screen", "画像", "ストレージ", "プレイリスト", "全画面アート"), persistentLocalArtwork) { AppSettings.setPersistentLocalArtwork(!persistentLocalArtwork) },
+        SettingsSearchEntry(context.getString(R.string.synced_lyrics), context.getString(R.string.synced_lyrics_subtitle), listOf("lyrics", "歌詞", "同期"), syncedLyrics) { AppSettings.setSyncedLyrics(!syncedLyrics) },
+        SettingsSearchEntry(context.getString(R.string.show_lyrics_source_switcher), context.getString(R.string.show_lyrics_source_switcher_subtitle), listOf("lyrics", "source", "provider", "globe", "歌詞", "ソース", "地球儀"), showLyricsSourceSwitcher) { AppSettings.setShowLyricsSourceSwitcher(!showLyricsSourceSwitcher) },
+        settingsSearchExtras.lyricsEditorArtworkColor,
+        SettingsSearchEntry(context.getString(R.string.lyrics_globe_opens_search), context.getString(R.string.lyrics_globe_opens_search_subtitle), listOf("lyrics", "search", "globe", "source", "歌詞", "検索", "地球儀"), lyricsGlobeOpensSearch) { AppSettings.setLyricsGlobeOpensSearch(!lyricsGlobeOpensSearch) },
+        *(if (lyricsGlobeOpensSearch) {
+            arrayOf(
+                SettingsSearchEntry(
+                    context.getString(R.string.lyrics_globe_auto_search),
+                    context.getString(R.string.lyrics_globe_auto_search_subtitle),
+                    listOf("lyrics", "search", "globe", "source", "歌詞", "検索", "地球儀", "自動"),
+                    lyricsGlobeAutoSearch,
+                ) { AppSettings.setLyricsGlobeAutoSearch(!lyricsGlobeAutoSearch) },
+            )
+        } else emptyArray<SettingsSearchEntry>()),
+        SettingsSearchEntry(context.getString(R.string.lyrics_sync_five_second_seek), context.getString(R.string.lyrics_sync_five_second_seek_subtitle), listOf("lyrics", "歌詞", "同期", "5 seconds", "5秒", "skip", "スキップ"), lyricsSyncFiveSecondSeek) { AppSettings.setLyricsSyncFiveSecondSeek(!lyricsSyncFiveSecondSeek) },
+        settingsSearchExtras.autoShowLyrics,
+        SettingsSearchEntry(context.getString(R.string.blur_unfocused_lyrics), context.getString(R.string.blur_unfocused_lyrics_subtitle), listOf("lyrics", "歌詞", "blur", "ぼかし"), lyricsBlur) { AppSettings.setLyricsBlur(!lyricsBlur) },
+        SettingsSearchEntry(context.getString(R.string.auto_embed_lyrics), context.getString(R.string.auto_embed_lyrics_subtitle), listOf("lyrics", "歌詞", "embed", "埋め込み"), autoEmbedLyrics) { AppSettings.setAutoEmbedLyrics(!autoEmbedLyrics) },
+        SettingsSearchEntry(
+            context.getString(R.string.lyrics_extensions_enabled),
+            context.getString(R.string.lyrics_extensions_enabled_subtitle),
+            listOf("lyrics", "歌詞", "extension", "extensions", "script", "拡張", "スクリプト", "安全", "privacy", "supply chain"),
+            lyricsExtensionsEnabled,
+        ) { AppSettings.setLyricsExtensionsEnabled(!lyricsExtensionsEnabled) },
+        *settingsSearchExtras.playerArtworkModes,
+        settingsSearchExtras.fullBleedArtworkBottomBlur,
+        SettingsSearchEntry(
+            context.getString(R.string.portrait_cover_art),
+            context.getString(R.string.portrait_cover_art_subtitle),
+            listOf("4:3", "3:4", "portrait", "cover", "artwork", "full screen", "縦長", "カバーアート", "全画面"),
+            portraitCoverArt,
+        ) { AppSettings.setPortraitCoverArt(!portraitCoverArt) },
+        SettingsSearchEntry(
+            context.getString(R.string.full_bleed_panels_square_backdrop),
+            context.getString(R.string.full_bleed_panels_square_backdrop_subtitle),
+            listOf("full screen artwork", "lyrics", "queue", "mesh gradient", "全画面アート", "歌詞", "再生キュー", "背景"),
+            fullBleedPanelsUseSquareBackdrop,
+        ) { AppSettings.setFullBleedPanelsUseSquareBackdrop(!fullBleedPanelsUseSquareBackdrop) },
+        SettingsSearchEntry(context.getString(R.string.preserve_artwork_shape_in_compact_transitions), context.getString(R.string.preserve_artwork_shape_in_compact_transitions_subtitle), listOf("artwork", "cover", "aspect ratio", "mini player", "dock", "lyrics", "アート", "カバー", "縦横比", "ミニプレーヤー", "歌詞", "遷移"), preserveArtworkShapeInCompactTransitions) { AppSettings.setPreserveArtworkShapeInCompactTransitions(!preserveArtworkShapeInCompactTransitions) },
+        SettingsSearchEntry(context.getString(R.string.keep_artwork_full_size_paused), context.getString(R.string.keep_artwork_full_size_paused_subtitle), listOf("artwork", "cover", "paused", "停止中", "アート"), keepArtworkFullSizeWhenPaused) { AppSettings.setKeepArtworkFullSizeWhenPaused(!keepArtworkFullSizeWhenPaused) },
+        SettingsSearchEntry(context.getString(R.string.reduce_animation), context.getString(R.string.reduce_animation_subtitle), listOf("animation", "reduce", "アニメーション"), reduceAnimation) { AppSettings.setReduceAnimation(!reduceAnimation) },
+        SettingsSearchEntry(context.getString(R.string.player_artwork_transition), context.getString(R.string.player_artwork_transition_subtitle), listOf("player", "artwork", "cover", "lyrics", "animation", "transition", "プレイヤー", "アート", "歌詞", "遷移", "アニメーション"), playerArtworkTransition) { AppSettings.setPlayerArtworkTransition(!playerArtworkTransition) },
+        settingsSearchExtras.nowPlayingSkinEntry,
+        SettingsSearchEntry(context.getString(R.string.player_play_pause_animation), context.getString(R.string.player_play_pause_animation_subtitle), listOf("player", "play", "pause", "animation", "motion", "再生", "一時停止", "アニメーション"), playerPlayPauseAnimation) { AppSettings.setPlayerPlayPauseAnimation(!playerPlayPauseAnimation) },
+        SettingsSearchEntry(context.getString(R.string.player_skip_animations), context.getString(R.string.player_skip_animations_subtitle), listOf("player", "next", "previous", "skip", "animation", "motion", "次へ", "前へ", "アニメーション"), playerSkipAnimations) { AppSettings.setPlayerSkipAnimations(!playerSkipAnimations) },
+        SettingsSearchEntry(context.getString(R.string.repeat_button_reference_icon), context.getString(R.string.repeat_button_reference_icon_subtitle), listOf("repeat", "icon", "design", "Tinque", "Apple Music", "リピート", "アイコン", "デザイン"), repeatButtonUsesReferenceIcon) { AppSettings.setRepeatButtonUsesReferenceIcon(!repeatButtonUsesReferenceIcon) },
+        SettingsSearchEntry(context.getString(R.string.player_skip_buttons_match_mini_player), context.getString(R.string.player_skip_buttons_match_mini_player_subtitle), listOf("player", "mini player", "previous", "next", "skip", "icon", "プレイヤー", "ミニプレイヤー", "前の曲", "次の曲", "アイコン"), playerSkipButtonsMatchMiniPlayer) { AppSettings.setPlayerSkipButtonsMatchMiniPlayer(!playerSkipButtonsMatchMiniPlayer) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.pill_motion_style),
+            subtitle = context.getString(R.string.pill_motion_style_subtitle),
+            keywords = listOf("tab", "pill", "motion", "speed", "animation", "タブ", "ピル", "モーション", "速度"),
+            valueLabel = settingsSearchExtras.pillMotionStyleLabel,
+        ) {
+            val next = (PillMotionStyle.entries.indexOf(pillMotionStyle) + 1) % PillMotionStyle.entries.size
+            AppSettings.setPillMotionStyle(PillMotionStyle.entries[next])
+        },
+        SettingsSearchEntry(context.getString(R.string.reduce_dynamic_blur), context.getString(R.string.reduce_dynamic_blur_subtitle), listOf("blur", "ぼかし", "performance", "動的"), reduceDynamicBlur) { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
+        SettingsSearchEntry(context.getString(R.string.classic_nav_bar), context.getString(R.string.classic_nav_bar_subtitle), listOf("navigation", "nav bar", "ナビゲーション", "classic"), classicNavBar) { AppSettings.setClassicNavBar(!classicNavBar) },
+        SettingsSearchEntry(context.getString(R.string.navigation_bar_matches_mini_player_color), context.getString(R.string.navigation_bar_matches_mini_player_color_subtitle), listOf("navigation", "tab bar", "mini player", "artwork", "color", "タブバー", "ミニプレイヤー", "アルバムアート", "色"), navigationBarMatchesMiniPlayerColor) { AppSettings.setNavigationBarMatchesMiniPlayerColor(!navigationBarMatchesMiniPlayerColor) },
+        )
+
+    fun buildSettingsSearchEntriesPart4(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(context.getString(R.string.main_navigation_popup), context.getString(R.string.main_navigation_popup_subtitle), listOf("navigation", "tabs", "popup", "menu", "bottom bar", "ナビゲーション", "タブ", "ポップアップ", "メニュー"), mainNavigationTabsPopup) { AppSettings.setMainNavigationTabsPopup(!mainNavigationTabsPopup) },
+        SettingsSearchEntry(context.getString(R.string.settings_top_bar_more_icon), context.getString(R.string.settings_top_bar_more_icon_subtitle), listOf("settings", "gear", "ellipsis", "more", "歯車", "設定", "三点", "︙"), settingsTopBarUsesMoreIcon) { AppSettings.setSettingsTopBarUsesMoreIcon(!settingsTopBarUsesMoreIcon) },
+        settingsSearchExtras.rootTabLargeHeader,
+        settingsSearchExtras.rootTabLabelsEnglish,
+        settingsSearchExtras.homeTabTitleMode,
+        SettingsSearchEntry(context.getString(R.string.root_tab_floating_settings_only), context.getString(R.string.root_tab_floating_settings_only_subtitle), listOf("settings", "floating", "top bar", "header", "title", "gear", "上部バー", "設定アイコン", "フローティング"), rootTabFloatingSettingsOnly) { AppSettings.setRootTabFloatingSettingsOnly(!rootTabFloatingSettingsOnly) },
+        settingsSearchExtras.hideSettingsIconOnScroll,
+        SettingsSearchEntry(context.getString(R.string.hide_nav_bar_labels), context.getString(R.string.hide_nav_bar_labels_subtitle), listOf("navigation", "nav bar", "label", "ラベル", "ナビゲーション"), hideNavBarLabels) { AppSettings.setHideNavigationBarLabels(!hideNavBarLabels) },
+        SettingsSearchEntry(context.getString(R.string.legacy_mesh_gradient), context.getString(R.string.legacy_mesh_gradient_subtitle), listOf("theme", "gradient", "テーマ", "グラデーション"), legacyMeshGradient) { AppSettings.setLegacyMeshGradient(!legacyMeshGradient) },
+        SettingsSearchEntry(
+            context.getString(R.string.match_button_accent_to_artwork),
+            context.getString(R.string.match_button_accent_to_artwork_subtitle),
+            listOf("artwork", "button", "accent", "color", "アートワーク", "ボタン", "アクセント色"),
+            matchButtonAccentToArtwork,
+        ) { AppSettings.setMatchButtonAccentToArtwork(!matchButtonAccentToArtwork) },
+        SettingsSearchEntry(
+            context.getString(R.string.mini_player_artwork_color),
+            context.getString(R.string.mini_player_artwork_color_subtitle),
+            listOf("mini player", "album art", "color", "ミニプレイヤー", "アルバムアート", "色"),
+            miniPlayerArtworkColor,
+        ) { AppSettings.setMiniPlayerArtworkColor(!miniPlayerArtworkColor) },
+        SettingsSearchEntry(
+            context.getString(R.string.mini_player_artwork_outline),
+            context.getString(R.string.mini_player_artwork_outline_subtitle),
+            listOf("mini player", "outline", "border", "edge", "album art", "ミニプレイヤー", "枠線", "縁", "アートワーク"),
+            miniPlayerArtworkOutline,
+        ) { AppSettings.setMiniPlayerArtworkOutline(!miniPlayerArtworkOutline) },
+        SettingsSearchEntry(
+            context.getString(R.string.mini_player_previous_button),
+            context.getString(R.string.mini_player_previous_button_subtitle),
+            listOf("mini player", "previous", "back", "skip previous", "ミニプレイヤー", "前の曲", "前へ"),
+            miniPlayerPreviousButton,
+        ) { AppSettings.setMiniPlayerPreviousButton(!miniPlayerPreviousButton) },
+        SettingsSearchEntry(
+            context.getString(R.string.mini_player_double_arrow_skip_buttons),
+            context.getString(R.string.mini_player_double_arrow_skip_buttons_subtitle),
+            listOf("mini player", "previous", "next", "skip", "double arrow", "ミニプレイヤー", "前の曲", "次の曲", "二重矢印", "アイコン"),
+            miniPlayerUseDoubleArrowSkipButtons,
+        ) { AppSettings.setMiniPlayerUseDoubleArrowSkipButtons(!miniPlayerUseDoubleArrowSkipButtons) },
+        SettingsSearchEntry(
+            context.getString(R.string.mini_player_swipe_changes_track),
+            context.getString(R.string.mini_player_swipe_changes_track_subtitle),
+            listOf("mini player", "swipe", "gesture", "previous", "next", "ミニプレイヤー", "スワイプ", "ジェスチャー", "前の曲", "次の曲"),
+            miniPlayerSwipeChangesTrack,
+        ) { AppSettings.setMiniPlayerSwipeChangesTrack(!miniPlayerSwipeChangesTrack) },
+        SettingsSearchEntry(
+            context.getString(R.string.mini_player_swipe_up_expands),
+            context.getString(R.string.mini_player_swipe_up_expands_subtitle),
+            listOf("mini player", "swipe up", "expand", "open player", "ミニプレイヤー", "上スワイプ", "プレイヤーを開く"),
+            miniPlayerSwipeUpExpands,
+        ) { AppSettings.setMiniPlayerSwipeUpExpands(!miniPlayerSwipeUpExpands) },
+        settingsSearchExtras.miniPlayerSwipeDownDismiss,
+        SettingsSearchEntry(
+            context.getString(R.string.playlist_track_menu_artwork_color),
+            context.getString(R.string.playlist_track_menu_artwork_color_subtitle),
+            listOf("playlist", "track menu", "grid menu", "tag editor", "bulk tag", "selected songs", "artwork", "color", "プレイリスト", "曲メニュー", "グリッド", "タグ編集", "一括タグ編集", "選択した曲", "アートワーク", "色"),
+            playlistTrackMenuUsesArtworkColor,
+        ) { AppSettings.setPlaylistTrackMenuUsesArtworkColor(!playlistTrackMenuUsesArtworkColor) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_title_font_size),
+            subtitle = context.getString(R.string.player_title_font_size_subtitle),
+            keywords = listOf("player", "title", "font", "size", "プレーヤー", "曲名", "文字", "大きさ"),
+            valueLabel = context.getString(R.string.player_font_size_value, playerTitleFontSizeSp.roundToInt()),
+            sliderValue = playerTitleFontSizeSp,
+            sliderValueRange = 12f..36f,
+            sliderSteps = 23,
+            onSliderValueChange = AppSettings::setPlayerTitleFontSizeSp,
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_artist_font_size),
+            subtitle = context.getString(R.string.player_artist_font_size_subtitle),
+            keywords = listOf("player", "artist", "font", "size", "プレーヤー", "アーティスト", "文字", "大きさ"),
+            valueLabel = context.getString(R.string.player_font_size_value, playerArtistFontSizeSp.roundToInt()),
+            sliderValue = playerArtistFontSizeSp,
+            sliderValueRange = 12f..36f,
+            sliderSteps = 23,
+            onSliderValueChange = AppSettings::setPlayerArtistFontSizeSp,
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_play_pause_icon_size),
+            subtitle = context.getString(R.string.player_play_pause_icon_size_subtitle),
+            keywords = listOf("player", "play", "pause", "icon", "size", "再生", "一時停止", "アイコン", "大きさ"),
+            valueLabel = context.getString(R.string.player_icon_size_value, playerPlayPauseIconSizeDp.roundToInt()),
+            sliderValue = playerPlayPauseIconSizeDp,
+            sliderValueRange = 40f..78f,
+            sliderSteps = 37,
+            onSliderValueChange = AppSettings::setPlayerPlayPauseIconSizeDp,
+            activate = {},
+        ),
+        settingsSearchExtras.playerQueueRainbowBackdrop,
+        SettingsSearchEntry(
+            title = context.getString(R.string.collection_queue_rainbow_backdrop),
+            subtitle = context.getString(R.string.collection_queue_rainbow_backdrop_subtitle),
+            keywords = listOf("playlist", "album", "artist", "collection", "background", "gradient", "rainbow", "プレイリスト", "アルバム", "アーティスト", "曲一覧", "背景", "グラデーション", "虹"),
+            enabled = collectionQueueRainbowBackdrop,
+        ) { AppSettings.setCollectionQueueRainbowBackdrop(!collectionQueueRainbowBackdrop) },
+        *settingsSearchExtras.playerControlLayout,
+        SettingsSearchEntry(
+            context.getString(R.string.show_player_top_grabber),
+            context.getString(R.string.show_player_top_grabber_subtitle),
+            listOf("player", "grabber", "handle", "line", "プレーヤー", "上部", "線", "バー"),
+            showPlayerTopGrabber,
+        ) { AppSettings.setShowPlayerTopGrabber(!showPlayerTopGrabber) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.local_music_minimum_duration),
+            subtitle = context.getString(R.string.local_music_minimum_duration_subtitle),
+            keywords = listOf("filter", "audio", "music", "duration", "seconds", "clip", "音楽", "フィルター", "秒数", "時間", "音声"),
+            valueLabel = context.getString(R.string.local_music_minimum_duration_value, localMusicMinimumDurationSeconds),
+            sliderValue = localMusicMinimumDurationSeconds.toFloat(),
+            sliderValueRange = AppSettings.MIN_LOCAL_MUSIC_DURATION_SECONDS.toFloat()..AppSettings.MAX_LOCAL_MUSIC_DURATION_SECONDS.toFloat(),
+            sliderSteps = 59,
+            onSliderValueChange = { AppSettings.setLocalMusicMinimumDurationSeconds(it.roundToInt()) },
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            context.getString(R.string.keep_wav_when_filtering_non_music),
+            context.getString(R.string.keep_wav_when_filtering_non_music_subtitle),
+            listOf("filter", "audio", "music", "wav", "音楽", "フィルター", "音声", "WAV"),
+            keepWavWhenFilteringNonMusicAudio,
+        ) { AppSettings.setKeepWavWhenFilteringNonMusicAudio(!keepWavWhenFilteringNonMusicAudio) },
+        SettingsSearchEntry(
+            context.getString(R.string.auto_fit_library_playlist_names),
+            context.getString(R.string.auto_fit_library_playlist_names_subtitle),
+            listOf("library", "playlist", "name", "text size", "ライブラリ", "プレイリスト", "名前", "文字", "縮小"),
+            autoFitLibraryPlaylistNames,
+        ) { AppSettings.setAutoFitLibraryPlaylistNames(!autoFitLibraryPlaylistNames) },
+        SettingsSearchEntry(
+            context.getString(R.string.playlist_detail_title_no_wrap),
+            context.getString(R.string.playlist_detail_title_no_wrap_subtitle),
+            listOf("playlist", "title", "wrap", "line break", "プレイリスト", "タイトル", "改行", "折り返し"),
+            playlistDetailTitleNoWrap,
+        ) { AppSettings.setPlaylistDetailTitleNoWrap(!playlistDetailTitleNoWrap) },
+        SettingsSearchEntry(
+            context.getString(R.string.playlist_detail_use_custom_logo),
+            context.getString(R.string.playlist_detail_use_custom_logo_subtitle),
+            listOf("playlist", "logo", "title", "detail", "プレイリスト", "ロゴ", "タイトル", "詳細画面"),
+            playlistDetailUseCustomLogo,
+        ) { AppSettings.setPlaylistDetailUseCustomLogo(!playlistDetailUseCustomLogo) },
+        SettingsSearchEntry(
+            context.getString(R.string.auto_enlarge_playlist_detail_logo),
+            context.getString(R.string.auto_enlarge_playlist_detail_logo_subtitle),
+            listOf("playlist", "logo", "resize", "enlarge", "プレイリスト", "ロゴ", "拡大", "自動調整"),
+            autoEnlargePlaylistDetailLogo,
+        ) { AppSettings.setAutoEnlargePlaylistDetailLogo(!autoEnlargePlaylistDetailLogo) },
+        SettingsSearchEntry(context.getString(R.string.filter_non_music_audio), context.getString(R.string.filter_non_music_audio_subtitle), listOf("filter", "audio", "music", "音楽", "フィルター"), filterNonMusicAudio) { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
+        SettingsSearchEntry(context.getString(R.string.playlist_song_artwork), context.getString(R.string.playlist_song_artwork_subtitle), listOf("playlist", "artwork", "プレイリスト", "アルバムアート"), showPlaylistSongArtwork) { AppSettings.setShowPlaylistSongArtwork(!showPlaylistSongArtwork) },
+        SettingsSearchEntry(context.getString(R.string.refresh_playlist_tags_on_pull), context.getString(R.string.refresh_playlist_tags_on_pull_subtitle), listOf("playlist", "refresh", "metadata", "tags", "artist", "title", "プレイリスト", "更新", "タグ", "アーティスト", "曲名"), refreshPlaylistTagsOnPull) { AppSettings.setRefreshPlaylistTagsOnPull(!refreshPlaylistTagsOnPull) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.playlist_refresh_indicator_style),
+            subtitle = context.getString(R.string.playlist_refresh_indicator_style_subtitle),
+            keywords = listOf("playlist", "refresh", "indicator", "spinner", "color", "opacity", "hide", "プレイリスト", "更新", "インジケーター", "色", "透明", "非表示"),
+            valueLabel = context.getString(
+                when (playlistRefreshIndicatorStyle) {
+                    PlaylistRefreshIndicatorStyle.ORIGINAL -> R.string.playlist_refresh_indicator_original
+                    PlaylistRefreshIndicatorStyle.SEMI_TRANSPARENT -> R.string.playlist_refresh_indicator_semi_transparent
+                    PlaylistRefreshIndicatorStyle.HIDDEN -> R.string.playlist_refresh_indicator_hidden
+                },
+            ),
+            activate = { showPlaylistRefreshIndicatorStyleDialog = true },
+        ),
+        settingsSearchExtras.hideCollectionPlayLabel,
+        settingsSearchExtras.hideLibraryNewPlaylistTapLabel,
+        settingsSearchExtras.frostedLibraryNewPlaylistMenu,
+        settingsSearchExtras.frostedLibraryOverflowMenu,
+        settingsSearchExtras.addToPlaylistMenuArtworkColor,
+        settingsSearchExtras.showSongRecognitionIcon,
+        SettingsSearchEntry(
+            context.getString(R.string.collection_song_artwork),
+            context.getString(R.string.collection_song_artwork_subtitle),
+            listOf("album", "artist", "album artist", "artwork", "アルバム", "アーティスト", "アルバムアーティスト", "アートワーク"),
+            showCollectionSongArtwork,
+        ) { AppSettings.setShowCollectionSongArtwork(!showCollectionSongArtwork) },
+        )
+
+    fun buildSettingsSearchEntriesPart5(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(
+            context.getString(R.string.local_search_collection_song_artwork),
+            context.getString(R.string.local_search_collection_song_artwork_subtitle),
+            listOf("search", "this device", "artist", "album", "artwork", "検索", "この端末", "アーティスト", "アルバム", "画像", "曲番号"),
+            localSearchCollectionSongArtwork,
+        ) { AppSettings.setLocalSearchCollectionSongArtwork(!localSearchCollectionSongArtwork) },
+        SettingsSearchEntry(
+            context.getString(R.string.hide_local_quick_search),
+            context.getString(R.string.hide_local_quick_search_subtitle),
+            listOf("quick search", "search box", "search field", "songs", "albums", "artists", "playlists", "クイック検索", "検索欄", "検索ボックス", "曲", "アルバム", "アーティスト", "プレイリスト"),
+            hideLocalQuickSearch,
+        ) { AppSettings.setHideLocalQuickSearch(!hideLocalQuickSearch) },
+        SettingsSearchEntry(
+            context.getString(R.string.local_search_full_screen_artwork),
+            context.getString(R.string.local_search_full_screen_artwork_subtitle),
+            listOf("search", "this device", "artist", "album", "full screen", "検索", "この端末", "アーティスト", "アルバム", "全画面アート"),
+            localSearchFullScreenArtwork,
+        ) { AppSettings.setLocalSearchFullScreenArtwork(!localSearchFullScreenArtwork) },
+        SettingsSearchEntry(context.getString(R.string.keep_collection_artwork_aspect_ratio), context.getString(R.string.keep_collection_artwork_aspect_ratio_subtitle), listOf("playlist", "album", "artwork", "aspect ratio", "cover", "プレイリスト", "アルバム", "アート", "縦横比"), keepCollectionArtworkAspectRatio) { AppSettings.setKeepCollectionArtworkAspectRatio(!keepCollectionArtworkAspectRatio) },
+        SettingsSearchEntry(context.getString(R.string.localize_library_collection_count), context.getString(R.string.localize_library_collection_count_subtitle), listOf("library", "collections", "count", "language", "ライブラリ", "コレクション", "件数", "日本語"), localizeLibraryCollectionCount) { AppSettings.setLocalizeLibraryCollectionCount(!localizeLibraryCollectionCount) },
+        SettingsSearchEntry(context.getString(R.string.artist_slash_separators), context.getString(R.string.artist_slash_separators_subtitle), listOf("artist", "split", "slash", "アーティスト", "区切り", "スラッシュ", "/", "／"), artistSlashSeparators) { AppSettings.setArtistSlashSeparators(!artistSlashSeparators) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.artist_slash_exceptions_title),
+            subtitle = context.getString(R.string.artist_slash_exceptions_subtitle),
+            keywords = listOf("artist", "slash", "exception", "22/7", "アイドル", "スラッシュ", "除外", "例外"),
+            valueLabel = artistSlashSeparatorExceptions.size.toString(),
+            activate = { showArtistSlashSeparatorExceptionsDialog = true },
+        ),
+        settingsSearchExtras.localizeLibraryAllLabel,
+        )
+
+    fun buildPreviouslyUnindexedPlaybackSearchEntries(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(
+            title = context.getString(R.string.weighted_shuffle),
+            subtitle = context.getString(R.string.weighted_shuffle_subtitle),
+            keywords = listOf("shuffle", "play history", "play count", "random", "シャッフル", "再生履歴", "再生回数", "加重"),
+            checked = weightedShuffleEnabled,
+            activate = { AppSettings.setWeightedShuffleEnabled(!weightedShuffleEnabled) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.external_media_control),
+            subtitle = context.getString(R.string.external_media_control_subtitle),
+            keywords = listOf("notification access", "other player", "external app", "media control", "通知アクセス", "他のプレイヤー", "外部アプリ", "メディア操作"),
+            checked = externalMediaAccessActive,
+            activate = {
+                if (externalMediaAccessActive) onOpenServices()
+                else setExternalMediaControlWithPermission(true)
+            },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.spotify_integration),
+            subtitle = context.getString(R.string.spotify_integration_subtitle),
+            keywords = listOf("spotify", "premium", "developer dashboard", "official app", "account", "Spotify Premium", "連携", "アカウント"),
+            checked = spotifyIntegrationEnabled,
+            activate = {
+                if (spotifyIntegrationEnabled) onOpenServices()
+                else setSpotifyIntegrationWithSetup(true)
+            },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.connect_to_pc),
+            subtitle = context.getString(R.string.connect_subtitle),
+            keywords = listOf("pc", "computer", "desktop", "connect", "remote playback", "パソコン", "PC", "接続", "リモート再生"),
+            activate = onOpenConnect,
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.output_precision),
+            subtitle = "${outputStatus.sink} · ${outputStatus.deviceName} · ${AudioOutputStatus.encodingLabel(outputStatus)}",
+            keywords = listOf("PCM", "output format", "bit depth", "sample format", "audio output", "出力形式", "ビット深度", "PCM出力"),
+            valueLabel = outputPcmMode.label,
+            activate = {
+                val modes = OutputPcmMode.entries
+                AppSettings.setOutputPcmMode(modes[(modes.indexOf(outputPcmMode) + 1) % modes.size])
+            },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.audio_focus_level),
+            subtitle = context.getString(R.string.audio_focus_level_subtitle),
+            keywords = listOf("audio focus", "ducking", "other apps", "音声フォーカス", "他のアプリ", "音量低下"),
+            valueLabel = audioFocusLevel.toString(),
+            sliderValue = audioFocusLevel.toFloat(),
+            sliderValueRange = 0f..4f,
+            sliderSteps = 3,
+            onSliderValueChange = { AppSettings.setAudioFocusLevel(it.roundToInt()) },
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.restart_queue_when_ended),
+            subtitle = context.getString(R.string.restart_queue_when_ended_subtitle),
+            keywords = listOf("queue", "restart", "end of queue", "再生キュー", "最後", "最初から"),
+            checked = restartQueueWhenEnded,
+            activate = { AppSettings.setRestartQueueWhenEnded(!restartQueueWhenEnded) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.advance_queue_when_repeat_off),
+            subtitle = context.getString(R.string.advance_queue_when_repeat_off_subtitle),
+            keywords = listOf("queue", "next track", "repeat off", "再生キュー", "次の曲", "リピート", "オフ"),
+            checked = advanceQueueWhenRepeatOff,
+            activate = { AppSettings.setAdvanceQueueWhenRepeatOff(!advanceQueueWhenRepeatOff) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.dont_repeat_songs),
+            subtitle = context.getString(R.string.dont_repeat_songs_subtitle),
+            keywords = listOf("repeat", "radio", "suggestions", "same song", "リピート", "ラジオ", "同じ曲", "重複"),
+            checked = dontRepeatSuggestions,
+            activate = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.play_next_on_swipe),
+            subtitle = context.getString(if (swipeToPlayNext) R.string.swipe_plays_next else R.string.swipe_adds_to_queue),
+            keywords = listOf("swipe", "play next", "queue", "スワイプ", "次に再生", "キュー"),
+            checked = swipeToPlayNext,
+            activate = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.media_control_secondary_action),
+            subtitle = context.getString(R.string.media_control_secondary_action_subtitle),
+            keywords = listOf("notification", "media controls", "shuffle", "queue", "通知", "メディア操作", "シャッフル", "キュー"),
+            valueLabel = settingsSearchExtras.mediaControlSecondaryActionLabel,
+            activate = { showMediaControlActionPicker = true },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.media_control_favorite_star),
+            subtitle = context.getString(R.string.media_control_favorite_star_subtitle),
+            keywords = listOf("notification", "media controls", "favorite", "star", "通知", "メディア操作", "お気に入り", "星"),
+            checked = mediaControlFavoriteUsesStar,
+            activate = { AppSettings.setMediaControlFavoriteUsesStar(!mediaControlFavoriteUsesStar) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.hide_media_control_custom_actions),
+            subtitle = context.getString(R.string.hide_media_control_custom_actions_subtitle),
+            keywords = listOf("notification", "media controls", "custom action", "buttons", "通知", "メディア操作", "ボタン", "非表示"),
+            checked = hideMediaControlCustomActions,
+            activate = { AppSettings.setHideMediaControlCustomActions(!hideMediaControlCustomActions) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.hide_volume_bar),
+            subtitle = context.getString(R.string.hide_volume_bar_subtitle),
+            keywords = listOf("player", "volume", "slider", "プレイヤー", "音量", "バー", "スライダー"),
+            checked = hideVolumeBar,
+            activate = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.hide_radio_playback_bar),
+            subtitle = context.getString(R.string.hide_radio_playback_bar_subtitle),
+            keywords = listOf("radio", "playback", "player", "ラジオ", "再生バー", "プレイヤー"),
+            checked = hideRadioPlaybackBar,
+            activate = { AppSettings.setHideRadioPlaybackBar(!hideRadioPlaybackBar) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.stop_music_on_close),
+            subtitle = context.getString(R.string.stop_music_on_close_subtitle),
+            keywords = listOf("stop playback", "close app", "exit", "task removed", "終了", "アプリを閉じる", "再生停止"),
+            checked = stopOnTaskRemoved,
+            activate = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.work_out_genres),
+            subtitle = context.getString(if (replayGenres) R.string.replay_genres_enabled_subtitle else R.string.replay_genres_disabled_subtitle),
+            keywords = listOf("replay", "genres", "genre tab", "再生まとめ", "ジャンル", "タブ"),
+            checked = replayGenres,
+            activate = { AppSettings.setReplayGenres(!replayGenres) },
+        ),
+    )
+
+    fun buildPreviouslyUnindexedPlayerAndLyricsSearchEntries(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(
+            title = context.getString(R.string.artwork_tap_opens_lyrics),
+            subtitle = context.getString(R.string.artwork_tap_opens_lyrics_subtitle),
+            keywords = listOf("player", "artwork", "tap", "lyrics", "プレイヤー", "アートワーク", "タップ", "歌詞"),
+            checked = artworkTapOpensLyrics,
+            activate = { AppSettings.setArtworkTapOpensLyrics(!artworkTapOpensLyrics) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.lyrics_font_size),
+            subtitle = context.getString(R.string.lyrics_font_size_value, (lyricsFontScale * 100f).roundToInt()),
+            keywords = listOf("lyrics", "font", "size", "scale", "歌詞", "文字", "サイズ", "大きさ"),
+            valueLabel = context.getString(R.string.lyrics_font_size_value, (lyricsFontScale * 100f).roundToInt()),
+            sliderValue = lyricsFontScale,
+            sliderValueRange = 0.6f..1.6f,
+            sliderSteps = 19,
+            onSliderValueChange = AppSettings::setLyricsFontScale,
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.lyrics_text_alignment),
+            subtitle = context.getString(R.string.lyrics_display),
+            keywords = listOf("lyrics", "alignment", "left", "center", "right", "歌詞", "配置", "左揃え", "中央揃え", "右揃え"),
+            valueLabel = context.getString(
+                when (lyricsTextAlignment) {
+                    LyricsTextAlignment.LEFT -> R.string.lyrics_align_left
+                    LyricsTextAlignment.CENTER -> R.string.lyrics_align_center
+                    LyricsTextAlignment.RIGHT -> R.string.lyrics_align_right
+                },
+            ),
+            activate = {
+                val alignments = LyricsTextAlignment.entries
+                AppSettings.setLyricsTextAlignment(alignments[(alignments.indexOf(lyricsTextAlignment) + 1) % alignments.size])
+            },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_quick_action_size),
+            subtitle = context.getString(R.string.player_quick_action_size_subtitle),
+            keywords = listOf("player", "quick action", "size", "プレイヤー", "クイック操作", "サイズ"),
+            valueLabel = "${(playerQuickActionScale * 100f).roundToInt()}%",
+            sliderValue = playerQuickActionScale,
+            sliderValueRange = 0.7f..1.6f,
+            sliderSteps = 8,
+            onSliderValueChange = AppSettings::setPlayerQuickActionScale,
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_quick_action_glass),
+            subtitle = context.getString(R.string.player_quick_action_glass_subtitle),
+            keywords = listOf("player", "quick action", "liquid glass", "プレイヤー", "クイック操作", "ガラス"),
+            checked = playerQuickActionGlass,
+            activate = { AppSettings.setPlayerQuickActionLiquidGlass(!playerQuickActionGlass) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.hide_player_quick_action_circles),
+            subtitle = context.getString(R.string.hide_player_quick_action_circles_subtitle),
+            keywords = listOf("player", "quick action", "circle", "highlight", "プレイヤー", "クイックアクション", "円", "丸"),
+            checked = hidePlayerQuickActionCircles,
+            activate = { AppSettings.setHidePlayerQuickActionCircles(!hidePlayerQuickActionCircles) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.hide_player_control_highlight_circles),
+            subtitle = context.getString(R.string.hide_player_control_highlight_circles_subtitle),
+            keywords = listOf("player", "controls", "highlight", "circle", "buttons", "プレイヤー", "操作ボタン", "選択", "円"),
+            checked = hidePlayerControlHighlightCircles,
+            activate = { AppSettings.setHidePlayerControlHighlightCircles(!hidePlayerControlHighlightCircles) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_details_vertical_menu),
+            subtitle = context.getString(R.string.player_details_vertical_menu_subtitle),
+            keywords = listOf("player", "details", "menu", "vertical", "ellipsis", "プレイヤー", "詳細", "メニュー", "縦", "︙"),
+            checked = playerDetailsVerticalMenu,
+            activate = { AppSettings.setPlayerDetailsVerticalMenu(!playerDetailsVerticalMenu) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_seek_bar_thickness),
+            subtitle = context.getString(R.string.player_bar_thickness_subtitle),
+            keywords = listOf("player", "seek", "progress", "bar", "thickness", "プレイヤー", "シーク", "再生位置", "太さ"),
+            valueLabel = context.getString(R.string.player_bar_thickness_value, playerSeekBarThicknessDp),
+            sliderValue = playerSeekBarThicknessDp.toFloat(),
+            sliderValueRange = 2f..14f,
+            sliderSteps = 11,
+            onSliderValueChange = { AppSettings.setPlayerSeekBarThicknessDp(it.roundToInt()) },
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.player_volume_bar_thickness),
+            subtitle = context.getString(R.string.player_bar_thickness_subtitle),
+            keywords = listOf("player", "volume", "bar", "thickness", "プレイヤー", "音量", "太さ"),
+            valueLabel = context.getString(R.string.player_bar_thickness_value, playerVolumeBarThicknessDp),
+            sliderValue = playerVolumeBarThicknessDp.toFloat(),
+            sliderValueRange = 2f..14f,
+            sliderSteps = 11,
+            onSliderValueChange = { AppSettings.setPlayerVolumeBarThicknessDp(it.roundToInt()) },
+            activate = {},
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.resampler_cutoff),
+            subtitle = context.getString(R.string.resampler_cutoff_subtitle),
+            keywords = listOf("PCM", "resampler", "cutoff", "filter", "frequency", "リサンプラー", "カットオフ", "周波数", "音質"),
+            checked = resamplerCutoffHz > 0,
+            valueLabel = if (resamplerCutoffHz > 0) context.getString(R.string.resampler_cutoff_value, resamplerCutoffHz) else context.getString(R.string.off),
+            sliderValue = resamplerCutoffHz.takeIf { it > 0 }?.toFloat(),
+            sliderValueRange = 8_000f..22_000f,
+            sliderSteps = 13,
+            onSliderValueChange = { AppSettings.setResamplerCutoffHz(it.roundToInt()) },
+            activate = { AppSettings.setResamplerCutoffHz(if (resamplerCutoffHz > 0) 0 else 20_000) },
+        ),
+    )
+
+    fun buildPreviouslyUnindexedAppearanceSearchEntries(): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(
+            title = context.getString(R.string.theme),
+            subtitle = settingsSearchExtras.themeLabel,
+            keywords = listOf("appearance", "theme", "color", "colour", "dark", "light", "AMOLED", "外観", "テーマ", "色", "ダーク", "ライト"),
+            valueLabel = settingsSearchExtras.themeLabel,
+            activate = { showThemePicker.value = true },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.choose_theme_image),
+            subtitle = context.getString(R.string.choose_theme_image_subtitle),
+            keywords = listOf("theme", "custom image", "background", "appearance", "テーマ", "画像", "背景"),
+            valueLabel = context.getString(if (customThemeImageUri.isNullOrBlank()) R.string.choose_image else R.string.theme_image_selected),
+            activate = chooseThemeImage,
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.liquid_glass),
+            subtitle = context.getString(if (liquidGlassSupported) R.string.liquid_glass_subtitle else R.string.liquid_glass_unavailable),
+            keywords = listOf("Liquid Glass", "glass", "translucent", "blur", "液体ガラス", "透明", "ぼかし", "BitChord"),
+            checked = liquidGlass,
+            enabled = liquidGlassSupported,
+            activate = { if (liquidGlassSupported) AppSettings.setLiquidGlass(!liquidGlass) },
+        ),
+        settingsSearchExtras.liquidGlassApple,
+        SettingsSearchEntry(
+            title = context.getString(R.string.high_performance_mode),
+            subtitle = if (highPerformanceMode) {
+                context.getString(R.string.high_performance_active, selectedPerformanceRefreshRate)
+            } else {
+                context.getString(R.string.high_performance_subtitle)
+            },
+            keywords = listOf("performance", "refresh rate", "120Hz", "display", "パフォーマンス", "リフレッシュレート", "高性能"),
+            checked = highPerformanceMode,
+            activate = {
+                if (highPerformanceMode) AppSettings.setHighPerformanceMode(false)
+                else showPerformanceWarning = true
+            },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.show_nerd_stats),
+            subtitle = context.getString(R.string.show_nerd_stats_subtitle),
+            keywords = listOf("technical information", "codec", "bitrate", "nerd stats", "技術情報", "コーデック", "ビットレート"),
+            checked = nerdStats,
+            activate = { AppSettings.setShowNerdStats(!nerdStats) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.screen_orientation),
+            subtitle = context.getString(R.string.screen_orientation_subtitle),
+            keywords = listOf("rotation", "portrait", "landscape", "画面", "回転", "縦向き", "横向き"),
+            valueLabel = context.getString(
+                when (orientationMode) {
+                    ScreenOrientationMode.SYSTEM -> R.string.orientation_system
+                    ScreenOrientationMode.PORTRAIT -> R.string.orientation_portrait
+                    ScreenOrientationMode.LANDSCAPE -> R.string.orientation_landscape
+                },
+            ),
+            activate = {
+                val modes = ScreenOrientationMode.entries
+                AppSettings.setScreenOrientationMode(modes[(modes.indexOf(orientationMode) + 1) % modes.size])
+            },
+        ),
+    )
+
+    fun buildSettingsSearchTailEntries(): List<SettingsSearchEntry> =
+        PlayerQuickAction.entries.map { action ->
+        val titleRes = when (action) {
+            PlayerQuickAction.LYRICS -> R.string.quick_action_lyrics
+            PlayerQuickAction.ADD_TO_PLAYLIST -> R.string.quick_action_add_to_playlist
+            PlayerQuickAction.PLAYBACK_TUNING -> R.string.quick_action_playback_tuning
+            PlayerQuickAction.QUEUE -> R.string.quick_action_queue
+            PlayerQuickAction.PLAYLISTS -> R.string.quick_action_playlists
+            PlayerQuickAction.SEARCH -> R.string.quick_action_search
+            PlayerQuickAction.ALBUM -> R.string.go_to_album
+            PlayerQuickAction.ARTIST -> R.string.go_to_artist
+            PlayerQuickAction.EQUALIZER -> R.string.equalizer
+            PlayerQuickAction.CHROMECAST -> R.string.chromecast
+            PlayerQuickAction.SLEEP_TIMER -> R.string.sleep_timer
+            PlayerQuickAction.TAG_EDITOR -> R.string.tag_editor
+            PlayerQuickAction.EDIT_LYRICS -> R.string.edit_lyrics
+            PlayerQuickAction.DETAILS -> R.string.details
+            PlayerQuickAction.SHARE_FILE -> R.string.share_file
+            PlayerQuickAction.FAVORITE -> R.string.quick_action_favorite
+            PlayerQuickAction.SHUFFLE -> R.string.player_control_shuffle
+            PlayerQuickAction.REPEAT -> R.string.player_control_repeat
+        }
+        val title = context.getString(titleRes)
+        SettingsSearchEntry(
+            title = title,
+            subtitle = context.getString(R.string.player_quick_action_order_subtitle),
+            keywords = listOf("player", "quick action", "shortcut", "order", "プレーヤー", "クイック", "ショートカット", "並び替え"),
+            checked = action in quickActions,
+        ) {
+            AppSettings.setPlayerQuickActions(
+                if (action in quickActions) quickActions - action else quickActions + action,
+            )
+        }
+    } + settingsSearchExtras.playerDetailsMenu + listOf(
+        SettingsSearchEntry(
+            context.getString(R.string.local_folder_hierarchy),
+            context.getString(R.string.local_folder_hierarchy_subtitle),
+            listOf("folder", "hierarchy", "search", "フォルダ", "階層", "検索"),
+            localFolderHierarchy,
+        ) { AppSettings.setLocalFolderHierarchy(!localFolderHierarchy) },
+        SettingsSearchEntry(
+            context.getString(R.string.remember_last_opened_folder),
+            context.getString(R.string.remember_last_opened_folder_subtitle),
+            listOf("folder", "recent", "last opened", "remember", "フォルダ", "最近", "前回", "開いた場所"),
+            rememberLastOpenedFolder,
+        ) { AppSettings.setRememberLastOpenedFolder(!rememberLastOpenedFolder) },
+        SettingsSearchEntry(
+            context.getString(R.string.include_remote_source_media_in_library),
+            context.getString(R.string.include_remote_source_media_in_library_subtitle),
+            listOf("library", "remote", "server", "webdav", "jellyfin", "navidrome", "subsonic", "nextcloud", "ライブラリ", "リモート", "サーバー", "音源"),
+            includeRemoteSourceMediaInLibrary,
+        ) { AppSettings.setIncludeRemoteSourceMediaInLibrary(!includeRemoteSourceMediaInLibrary) },
+        settingsSearchExtras.musicFolderRoot,
+        SettingsSearchEntry(
+            context.getString(R.string.full_screen_collection_artwork),
+            context.getString(R.string.full_screen_collection_artwork_subtitle),
+            listOf("artwork", "collection", "library", "album", "全画面", "アート", "背景"),
+            fullScreenCollectionArtwork,
+        ) { AppSettings.setFullScreenCollectionArtwork(!fullScreenCollectionArtwork) },
+        SettingsSearchEntry(
+            context.getString(R.string.persistent_playlist_artwork),
+            context.getString(R.string.persistent_playlist_artwork_subtitle),
+            listOf("playlist", "artwork", "cache", "cover", "プレイリスト", "アート", "永続", "キャッシュ", "読み込み"),
+            persistentPlaylistArtwork,
+        ) { AppSettings.setPersistentPlaylistArtwork(!persistentPlaylistArtwork) },
+        SettingsSearchEntry(
+            context.getString(R.string.white_collection_action_buttons),
+            context.getString(R.string.white_collection_action_buttons_subtitle),
+            listOf("album", "playlist", "play", "shuffle", "white", "アルバム", "プレイリスト", "再生", "シャッフル", "白背景"),
+            whiteCollectionActionButtons,
+        ) { AppSettings.setWhiteCollectionActionButtons(!whiteCollectionActionButtons) },
+        settingsSearchExtras.whiteCollectionPlayButton,
+        SettingsSearchEntry(
+            context.getString(R.string.tablet_lyrics_beside_player),
+            context.getString(R.string.tablet_lyrics_beside_player_subtitle),
+            listOf("tablet", "fullscreen", "full screen", "player", "wide screen", "タブレット", "全画面", "プレイヤー", "横長"),
+            tabletFullscreenPlayer,
+        ) { AppSettings.setTabletFullscreenPlayer(!tabletFullscreenPlayer) },
+        SettingsSearchEntry(
+            context.getString(R.string.hide_collection_top_bar),
+            context.getString(R.string.hide_collection_top_bar_subtitle),
+            listOf("library", "album", "artist", "playlist", "header", "ライブラリ", "アルバム", "アーティスト", "上部バー"),
+            hideCollectionTopBar,
+        ) { AppSettings.setHideCollectionTopBar(!hideCollectionTopBar) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.source),
+            subtitle = context.getString(R.string.sources_subtitle),
+            keywords = listOf("source", "addon", "webdav", "smb", "server", "音源", "ソース", "アドオン", "WebDAV", "共有フォルダ"),
+            activate = onManageSources,
+        ),
+        SettingsSearchEntry(
+            context.getString(R.string.hide_floating_collection_controls),
+            context.getString(R.string.hide_floating_collection_controls_subtitle),
+            listOf("album", "playlist", "artwork", "back", "settings", "アルバム", "プレイリスト", "アート", "戻る", "設定", "ボタン"),
+            hideFloatingCollectionControls,
+        ) { AppSettings.setHideFloatingCollectionControls(!hideFloatingCollectionControls) },
+        SettingsSearchEntry(
+            context.getString(R.string.artists_open_albums),
+            context.getString(R.string.artists_open_albums_subtitle),
+            listOf("artist", "album", "アーティスト", "アルバム", "曲一覧"),
+            artistsOpenAlbums,
+        ) { AppSettings.setArtistsOpenAlbums(!artistsOpenAlbums) },
+        SettingsSearchEntry(
+            context.getString(R.string.shuffle_artist_albums),
+            context.getString(R.string.shuffle_artist_albums_subtitle),
+            listOf("artist", "album", "shuffle", "アーティスト", "アルバム", "シャッフル"),
+            shuffleArtistAlbums,
+        ) { AppSettings.setShuffleArtistAlbums(!shuffleArtistAlbums) },
+        SettingsSearchEntry(
+            context.getString(R.string.online_album_artist_artwork),
+            context.getString(R.string.online_album_artist_artwork_subtitle),
+            listOf("album artist", "artist image", "cover", "deezer", "アルバムアーティスト", "カバー", "画像", "オンライン", "通信"),
+            onlineAlbumArtistArtwork,
+        ) { AppSettings.setOnlineAlbumArtistArtwork(!onlineAlbumArtistArtwork) },
+    )
+
+    fun buildSettingsSearchEntries(): List<SettingsSearchEntry> =
+        buildPlayerSurfaceSearchEntries() +
+        settingsSearchExtras.queueHeaderControl +
+        listOf(settingsSearchExtras.hideExplicitBadge) +
+        buildSettingsSearchEntriesPart1() +
+        settingsSearchExtras.sponsorBlock +
+        buildSettingsSearchEntriesPart2() +
+        buildSettingsSearchEntriesPart3() +
+        buildSettingsSearchEntriesPart4() +
+        buildSettingsSearchEntriesPart5() +
+        buildPreviouslyUnindexedPlaybackSearchEntries() +
+        buildPreviouslyUnindexedPlayerAndLyricsSearchEntries() +
+        buildPreviouslyUnindexedAppearanceSearchEntries() +
+        buildSettingsSearchTailEntries()
+
+    fun buildAllSettingsSearchEntries(): List<SettingsSearchEntry> = buildSettingsSearchEntries() +
+        settingsSearchExtras.lockScreenPlayerEntries +
+        settingsSearchExtras.downmixAndPauseEntries +
+        settingsSearchExtras.queueManagerAppearanceEntries +
+        settingsSearchExtras.searchArtistArtworkEntries +
+        settingsSearchExtras.dedicatedFontEntries +
+        settingsSearchExtras.playerVolumeBarVerticalOffsetEntries +
+        listOf(settingsSearchExtras.expandArtworkWhenVolumeBarHidden) +
+        settingsSearchExtras.playlistDisplayEntries + listOf(
+        SettingsSearchEntry(
+            title = context.getString(R.string.download_storage_mode),
+            subtitle = context.getString(R.string.download_storage_mode_subtitle),
+            keywords = listOf("download", "source", "quality", "folder", "ダウンロード", "保存先", "音質", "オンラインソース"),
+            valueLabel = context.getString(
+                if (downloadStorageMode == DownloadStorageMode.SOURCE_BEST_TO_FOLDER) {
+                    R.string.download_storage_source_best
+                } else {
+                    R.string.download_storage_app_managed
+                },
+            ),
+            activate = {
+                AppSettings.setDownloadStorageMode(
+                    if (downloadStorageMode == DownloadStorageMode.SOURCE_BEST_TO_FOLDER) {
+                        DownloadStorageMode.APP_MANAGED
+                    } else {
+                        DownloadStorageMode.SOURCE_BEST_TO_FOLDER
+                    },
+                )
+            },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.download_destination_folder),
+            subtitle = context.getString(
+                if (!downloadDestinationFolderAvailable) R.string.download_destination_folder_not_set
+                else R.string.download_destination_folder_selected,
+            ),
+            keywords = listOf("download", "folder", "destination", "SAF", "ダウンロード", "保存先", "フォルダ"),
+            valueLabel = context.getString(
+                if (!downloadDestinationFolderAvailable) R.string.download_destination_folder_not_set
+                else R.string.download_destination_folder_selected,
+            ),
+            activate = { downloadDestinationFolderPicker.launch(null) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.ffmpeg_unsupported_audio_transcode),
+            subtitle = context.getString(R.string.ffmpeg_unsupported_audio_transcode_subtitle),
+            keywords = listOf("FFmpeg", "unsupported audio", "APE", "WavPack", "TTA", "TAK", "PCM", "未対応音源", "デコード", "変換"),
+            checked = ffmpegUnsupportedAudioTranscodeEnabled,
+            activate = { AppSettings.setFfmpegUnsupportedAudioTranscodeEnabled(!ffmpegUnsupportedAudioTranscodeEnabled) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.in_app_video_playback),
+            subtitle = context.getString(R.string.in_app_video_playback_subtitle),
+            keywords = listOf("video", "YouTube video", "local video", "動画", "映像", "ローカル動画", "YouTube"),
+            checked = inAppVideoPlaybackEnabled,
+            activate = { AppSettings.setInAppVideoPlaybackEnabled(!inAppVideoPlaybackEnabled) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.show_video_audio_version_button),
+            subtitle = context.getString(R.string.show_video_audio_version_button_subtitle),
+            keywords = listOf("YouTube", "video", "audio version", "switch", "動画", "音声", "切り替え", "ボタン"),
+            checked = showVideoAudioVersionButton,
+            activate = { AppSettings.setShowVideoAudioVersionButton(!showVideoAudioVersionButton) },
+        ),
+    ) +
+        settingsSearchExtras.songsShuffleFloatingButton +
+        settingsSearchExtras.playerBackdropColorEntries +
+        settingsSearchExtras.musicLibraryTopBarEntries +
+        settingsSearchExtras.crossfadeEntries +
+        settingsSearchExtras.pioneerMsr +
+        settingsSearchExtras.dseeHx +
+        listOf(
+            SettingsSearchEntry(
+                title = context.getString(R.string.ab_repeat),
+                subtitle = context.getString(R.string.ab_repeat_subtitle),
+                keywords = listOf("A-B", "AB repeat", "loop section", "リピート", "区間リピート", "A-Bリピート"),
+                checked = abRepeatEnabled,
+                activate = { AppSettings.setAbRepeatEnabled(!abRepeatEnabled) },
+            ),
+            SettingsSearchEntry(
+                title = context.getString(R.string.scheduled_playlist),
+                subtitle = context.getString(R.string.scheduled_playlist_subtitle),
+                keywords = listOf("playlist", "schedule", "time", "alarm", "自動再生", "時刻", "プレイリスト"),
+                checked = scheduledPlaylistSpec.enabled,
+                activate = { showScheduledPlaylistDialog = true },
+            ),
+            SettingsSearchEntry(
+                title = context.getString(R.string.headphone_burn_in),
+                subtitle = context.getString(R.string.headphone_burn_in_subtitle),
+                keywords = listOf("headphones", "earphones", "burn-in", "noise", "sweep", "慣らし", "イヤホン", "ヘッドホン", "ノイズ", "スイープ"),
+                checked = headphoneBurnInEnabled,
+                activate = { showHeadphoneBurnInDialog = true },
+            ),
+        ) +
+        settingsSearchExtras.widgetOpacityEntry +
+        settingsSearchExtras.widgetBackgroundOpacityEntry +
+        settingsSearchExtras.navigationTabEntries +
+        settingsSearchExtras.libraryCategoryEntries +
+        settingsSearchExtras.supplementalEntries +
+        settingsSearchExtras.additionalArtworkEntries + settingsSearchExtras.collectionActionEntries + settingsSearchExtras.playerInkEntries + SettingsSearchEntry(
+        context.getString(R.string.navigation_bar_force_white),
+        context.getString(R.string.navigation_bar_force_white_subtitle),
         listOf("navigation bar", "system bar", "gesture handle", "back", "home", "white", "ナビゲーションバー", "戻る", "ホーム", "ジェスチャーバー", "白"),
         forceWhiteNavigationBar,
     ) { AppSettings.setForceWhiteNavigationBar(!forceWhiteNavigationBar) } + listOf(
         SettingsSearchEntry(
-            title = stringResource(R.string.artist_signatures),
-            subtitle = stringResource(R.string.artist_signatures_subtitle),
+            title = context.getString(R.string.artist_signatures),
+            subtitle = context.getString(R.string.artist_signatures_subtitle),
             keywords = listOf("artist signature", "signature", "autograph", "Apple Music", "Apple logo", "artist logo", "アーティスト署名", "アーティストロゴ", "Apple Music公式ロゴ", "署名"),
             checked = signatureApiEnabled,
             activate = { AppSettings.setSignatureApiEnabled(!signatureApiEnabled) },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.load_online_artwork_for_local_artists),
-            subtitle = stringResource(R.string.load_online_artwork_for_local_artists_subtitle),
+            title = context.getString(R.string.load_online_artwork_for_local_artists),
+            subtitle = context.getString(R.string.load_online_artwork_for_local_artists_subtitle),
             keywords = listOf("local artist", "online artwork", "artist logo", "this device", "ローカルアーティスト", "オンライン画像", "アーティストロゴ", "この端末"),
             checked = loadOnlineArtworkForLocalArtists,
             activate = { AppSettings.setLoadOnlineArtworkForLocalArtists(!loadOnlineArtworkForLocalArtists) },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.artist_signatures_url),
-            subtitle = stringResource(R.string.artist_signatures_subtitle),
+            title = context.getString(R.string.artist_signatures_url),
+            subtitle = context.getString(R.string.artist_signatures_subtitle),
             keywords = listOf("artist signature api", "signature url", "アーティスト署名API", "署名API", "API URL"),
             activate = { showArtistSignatureEditor = true },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.spotify_canvas_setup),
-            subtitle = stringResource(R.string.spotify_canvas_setup_description),
+            title = context.getString(R.string.spotify_canvas_setup),
+            subtitle = context.getString(R.string.spotify_canvas_setup_description),
             keywords = listOf("Spotify Canvas", "Spotify", "Canvas", "sp_dc", "スポティファイ", "キャンバス"),
-            valueLabel = stringResource(R.string.spotify_canvas_cookie_saved).takeIf { spotifySpdcToken.isNotBlank() },
+            valueLabel = context.getString(R.string.spotify_canvas_cookie_saved).takeIf { spotifySpdcToken.isNotBlank() },
             activate = { showSpotifyCanvasEditor = true },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.prioritize_spotify_canvas),
-            subtitle = stringResource(R.string.prioritize_spotify_canvas_subtitle),
+            title = context.getString(R.string.prioritize_spotify_canvas),
+            subtitle = context.getString(R.string.prioritize_spotify_canvas_subtitle),
             keywords = listOf("Spotify Canvas priority", "Spotify", "Canvas", "Spotify優先", "Canvas優先"),
             checked = prioritizeSpotifyCanvas,
             activate = { AppSettings.setPrioritizeSpotifyCanvas(!prioritizeSpotifyCanvas) },
         ),
     ) + listOf(
         SettingsSearchEntry(
-            title = stringResource(R.string.autoplay),
-            subtitle = stringResource(R.string.autoplay_settings_subtitle),
+            title = context.getString(R.string.autoplay),
+            subtitle = context.getString(R.string.autoplay_settings_subtitle),
             keywords = listOf("AutoPlay", "autoplay", "radio", "YouTube Music", "device", "自動再生", "端末内"),
             checked = autoplaySource != com.music.bitchord.data.settings.AutoplaySource.OFF,
-            valueLabel = stringResource(
+            valueLabel = context.getString(
                 when (autoplaySource) {
                     com.music.bitchord.data.settings.AutoplaySource.OFF -> R.string.autoplay_source_off
                     com.music.bitchord.data.settings.AutoplaySource.YOUTUBE_MUSIC -> R.string.autoplay_source_youtube_music
@@ -5348,10 +5402,10 @@ fun SettingsScreen(
             },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.lyrics_auto_strictness_title),
-            subtitle = stringResource(R.string.lyrics_auto_strictness_subtitle),
+            title = context.getString(R.string.lyrics_auto_strictness_title),
+            subtitle = context.getString(R.string.lyrics_auto_strictness_subtitle),
             keywords = listOf("lyrics", "match", "strictness", "歌詞", "検索", "厳密さ"),
-            valueLabel = stringResource(
+            valueLabel = context.getString(
                 when (com.music.bitchord.data.lyrics.LyricsStrictness.fromPreference(lyricsAutoStrictness)) {
                     com.music.bitchord.data.lyrics.LyricsStrictness.STRICT -> R.string.lyrics_strict_strict
                     com.music.bitchord.data.lyrics.LyricsStrictness.STANDARD -> R.string.lyrics_strict_standard
@@ -5366,45 +5420,45 @@ fun SettingsScreen(
             },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.volume_handoff),
-            subtitle = stringResource(R.string.volume_handoff_subtitle),
+            title = context.getString(R.string.volume_handoff),
+            subtitle = context.getString(R.string.volume_handoff_subtitle),
             keywords = listOf("volume", "sound", "audio", "音量", "アプリ別", "分ける"),
             checked = volumeHandoff,
             activate = { AppSettings.setVolumeHandoff(!volumeHandoff) },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.lock_bottom_bar_expanded),
-            subtitle = stringResource(R.string.lock_bottom_bar_expanded_subtitle),
+            title = context.getString(R.string.lock_bottom_bar_expanded),
+            subtitle = context.getString(R.string.lock_bottom_bar_expanded_subtitle),
             keywords = listOf("mini player", "bottom bar", "fixed", "ミニプレイヤー", "固定", "ボトムバー"),
             checked = lockBottomBarExpanded,
             activate = { AppSettings.setLockBottomBarExpanded(!lockBottomBarExpanded) },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.font_title),
-            subtitle = stringResource(R.string.font_subtitle),
+            title = context.getString(R.string.font_title),
+            subtitle = context.getString(R.string.font_subtitle),
             keywords = listOf("font", "typeface", "ttf", "otf", "フォント", "書体"),
-            valueLabel = if (customFontPath.isNotEmpty()) customFontName.ifBlank { stringResource(R.string.font_custom) }
-                else stringResource(R.string.font_default),
+            valueLabel = if (customFontPath.isNotEmpty()) customFontName.ifBlank { context.getString(R.string.font_custom) }
+                else context.getString(R.string.font_default),
             activate = chooseCustomFont,
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.grid_titles),
-            subtitle = stringResource(R.string.grid_titles_subtitle),
+            title = context.getString(R.string.grid_titles),
+            subtitle = context.getString(R.string.grid_titles_subtitle),
             keywords = listOf("grid", "title", "artwork", "グリッド", "タイトル", "ジャケット"),
             checked = gridTitleOverlay,
-            valueLabel = stringResource(if (gridTitleOverlay) R.string.grid_titles_on_art else R.string.grid_titles_below),
+            valueLabel = context.getString(if (gridTitleOverlay) R.string.grid_titles_on_art else R.string.grid_titles_below),
             activate = { AppSettings.setGridTitleOverlay(!gridTitleOverlay) },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.hide_library_grid_playlist_play_button),
-            subtitle = stringResource(R.string.hide_library_grid_playlist_play_button_subtitle),
+            title = context.getString(R.string.hide_library_grid_playlist_play_button),
+            subtitle = context.getString(R.string.hide_library_grid_playlist_play_button_subtitle),
             keywords = listOf("library", "playlist", "grid", "play button", "hide", "ライブラリ", "プレイリスト", "グリッド", "再生ボタン", "非表示"),
             checked = hideLibraryGridPlaylistPlayButton,
             activate = { AppSettings.setHideLibraryGridPlaylistPlayButton(!hideLibraryGridPlaylistPlayButton) },
         ),
         SettingsSearchEntry(
-            title = stringResource(R.string.library_grid_playlist_menu_artwork_color),
-            subtitle = stringResource(R.string.library_grid_playlist_menu_artwork_color_subtitle),
+            title = context.getString(R.string.library_grid_playlist_menu_artwork_color),
+            subtitle = context.getString(R.string.library_grid_playlist_menu_artwork_color_subtitle),
             keywords = listOf("library", "playlist", "grid", "menu", "artwork", "color", "ライブラリ", "プレイリスト", "グリッド", "メニュー", "アルバムアート", "色"),
             checked = libraryGridPlaylistMenuUsesArtworkColor,
             activate = { AppSettings.setLibraryGridPlaylistMenuUsesArtworkColor(!libraryGridPlaylistMenuUsesArtworkColor) },
@@ -5420,10 +5474,10 @@ fun SettingsScreen(
         }
         val current = gridColumns[kind.key] ?: kind.defaultColumns
         SettingsSearchEntry(
-            title = stringResource(label),
-            subtitle = stringResource(R.string.grid_size_subtitle),
+            title = context.getString(label),
+            subtitle = context.getString(R.string.grid_size_subtitle),
             keywords = listOf("grid", "columns", "size", "グリッド", "列", "表示数", "大きさ"),
-            valueLabel = stringResource(R.string.grid_columns_value, current),
+            valueLabel = context.getString(R.string.grid_columns_value, current),
             sliderValue = current.toFloat(),
             sliderValueRange = com.music.bitchord.data.settings.GridKind.MIN_COLUMNS.toFloat()..
                 com.music.bitchord.data.settings.GridKind.MAX_COLUMNS.toFloat(),
@@ -5434,6 +5488,10 @@ fun SettingsScreen(
         )
     }
 
+
+    }
+
+    val settingsSearchEntries = settingsSearchBuilder.buildAllSettingsSearchEntries()
 
     LaunchedEffect(selectedPerformanceRefreshRate, performanceRefreshRate) {
         if (selectedPerformanceRefreshRate != performanceRefreshRate) {
