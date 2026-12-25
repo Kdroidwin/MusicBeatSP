@@ -1191,6 +1191,20 @@ object AppSettings {
     /** Uses Android's user-confirmed screen pinning and exposes the player over the lock screen. */
     val musicOnlyDeviceMode = MutableStateFlow(false)
     val keepScreenOn = MutableStateFlow(false)
+    /** Show a custom player over the system keyguard when the display wakes. */
+    val lockScreenPlayer = MutableStateFlow(false)
+    /** Also show the lock-screen player when the current track is paused. */
+    val lockScreenWhenPaused = MutableStateFlow(false)
+    /** Use the large stacked clock rather than the compact date-and-time line. */
+    val lockScreenLargeClock = MutableStateFlow(true)
+    /** Allow Canvas and other animated artwork on the lock-screen player. */
+    val lockScreenAnimatedArtwork = MutableStateFlow(true)
+    /** Use a portrait frame for still artwork on the lock-screen player. */
+    val lockScreenTallArtwork = MutableStateFlow(true)
+    /** Show the flashlight and secondary action buttons under the lock-screen controls. */
+    val lockScreenQuickActions = MutableStateFlow(true)
+    /** When true, the secondary lock-screen action opens the secure camera instead of BitChord. */
+    val lockScreenCameraAction = MutableStateFlow(false)
     /** Keeps the display awake while the full lyrics panel is open. */
     val keepScreenOnDuringLyrics = MutableStateFlow(true)
     val screenOrientationMode = MutableStateFlow(ScreenOrientationMode.SYSTEM)
@@ -2492,6 +2506,13 @@ object AppSettings {
         showNavigationBar.value = prefs.getBoolean(KEY_SHOW_NAVIGATION_BAR, true)
         musicOnlyDeviceMode.value = prefs.getBoolean(KEY_MUSIC_ONLY_DEVICE_MODE, false)
         keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
+        lockScreenPlayer.value = prefs.getBoolean(KEY_LOCK_SCREEN_PLAYER, false)
+        lockScreenWhenPaused.value = prefs.getBoolean(KEY_LOCK_SCREEN_WHEN_PAUSED, false)
+        lockScreenLargeClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, true)
+        lockScreenAnimatedArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_ANIMATED_ARTWORK, true)
+        lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
+        lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
+        lockScreenCameraAction.value = prefs.getBoolean(KEY_LOCK_SCREEN_CAMERA_ACTION, false)
         keepScreenOnDuringLyrics.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON_DURING_LYRICS, true)
         screenOrientationMode.value = runCatching {
             ScreenOrientationMode.valueOf(prefs.getString(KEY_SCREEN_ORIENTATION, ScreenOrientationMode.SYSTEM.name) ?: ScreenOrientationMode.SYSTEM.name)
@@ -4647,6 +4668,41 @@ object AppSettings {
     fun setKeepScreenOn(value: Boolean) {
         keepScreenOn.value = value
         prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+    }
+
+    fun setLockScreenPlayer(value: Boolean) {
+        lockScreenPlayer.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_PLAYER, value).apply()
+    }
+
+    fun setLockScreenWhenPaused(value: Boolean) {
+        lockScreenWhenPaused.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_WHEN_PAUSED, value).apply()
+    }
+
+    fun setLockScreenLargeClock(value: Boolean) {
+        lockScreenLargeClock.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, value).apply()
+    }
+
+    fun setLockScreenAnimatedArtwork(value: Boolean) {
+        lockScreenAnimatedArtwork.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_ANIMATED_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenTallArtwork(value: Boolean) {
+        lockScreenTallArtwork.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenQuickActions(value: Boolean) {
+        lockScreenQuickActions.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, value).apply()
+    }
+
+    fun setLockScreenCameraAction(value: Boolean) {
+        lockScreenCameraAction.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_CAMERA_ACTION, value).apply()
     }
 
     fun setKeepScreenOnDuringLyrics(value: Boolean) {
@@ -7246,6 +7302,13 @@ object AppSettings {
     private const val KEY_SHOW_NAVIGATION_BAR = "show_navigation_bar"
     private const val KEY_MUSIC_ONLY_DEVICE_MODE = "music_only_device_mode"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_LOCK_SCREEN_PLAYER = "lock_screen_player"
+    private const val KEY_LOCK_SCREEN_WHEN_PAUSED = "lock_screen_when_paused"
+    private const val KEY_LOCK_SCREEN_LARGE_CLOCK = "lock_screen_large_clock"
+    private const val KEY_LOCK_SCREEN_ANIMATED_ARTWORK = "lock_screen_animated_artwork"
+    private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
+    private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"
+    private const val KEY_LOCK_SCREEN_CAMERA_ACTION = "lock_screen_camera_action"
     private const val KEY_KEEP_SCREEN_ON_DURING_LYRICS = "keep_screen_on_during_lyrics"
     private const val KEY_SCREEN_ORIENTATION = "screen_orientation_mode"
     private const val KEY_FAVORITE_USES_STAR = "favorite_uses_star"

@@ -488,6 +488,20 @@ class PlaybackService : MediaLibraryService() {
             }
         }
     }
+    private val lockScreenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val activePlayer = player
+            val hasTrack = activePlayer?.currentMediaItem != null
+            val isPlaying = activePlayer?.isPlaying == true
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> com.music.bitchord.ui.lockscreen.LockScreenController
+                    .onScreenOff(this@PlaybackService, hasTrack, isPlaying)
+                Intent.ACTION_SCREEN_ON -> com.music.bitchord.ui.lockscreen.LockScreenController
+                    .onScreenOn(this@PlaybackService, hasTrack, isPlaying)
+                Intent.ACTION_USER_PRESENT -> com.music.bitchord.ui.lockscreen.LockScreenController.onUserPresent()
+            }
+        }
+    }
     @Volatile private var headphoneRouteConnected = false
     private val outputDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
@@ -1833,6 +1847,16 @@ class PlaybackService : MediaLibraryService() {
             this,
             volumeNoisyReceiver,
             android.content.IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            lockScreenReceiver,
+            android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         applyOutputRoute()
@@ -6984,6 +7008,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         VolumeHandoff.update(this, false)
         runCatching { unregisterReceiver(volumeNoisyReceiver) }
+        runCatching { unregisterReceiver(lockScreenReceiver) }
         // Close the current audible segment before the service scope/player is
         // torn down. This captures a track that crossed the configured history
         // threshold since the last five-second sampler tick.

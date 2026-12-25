@@ -70,6 +70,7 @@ import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Gradient
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
@@ -78,6 +79,8 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.MusicNote
@@ -266,6 +269,7 @@ import com.music.bitchord.feature.localmusic.data.MusicoletImportFailure
 import com.music.bitchord.feature.localmusic.data.PreparedMusicoletBackup
 import com.music.bitchord.feature.localsearch.ui.components.LocalSearchField
 import com.music.bitchord.ui.screens.WearOsSettingsRow
+import com.music.bitchord.ui.lockscreen.LockScreenAccess
 import com.music.bitchord.wear.WatchInstaller
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -1394,6 +1398,7 @@ private fun KuwoTrailingTimestampSettingRow() {
 private enum class SettingsSearchCategory(val titleRes: Int, val icon: ImageVector) {
     PLAYBACK(R.string.settings_category_playback, Icons.Rounded.Headphones),
     PLAYER(R.string.settings_category_player, Icons.Rounded.PlayArrow),
+    LOCK_SCREEN(R.string.settings_category_lock_screen, Icons.Rounded.Lock),
     MODELS(R.string.model_sources, Icons.Rounded.Memory),
     LYRICS(R.string.settings_category_lyrics, Icons.AutoMirrored.Rounded.Notes),
     LIBRARY(R.string.settings_category_library, Icons.Rounded.LibraryMusic),
@@ -1407,6 +1412,7 @@ private enum class SettingsSearchCategory(val titleRes: Int, val icon: ImageVect
 private fun settingsSearchCategory(text: String): SettingsSearchCategory {
     val value = text.lowercase(Locale.ROOT)
     return when {
+        listOf("lock screen", "lockscreen", "keyguard", "ロック画面", "ロック画面プレイヤー").any(value::contains) -> SettingsSearchCategory.LOCK_SCREEN
         listOf("lyrics", "歌詞", "lrc", "歌詞ソース").any(value::contains) -> SettingsSearchCategory.LYRICS
         listOf("radio", "radiko", "onsen", "音泉", "ラジオ", "録音").any(value::contains) -> SettingsSearchCategory.RADIO
         listOf("appearance", "theme", "color", "colour", "font", "artwork", "blur", "icon", "animation", "widget", "ウィジェット", "外観", "テーマ", "色", "フォント", "アートワーク", "ぼかし", "アイコン").any(value::contains) -> SettingsSearchCategory.APPEARANCE
@@ -1416,6 +1422,256 @@ private fun settingsSearchCategory(text: String): SettingsSearchCategory {
         listOf("player", "queue", "timer", "control", "chromecast", "favorite", "media", "プレイヤー", "キュー", "タイマー", "操作", "お気に入り", "キャスト").any(value::contains) -> SettingsSearchCategory.PLAYER
         listOf("status bar", "navigation bar", "system", "backup", "import", "export", "storage", "language", "performance", "screen", "settings", "app", "ステータスバー", "ナビゲーションバー", "バックアップ", "インポート", "エクスポート", "ストレージ", "言語", "パフォーマンス", "画面", "設定", "アプリ").any(value::contains) -> SettingsSearchCategory.SYSTEM
         else -> SettingsSearchCategory.OTHER
+    }
+}
+
+@Composable
+private fun rememberOverlayPermissionGranted(context: Context): Boolean {
+    var granted by remember(context) { mutableStateOf(LockScreenAccess.granted(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(context, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) granted = LockScreenAccess.granted(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return granted
+}
+
+@Composable
+private fun lockScreenPlayerSearchEntries(): List<SettingsSearchEntry> {
+    val context = LocalContext.current
+    var enableOnReturn by rememberSaveable { mutableStateOf(false) }
+    val enabled by AppSettings.lockScreenPlayer.collectAsStateWithLifecycle()
+    val paused by AppSettings.lockScreenWhenPaused.collectAsStateWithLifecycle()
+    val largeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()
+    val animatedArtwork by AppSettings.lockScreenAnimatedArtwork.collectAsStateWithLifecycle()
+    val tallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
+    val quickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
+    val cameraAction by AppSettings.lockScreenCameraAction.collectAsStateWithLifecycle()
+    val overlayGranted = rememberOverlayPermissionGranted(context)
+    LaunchedEffect(overlayGranted, enableOnReturn) {
+        if (overlayGranted && enableOnReturn) {
+            enableOnReturn = false
+            AppSettings.setLockScreenPlayer(true)
+        }
+    }
+
+    return listOf(
+        SettingsSearchEntry(
+            title = stringResource(R.string.lock_screen_player),
+            subtitle = stringResource(
+                if (overlayGranted) R.string.lock_screen_player_subtitle
+                else R.string.lock_screen_player_permission_subtitle,
+            ),
+            keywords = listOf("lock screen", "lockscreen", "keyguard", "overlay", "ロック画面", "重ねて表示"),
+            checked = enabled,
+            activate = {
+                if (enabled) AppSettings.setLockScreenPlayer(false)
+                else if (overlayGranted) AppSettings.setLockScreenPlayer(true)
+                else {
+                    enableOnReturn = true
+                    LockScreenAccess.openSettings(context)
+                }
+            },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.lock_screen_when_paused),
+            subtitle = stringResource(R.string.lock_screen_when_paused_subtitle),
+            keywords = listOf("paused", "pause", "lock screen", "一時停止", "ロック画面"),
+            checked = paused,
+            enabled = enabled,
+            activate = { AppSettings.setLockScreenWhenPaused(!paused) },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.lock_screen_clock),
+            subtitle = stringResource(R.string.lock_screen_clock_subtitle),
+            keywords = listOf("clock", "time", "large", "compact", "時計", "時刻", "ロック画面"),
+            valueLabel = stringResource(if (largeClock) R.string.lock_screen_clock_large else R.string.lock_screen_clock_compact),
+            enabled = enabled,
+            activate = { AppSettings.setLockScreenLargeClock(!largeClock) },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.lock_screen_animated_artwork),
+            subtitle = stringResource(R.string.lock_screen_animated_artwork_subtitle),
+            keywords = listOf("canvas", "motion", "video", "アニメーション", "動く", "ロック画面"),
+            checked = animatedArtwork,
+            enabled = enabled,
+            activate = { AppSettings.setLockScreenAnimatedArtwork(!animatedArtwork) },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.lock_screen_tall_artwork),
+            subtitle = stringResource(R.string.lock_screen_tall_artwork_subtitle),
+            keywords = listOf("portrait", "tall", "artwork", "縦長", "アートワーク", "ロック画面"),
+            checked = tallArtwork,
+            enabled = enabled,
+            activate = { AppSettings.setLockScreenTallArtwork(!tallArtwork) },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.lock_screen_quick_actions),
+            subtitle = stringResource(R.string.lock_screen_quick_actions_subtitle),
+            keywords = listOf("flashlight", "camera", "bit chord", "ライト", "カメラ", "ロック画面"),
+            checked = quickActions,
+            enabled = enabled,
+            activate = { AppSettings.setLockScreenQuickActions(!quickActions) },
+        ),
+        SettingsSearchEntry(
+            title = stringResource(R.string.lock_screen_secondary_action),
+            subtitle = stringResource(R.string.lock_screen_quick_actions_subtitle),
+            keywords = listOf("camera", "bit chord", "open app", "ライトとカメラ", "ライトとBitChord", "ロック画面"),
+            valueLabel = stringResource(if (cameraAction) R.string.lock_screen_action_camera else R.string.lock_screen_action_bit_chord),
+            enabled = enabled && quickActions,
+            activate = { AppSettings.setLockScreenCameraAction(!cameraAction) },
+        ),
+    )
+}
+
+@Composable
+private fun LockScreenPlayerSettingsGroup() {
+    val context = LocalContext.current
+    var enableOnReturn by rememberSaveable { mutableStateOf(false) }
+    val enabled by AppSettings.lockScreenPlayer.collectAsStateWithLifecycle()
+    val paused by AppSettings.lockScreenWhenPaused.collectAsStateWithLifecycle()
+    val largeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()
+    val animatedArtwork by AppSettings.lockScreenAnimatedArtwork.collectAsStateWithLifecycle()
+    val tallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
+    val quickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
+    val cameraAction by AppSettings.lockScreenCameraAction.collectAsStateWithLifecycle()
+    val overlayGranted = rememberOverlayPermissionGranted(context)
+    LaunchedEffect(overlayGranted, enableOnReturn) {
+        if (overlayGranted && enableOnReturn) {
+            enableOnReturn = false
+            AppSettings.setLockScreenPlayer(true)
+        }
+    }
+
+    SettingsGroup(
+        header = stringResource(R.string.lock_screen_player),
+        footer = stringResource(R.string.lock_screen_footer),
+    ) {
+        SettingsRow(
+            icon = Icons.Rounded.Lock,
+            title = stringResource(R.string.lock_screen_player),
+            subtitle = stringResource(
+                if (overlayGranted) R.string.lock_screen_player_subtitle
+                else R.string.lock_screen_player_permission_subtitle,
+            ),
+            trailing = {
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { turnOn ->
+                        if (!turnOn) AppSettings.setLockScreenPlayer(false)
+                        else if (overlayGranted) AppSettings.setLockScreenPlayer(true)
+                        else {
+                            enableOnReturn = true
+                            LockScreenAccess.openSettings(context)
+                        }
+                    },
+                )
+            },
+            onClick = {
+                if (enabled) AppSettings.setLockScreenPlayer(false)
+                else if (overlayGranted) AppSettings.setLockScreenPlayer(true)
+                else {
+                    enableOnReturn = true
+                    LockScreenAccess.openSettings(context)
+                }
+            },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.Pause,
+            title = stringResource(R.string.lock_screen_when_paused),
+            subtitle = stringResource(R.string.lock_screen_when_paused_subtitle),
+            trailing = {
+                Switch(
+                    checked = paused,
+                    enabled = enabled,
+                    onCheckedChange = AppSettings::setLockScreenWhenPaused,
+                )
+            },
+            enabled = enabled,
+            onClick = { if (enabled) AppSettings.setLockScreenWhenPaused(!paused) },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.Schedule,
+            title = stringResource(R.string.lock_screen_clock),
+            subtitle = stringResource(R.string.lock_screen_clock_subtitle),
+        )
+        SegmentedControl(
+            options = listOf(
+                stringResource(R.string.lock_screen_clock_large),
+                stringResource(R.string.lock_screen_clock_compact),
+            ),
+            selectedIndex = if (largeClock) 0 else 1,
+            enabled = enabled,
+            onSelect = { AppSettings.setLockScreenLargeClock(it == 0) },
+            modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.AutoAwesome,
+            title = stringResource(R.string.lock_screen_animated_artwork),
+            subtitle = stringResource(R.string.lock_screen_animated_artwork_subtitle),
+            trailing = {
+                Switch(
+                    checked = animatedArtwork,
+                    enabled = enabled,
+                    onCheckedChange = AppSettings::setLockScreenAnimatedArtwork,
+                )
+            },
+            enabled = enabled,
+            onClick = { if (enabled) AppSettings.setLockScreenAnimatedArtwork(!animatedArtwork) },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.Fullscreen,
+            title = stringResource(R.string.lock_screen_tall_artwork),
+            subtitle = stringResource(R.string.lock_screen_tall_artwork_subtitle),
+            trailing = {
+                Switch(
+                    checked = tallArtwork,
+                    enabled = enabled,
+                    onCheckedChange = AppSettings::setLockScreenTallArtwork,
+                )
+            },
+            enabled = enabled,
+            onClick = { if (enabled) AppSettings.setLockScreenTallArtwork(!tallArtwork) },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.FlashOn,
+            title = stringResource(R.string.lock_screen_quick_actions),
+            subtitle = stringResource(R.string.lock_screen_quick_actions_subtitle),
+            trailing = {
+                Switch(
+                    checked = quickActions,
+                    enabled = enabled,
+                    onCheckedChange = AppSettings::setLockScreenQuickActions,
+                )
+            },
+            enabled = enabled,
+            onClick = { if (enabled) AppSettings.setLockScreenQuickActions(!quickActions) },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = if (cameraAction) Icons.Rounded.CameraAlt else Icons.Rounded.PlayArrow,
+            title = stringResource(R.string.lock_screen_secondary_action),
+            subtitle = stringResource(R.string.lock_screen_quick_actions_subtitle),
+            enabled = enabled && quickActions,
+        )
+        SegmentedControl(
+            options = listOf(
+                stringResource(R.string.lock_screen_action_bit_chord),
+                stringResource(R.string.lock_screen_action_camera),
+            ),
+            selectedIndex = if (cameraAction) 1 else 0,
+            enabled = enabled && quickActions,
+            onSelect = { AppSettings.setLockScreenCameraAction(it == 1) },
+            modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+        )
     }
 }
 
@@ -4806,6 +5062,7 @@ fun SettingsScreen(
         )
     }
     val settingsSearchEntries = buildSettingsSearchEntries() +
+        lockScreenPlayerSearchEntries() +
         downmixAndPauseSearchEntries() +
         queueManagerAppearanceSearchEntries() +
         searchArtistArtworkSearchEntries() +
@@ -6911,6 +7168,8 @@ fun SettingsScreen(
                 onClick = { AppSettings.setHideMediaControlCustomActions(!hideMediaControlCustomActions) },
             )
         }
+
+        LockScreenPlayerSettingsGroup()
 
         SettingsGroup(header = stringResource(R.string.player_controls)) {
             SettingsRow(
@@ -14124,12 +14383,14 @@ private fun SegmentedControl(
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.outline)
             .padding(2.dp),
@@ -14160,12 +14421,18 @@ private fun SegmentedControl(
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
                     .background(pill)
-                    .clickable {
-                        if (!chosen) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelect(index)
+                    .then(
+                        if (enabled) {
+                            Modifier.clickable {
+                                if (!chosen) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelect(index)
+                                }
+                            }
+                        } else {
+                            Modifier
                         }
-                    }
+                    )
                     .padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
