@@ -2978,6 +2978,42 @@ fun NowPlayingScreen(
                 } else {
                     (maxWidth - expandedArtWidth) / 2
                 }
+                val lyricsStripShown = showPlayerLyricsStrip && !lyricsOpen &&
+                    (syncedLyricsEnabled || !currentSongLyrics.isNullOrEmpty())
+                // The strip reduces the weighted artwork area. Recompute the
+                // group bottom with that measured height restored so the title,
+                // artist, favorite, and overflow controls stay at their usual Y.
+                val lyricsStripGroupCompensation = if (lyricsStripShown && lyricsStripHeight > 0.dp) {
+                    val artworkHeightWithoutStrip = artworkGeometryHeight + lyricsStripHeight
+                    val roomyWithoutStrip = artworkHeightWithoutStrip + appliedControlSpread
+                    val walkmanTopGapWithoutStrip = minOf(40.dp, artworkHeightWithoutStrip * 0.08f)
+                    val walkmanHeightLimitWithoutStrip =
+                        artworkHeightWithoutStrip - walkmanTopGapWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT
+                    val wantArtWithoutStrip = minOf(
+                        maxWidth,
+                        roomyWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT,
+                    )
+                    val fullArtWithoutStrip = if (retroPlayerLayout) {
+                        minOf(maxWidth * 0.76f, walkmanHeightLimitWithoutStrip)
+                    } else {
+                        minOf(
+                            wantArtWithoutStrip,
+                            artworkHeightWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT,
+                        )
+                    }.coerceAtLeast(THUMB_SIZE)
+                    val artHeightWithoutStrip = fullArtWithoutStrip * minOf(1f, 1f / sleeveAspectRatio)
+                    val groupTopWithoutStrip = if (retroPlayerLayout) {
+                        walkmanTopGapWithoutStrip
+                    } else {
+                        (
+                            artworkHeightWithoutStrip - artHeightWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT
+                            ).coerceAtLeast(0.dp) / 2
+                    }
+                    val groupBottomWithoutStrip = groupTopWithoutStrip + artHeightWithoutStrip
+                    (groupBottomWithoutStrip - targetGroupTop - targetArtHeight).coerceAtLeast(0.dp)
+                } else {
+                    0.dp
+                }
                 val artWidth = lerp(targetArtWidth, THUMB_SIZE, p)
                 val artHeight = lerp(targetArtHeight, THUMB_SIZE, p)
                 val artTop = lerp(targetGroupTop, 0.dp, p)
@@ -2985,7 +3021,11 @@ fun NowPlayingScreen(
                 // player and has to be centred in it; collapsed, it belongs
                 // hard against the left edge with the credits beside it.
                 val artStart = lerp(targetArtStart, 0.dp, p)
-                val titleTop = lerp(targetGroupTop + targetArtHeight + ART_TITLE_GAP, 0.dp, p)
+                val titleTop = lerp(
+                    targetGroupTop + targetArtHeight + ART_TITLE_GAP + lyricsStripGroupCompensation,
+                    0.dp,
+                    p,
+                )
                 val titleStart = lerp(0.dp, THUMB_SIZE + 12.dp, p)
                 val cardRect = Rect(
                     left = with(density) { artStart.toPx() },
@@ -2996,8 +3036,6 @@ fun NowPlayingScreen(
                 val playerWidthPx = dockFrame.host?.size?.width?.toFloat()
                     ?: with(density) { maxWidth.toPx() + PLAYER_GUTTER.toPx() * 2f }
                 val artworkBoxWidthPx = with(density) { maxWidth.toPx() }
-                val lyricsStripShown = showPlayerLyricsStrip && !lyricsOpen &&
-                    (syncedLyricsEnabled || !currentSongLyrics.isNullOrEmpty())
                 // The 4:3 frame is capped by this Box's height. Restore the
                 // lyric row here too, or showing it makes the cover shorter.
                 val lyricsStripRestore = if (
@@ -3305,40 +3343,11 @@ fun NowPlayingScreen(
                     }
                 }
 
-                // How far down the *screen* the sleeve's bottom edge sits, which
-                // is where the full-bleed banner has to stop for the credits
-                // below it not to move when it appears. Everything between the
-                // screen's top and this box's own top is fixed padding, so it
-                // can simply be added back up rather than measured.
-                // Match Auris: extend the artwork stage by its crop factor, so
-                // the dissolve starts at the title and runs past the artist row.
-                // The visible lyric strip shortens the weighted artwork box.
-                // Re-run the same sleeve sizing with that measured height
-                // restored, then extend only the banner to the difference.
-                val lyricsStripCompensation = if (
-                    heroMode && !retroPlayerLayout && lyricsStripShown && lyricsStripHeight > 0.dp
-                ) {
-                    val artworkHeightWithoutStrip = artworkGeometryHeight + lyricsStripHeight
-                    val roomyWithoutStrip = artworkHeightWithoutStrip + appliedControlSpread
-                    val wantArtWithoutStrip = minOf(
-                        maxWidth,
-                        roomyWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT,
-                    )
-                    val fullArtWithoutStrip = minOf(
-                        wantArtWithoutStrip,
-                        artworkHeightWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT,
-                    ).coerceAtLeast(THUMB_SIZE)
-                    val artHeightWithoutStrip = fullArtWithoutStrip * minOf(1f, 1f / sleeveAspectRatio)
-                    val groupTopWithoutStrip = (
-                        artworkHeightWithoutStrip - artHeightWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT
-                        ).coerceAtLeast(0.dp) / 2
-                    val bannerBottomWithoutStrip = groupTopWithoutStrip + artHeightWithoutStrip
-                    (bannerBottomWithoutStrip - targetGroupTop - targetArtHeight).coerceAtLeast(0.dp)
-                } else {
-                    0.dp
-                }
+                // The lyric-strip compensation above also keeps the banner's
+                // lower edge aligned with the restored title row when full-bleed.
                 val baseBannerBottom = statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                    targetGroupTop + targetArtHeight + ART_TITLE_GAP / 2 + lyricsStripCompensation
+                    targetGroupTop + targetArtHeight + ART_TITLE_GAP / 2 +
+                    (if (heroMode) lyricsStripGroupCompensation else 0.dp)
                 val standardBannerBottom = when {
                     aurisHeroMode -> baseBannerBottom * heroArtworkZoom
                     useLargerHeroArtwork -> baseBannerBottom + HEADER_HEIGHT + ART_TITLE_GAP / 2 + HERO_BOTTOM_EXTENSION
