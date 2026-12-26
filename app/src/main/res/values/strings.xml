@@ -671,6 +671,7 @@
     <string name="buttons">Buttons</string>
     <string name="clear_name">Clear name</string>
     <string name="close_lyrics">Close lyrics</string>
+    <string name="open_lyrics">Open lyrics</string>
     <string name="connect_account_first">Connect an account first</string>
     <string name="connected_presence_off">Connected, presence off</string>
     <string name="copy_log">Copy log</string>

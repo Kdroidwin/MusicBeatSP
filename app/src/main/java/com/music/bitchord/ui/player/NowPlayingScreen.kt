@@ -5601,7 +5601,7 @@ private fun LyricsSourceSwitcherButton(
 }
 
 @Composable
-private fun LyricsPanel(
+internal fun LyricsPanel(
     lines: List<LyricLine>,
     trackKey: Any,
     positionMs: Long,
@@ -6990,7 +6990,7 @@ private fun CircleGlyph(
  * glyphs like fast-forward and the queue list.
  */
 @Composable
-private fun TransportGlyph(
+internal fun TransportGlyph(
     icon: ImageVector,
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
@@ -7425,7 +7425,7 @@ private fun OutputDeviceControl(
 }
 
 @Composable
-private fun BottomGlyph(
+internal fun BottomGlyph(
     icon: ImageVector?,
     contentDescription: String,
     onClick: () -> Unit,
@@ -7566,7 +7566,7 @@ private const val MARQUEE_ARTIST_STAGGER_MS = 3_000L
  * animation, nothing left running off screen.
  */
 @Composable
-private fun MarqueeText(
+internal fun MarqueeText(
     text: String,
     style: TextStyle,
     color: Color,
@@ -7662,7 +7662,7 @@ private fun MarqueeLine(text: String, style: TextStyle, color: Color) {
 
 /** The small "E" pill for explicit tracks, kept outside the scrolling text. */
 @Composable
-private fun ExplicitBadge(color: Color) {
+internal fun ExplicitBadge(color: Color) {
     Text(
         text = "E",
         style = MaterialTheme.typography.labelSmall,

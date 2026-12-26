@@ -10,6 +10,7 @@ import com.music.bitchord.data.settings.AppSettings
 internal object LockScreenController {
     @Volatile var isVisible: Boolean = false
     @Volatile var dismissedWhileLocked: Boolean = false
+    @Volatile var lyricsOpen: Boolean = false
 
     fun onScreenOff(context: Context, hasTrack: Boolean, isPlaying: Boolean) {
         dismissedWhileLocked = false

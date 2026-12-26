@@ -597,6 +597,7 @@
     <string name="buttons">ボタン</string>
     <string name="clear_name">名前を消去</string>
     <string name="close_lyrics">歌詞を閉じる</string>
+    <string name="open_lyrics">歌詞を開く</string>
     <string name="connect_account_first">先にアカウントを連携してください</string>
     <string name="connected_presence_off">接続済み、プレゼンスはオフ</string>
     <string name="copy_log">ログをコピー</string>

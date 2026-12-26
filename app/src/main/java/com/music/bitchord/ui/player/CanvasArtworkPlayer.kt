@@ -85,6 +85,8 @@ fun CanvasArtworkPlayer(
     modifier: Modifier = Modifier,
     /** Fires once the clip has an actual frame on screen, and again if it drops back to none. */
     onRenderedChanged: (Boolean) -> Unit = {},
+    /** Aspect of the active clip, used by the lock-screen sleeve to match its portrait footprint. */
+    onAspectRatioChanged: (Float) -> Unit = {},
     /** A single frame off the playing clip, for callers that want to re-tint around it. */
     onFrameCaptured: (Bitmap) -> Unit = {},
     /**
@@ -144,6 +146,7 @@ fun CanvasArtworkPlayer(
     bottomFadeEased: Boolean = false,
 ) {
     val context = LocalContext.current
+    val latestAspectRatioChanged by rememberUpdatedState(onAspectRatioChanged)
 
     var url by remember(canvas) { mutableStateOf(canvas.url) }
     var rendered by remember(canvas) { mutableStateOf(false) }
@@ -192,7 +195,9 @@ fun CanvasArtworkPlayer(
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 val width = videoSize.width * videoSize.pixelWidthHeightRatio
                 if (width > 0f && videoSize.height > 0) {
-                    clipAspect = width / videoSize.height
+                    val aspect = width / videoSize.height
+                    clipAspect = aspect
+                    latestAspectRatioChanged(aspect)
                 }
             }
 
