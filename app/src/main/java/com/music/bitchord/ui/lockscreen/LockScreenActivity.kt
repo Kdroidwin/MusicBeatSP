@@ -57,7 +57,10 @@ class LockScreenActivity : ComponentActivity() {
         )
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
+            // BitChord's lock screen keeps the Android status bar over the
+            // artwork and replaces only the navigation bar with its own
+            // home-indicator treatment.
+            hide(WindowInsetsCompat.Type.navigationBars())
         }
 
         if (!keyguardLocked()) {
