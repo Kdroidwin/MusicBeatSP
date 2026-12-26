@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.model.ROW_ART_PX
-import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.R
 import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
 import com.music.bitchord.data.model.Song
@@ -81,7 +80,7 @@ fun LocalPlaylistsTab(
                 } else {
                     resolver.resolve(playlist)
                 }
-                resolvedSongs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) }
+                resolvedSongs
             }
         }
     }

@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.feature.artistimage.model.ArtistImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,12 +21,12 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 private const val ARTWORK_PREFETCH_AHEAD = 16
 private const val ARTWORK_PREFETCH_BATCH_SIZE = 2
-private const val COLLECTION_SONG_ARTWORK_PREFETCH_COUNT = 15
 
 /** Prefetches artwork for visible rows and the next few rows without blocking Compose. */
 @Composable
@@ -68,7 +70,7 @@ internal fun PrefetchArtworkAhead(
     }
 }
 
-/** Prefetches the first song covers in the collection rows that are currently visible. */
+/** Prefetches all song covers in the collection rows that are currently visible. */
 @Composable
 internal fun PrefetchVisibleCollectionSongsAhead(
     state: LazyListState,
@@ -78,6 +80,7 @@ internal fun PrefetchVisibleCollectionSongsAhead(
 ) {
     val context = LocalContext.current.applicationContext
     LaunchedEffect(state, models, headerCount, sizePx) {
+        val prefetchedCollectionIndices = mutableSetOf<Int>()
         snapshotFlow { state.layoutInfo.visibleItemsInfo.map { it.index } }
             .map { visibleIndices ->
                 visibleIndices.asSequence()
@@ -87,13 +90,15 @@ internal fun PrefetchVisibleCollectionSongsAhead(
                     .toList()
             }
             .distinctUntilChanged()
-            .collectLatest { collectionIndices ->
-                if (collectionIndices.isEmpty()) return@collectLatest
+            .collect { collectionIndices ->
+                val pendingIndices = collectionIndices.filterNot(prefetchedCollectionIndices::contains)
+                if (pendingIndices.isEmpty()) return@collect
                 delay(180L)
-                val visibleSongArtwork = collectionIndices.flatMap { index ->
-                    models.getOrNull(index).orEmpty().take(COLLECTION_SONG_ARTWORK_PREFETCH_COUNT)
+                val visibleSongArtwork = pendingIndices.flatMap { index ->
+                    models.getOrNull(index).orEmpty()
                 }
                 prefetchArtwork(context, visibleSongArtwork, sizePx)
+                prefetchedCollectionIndices.addAll(pendingIndices)
             }
     }
 }
@@ -108,6 +113,7 @@ internal fun PrefetchVisibleCollectionSongsAhead(
 ) {
     val context = LocalContext.current.applicationContext
     LaunchedEffect(state, models, headerCount, sizePx) {
+        val prefetchedCollectionIndices = mutableSetOf<Int>()
         snapshotFlow { state.layoutInfo.visibleItemsInfo.map { it.index } }
             .map { visibleIndices ->
                 visibleIndices.asSequence()
@@ -117,13 +123,15 @@ internal fun PrefetchVisibleCollectionSongsAhead(
                     .toList()
             }
             .distinctUntilChanged()
-            .collectLatest { collectionIndices ->
-                if (collectionIndices.isEmpty()) return@collectLatest
+            .collect { collectionIndices ->
+                val pendingIndices = collectionIndices.filterNot(prefetchedCollectionIndices::contains)
+                if (pendingIndices.isEmpty()) return@collect
                 delay(180L)
-                val visibleSongArtwork = collectionIndices.flatMap { index ->
-                    models.getOrNull(index).orEmpty().take(COLLECTION_SONG_ARTWORK_PREFETCH_COUNT)
+                val visibleSongArtwork = pendingIndices.flatMap { index ->
+                    models.getOrNull(index).orEmpty()
                 }
                 prefetchArtwork(context, visibleSongArtwork, sizePx)
+                prefetchedCollectionIndices.addAll(pendingIndices)
             }
     }
 }
@@ -148,6 +156,7 @@ private suspend fun prefetchArtwork(context: Context, models: List<Any?>, sizePx
     val offline = AppSettings.offlineMode.value
     val distinctModels = models
         .filterNotNull()
+        .mapNotNull { model -> if (model is Song) model.artworkAt(sizePx) else model }
         .filterNot { offline && it.requiresNetwork() }
         .distinctBy { it.toString() }
 

@@ -3046,8 +3046,8 @@ private fun ArtistsTab(
             )
         }
     }
-    val artistSongArtworkModels = remember(artists) {
-        artists.map { entry -> entry.songs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) } }
+    val artistSongArtworkModels: List<List<Any?>> = remember(artists) {
+        artists.map { entry -> entry.songs }
     }
     val artistArtworkHeaderCount = if (quickSearch != null) 2 else 1
     if (viewType == LibraryViewType.GRID) {
@@ -3722,8 +3722,8 @@ private fun AlbumsTab(
     val albumArtworkModels = remember(albums, albumArtworkSizePx, folderArtworkFallbackMode) {
         albums.map { it.thumbnailUrl?.artworkAt(albumArtworkSizePx) }
     }
-    val albumSongArtworkModels = remember(albums) {
-        albums.map { entry -> entry.songs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) } }
+    val albumSongArtworkModels: List<List<Any?>> = remember(albums) {
+        albums.map { entry -> entry.songs }
     }
     val albumArtworkHeaderCount = 1 + (if (quickSearch != null) 1 else 0) + (if (selectionToolbar != null) 1 else 0)
     val selectionPalette = rememberArtworkPalette(selectionArtworkUrl)

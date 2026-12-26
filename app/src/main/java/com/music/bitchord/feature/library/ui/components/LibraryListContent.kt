@@ -28,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import com.music.bitchord.data.model.ROW_ART_PX
-import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.R
 import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
 import com.music.bitchord.feature.localmusic.data.LocalPlaylistSongResolver
@@ -96,9 +95,7 @@ fun LibraryListContent(
     ) {
         value = withContext(Dispatchers.Default) {
             buildList {
-                if (showFavorites) {
-                    add(favoriteSongs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) })
-                }
+                if (showFavorites) add(favoriteSongs)
                 if (showPlaylists) {
                     val resolver = LocalPlaylistSongResolver(librarySongs)
                     playlists.forEach { playlist ->
@@ -107,7 +104,7 @@ fun LibraryListContent(
                         } else {
                             resolver.resolve(playlist)
                         }
-                        add(resolvedSongs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) })
+                        add(resolvedSongs)
                     }
                 }
             }
