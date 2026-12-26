@@ -2867,10 +2867,10 @@ fun NowPlayingScreen(
                     1f
                 }
                 // Match BitChord's optional 3:4 portrait still-cover frame in
-                // the full-screen player. The square source is cropped by the
-                // existing ContentScale.Crop path; animated and video artwork
-                // keep their own geometry. Easing the frame also covers the
-                // moment an animated cover finishes rendering.
+                // the full-screen artwork banner. Keep the artwork card and
+                // title layout unchanged; only the full-bleed image continues
+                // down to the taller frame. Animated and video artwork keep
+                // their own geometry.
                 val portraitCoverProgress by animateFloatAsState(
                     targetValue = if (portraitCoverArt && heroMode && !canvasRendered && !song.isVideo) 1f else 0f,
                     animationSpec = if (reducePlayerAnimations) {
@@ -2880,16 +2880,10 @@ fun NowPlayingScreen(
                     },
                     label = "portraitCoverArt",
                 )
-                // Fit the original image proportion inside the same maximum
-                // square footprint used by the old sleeve layout.
                 val standardArtWidth = fullArt * minOf(1f, sleeveAspectRatio)
                 val standardArtHeight = fullArt * minOf(1f, 1f / sleeveAspectRatio)
-                val portraitHeightLimit =
-                    (artworkGeometryHeight - ART_TITLE_GAP - HEADER_HEIGHT).coerceAtLeast(THUMB_SIZE)
-                val portraitArtHeight = minOf(fullArt * (4f / 3f), portraitHeightLimit)
-                val portraitArtWidth = portraitArtHeight * (3f / 4f)
-                val expandedArtWidth = lerp(standardArtWidth, portraitArtWidth, portraitCoverProgress)
-                val expandedArtHeight = lerp(standardArtHeight, portraitArtHeight, portraitCoverProgress)
+                val expandedArtWidth = standardArtWidth
+                val expandedArtHeight = standardArtHeight
                 val groupTop = if (retroPlayerLayout) {
                     walkmanTopGap
                 } else {
@@ -2953,11 +2947,21 @@ fun NowPlayingScreen(
                     (statusBarTop + topStrip + ART_BOX_TOP_PAD).toPx()
                 }
                 val bannerLeftPx = -((playerWidthPx - artworkBoxWidthPx) / 2f)
+                val portraitBannerHeight = lerp(
+                    heroHeight,
+                    maxOf(heroHeight, minOf(maxWidth * (4f / 3f), maxHeight)),
+                    portraitCoverProgress,
+                )
+                val portraitFadeFraction = if (heroHeight > 0.dp && portraitBannerHeight > 0.dp) {
+                    (heroFadeFraction * (heroHeight / portraitBannerHeight)).coerceIn(0f, 1f)
+                } else {
+                    heroFadeFraction
+                }
                 val bannerRect = Rect(
                     left = bannerLeftPx,
                     top = bannerTopPx,
                     right = bannerLeftPx + playerWidthPx,
-                    bottom = bannerTopPx + with(density) { heroHeight.toPx() },
+                    bottom = bannerTopPx + with(density) { portraitBannerHeight.toPx() },
                 )
                 val bannerShare = if (heroMode && heroHeight > 0.dp) heroT else 0f
                 // BitChord keeps one sleeve and morphs it from the card through
@@ -3059,7 +3063,7 @@ fun NowPlayingScreen(
                                             heroVisible * dockFraction()
                                         }
                                     } else {
-                                        Modifier.heroArtworkBottomFade(heroFadeFraction, heroArtworkZoom) {
+                                        Modifier.heroArtworkBottomFade(portraitFadeFraction, heroArtworkZoom) {
                                             heroVisible * dockFraction()
                                         }
                                     },
