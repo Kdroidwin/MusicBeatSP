@@ -49,6 +49,7 @@ import com.music.bitchord.feature.localmusic.coil.LocalAudioArtworkFetcher
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -116,6 +117,35 @@ fun PlayerArtworkBackdropPreloader(
 }
 
 private const val PLAYER_ARTWORK_PALETTE_WAIT_MS = 800L
+
+/** BitChord's full-bleed player: move the artwork mesh seam with the sleeve. */
+@Composable
+internal fun BitChordArtworkMeshBackdrop(
+    mesh: ArtworkMesh?,
+    seamTarget: () -> Dp,
+    modifier: Modifier = Modifier,
+) {
+    val currentSeamTarget by rememberUpdatedState(seamTarget)
+    val seam = remember { Animatable(seamTarget().value) }
+    LaunchedEffect(seam) {
+        snapshotFlow { currentSeamTarget().value }.collectLatest { target ->
+            if (seam.value == 0f || target == 0f) {
+                seam.snapTo(target)
+            } else {
+                seam.animateTo(target, tween(320, easing = FastOutSlowInEasing))
+            }
+        }
+    }
+    ArtworkMeshBackdrop(
+        mesh = mesh,
+        modifier = modifier,
+        seam = seam.value.dp,
+        // The upstream player's parent surface is black while no mesh exists.
+        fallback = Color.Black,
+        blurRadius = 32.dp,
+        drawContrastScrim = false,
+    )
+}
 
 /**
  * The artwork's own colours, upside down and reduced to a mesh, for the player
@@ -295,6 +325,8 @@ fun ArtworkMeshBackdrop(
      * several times a second.
      */
     blurRadius: Dp = 32.dp,
+    /** BitChord's player draws the artwork mesh directly, without a dark wash. */
+    drawContrastScrim: Boolean = true,
 ) {
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -368,18 +400,19 @@ fun ArtworkMeshBackdrop(
         // draw lambda invalidates the drawing and leaves composition out of it.
         incoming?.let { drawMesh(it, seamY, alpha = fade.value) }
 
-        // Enough of a scrim to keep white text off a bright sleeve, and no
-        // more. The old backdrop needed a heavier one because it lightened
-        // every colour it drew to a fixed band; these are the sleeve's own,
-        // and a sleeve that ends dark should leave a dark screen.
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.Black.copy(alpha = 0.06f),
-                    Color.Black.copy(alpha = 0.30f),
+        if (drawContrastScrim) {
+            // Preserve the app's contrast wash on legacy call sites. BitChord's
+            // own artwork-to-player mesh intentionally has no scrim: the
+            // source artwork's colours continue through the seam unchanged.
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = 0.06f),
+                        Color.Black.copy(alpha = 0.30f),
+                    ),
                 ),
-            ),
-        )
+            )
+        }
     }
 }
 

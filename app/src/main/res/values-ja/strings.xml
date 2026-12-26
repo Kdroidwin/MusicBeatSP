@@ -521,8 +521,8 @@
     <string name="larger_full_screen_cover_art_subtitle">全画面カバーアートをさらに拡大して表示します。全画面カバーアートが有効な場合のみ使用できます。</string>
     <string name="full_screen_artwork_bottom_blur_strength">全画面アート下部のぼかし強度</string>
     <string name="full_screen_artwork_bottom_blur_strength_subtitle">従来の全画面アート下端ぼかしを0〜200dpで調整します。BitChord風ぼかしがOFFのときに使います。</string>
-    <string name="bitchord_style_player_blur">BitChord風ぼかし</string>
-    <string name="bitchord_style_player_blur_subtitle">BitChordと同じ全画面のアートぼかし背景を敷き、鮮明なアートを同じ色の背景へフェードさせます。初期設定はONです。</string>
+    <string name="bitchord_style_player_blur">BitChord風アート背景</string>
+    <string name="bitchord_style_player_blur_subtitle">アルバムアートの色を下端からつなぐ、BitChordと同じメッシュ背景を使います。初期設定はONです。</string>
     <string name="full_bleed_panels_square_backdrop">歌詞・キューを正方形アート背景にする</string>
     <string name="full_bleed_panels_square_backdrop_subtitle">全画面アートのプレイヤー背景はそのままに、歌詞画面と再生キューでは正方形アートと同じメッシュグラデーションを使います。初期設定はONです。</string>
     <string name="artwork_blur_strength_value">%1$d dp</string>
