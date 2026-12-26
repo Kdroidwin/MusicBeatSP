@@ -90,6 +90,7 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Piano
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -3741,6 +3742,7 @@ fun SettingsScreen(
     val crossfeedEnabled by AppSettings.crossfeedEnabled.collectAsStateWithLifecycle()
     val karaokeCenterCancellationEnabled by AppSettings.karaokeCenterCancellationEnabled.collectAsStateWithLifecycle()
     val karaokeVocalReductionPercent by AppSettings.karaokeVocalReductionPercent.collectAsStateWithLifecycle()
+    val karaokeInstrumentLevelPercent by AppSettings.karaokeInstrumentLevelPercent.collectAsStateWithLifecycle()
     val ebuR128Enabled by AppSettings.ebuR128Enabled.collectAsStateWithLifecycle()
     val convolutionEqEnabled by AppSettings.convolutionEqEnabled.collectAsStateWithLifecycle()
     val tpdfDitherEnabled by AppSettings.tpdfDitherEnabled.collectAsStateWithLifecycle()
@@ -6665,6 +6667,18 @@ fun SettingsScreen(
                 Slider(
                     value = karaokeVocalReductionPercent.toFloat(),
                     onValueChange = { AppSettings.setKaraokeVocalReductionPercent(it.roundToInt()) },
+                    steps = 99,
+                    valueRange = 0f..100f,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+                SettingsRow(
+                    icon = Icons.Rounded.Piano,
+                    title = stringResource(R.string.karaoke_instrument_level),
+                    value = stringResource(R.string.karaoke_reduction_value, karaokeInstrumentLevelPercent),
+                )
+                Slider(
+                    value = karaokeInstrumentLevelPercent.toFloat(),
+                    onValueChange = { AppSettings.setKaraokeInstrumentLevelPercent(it.roundToInt()) },
                     steps = 99,
                     valueRange = 0f..100f,
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),

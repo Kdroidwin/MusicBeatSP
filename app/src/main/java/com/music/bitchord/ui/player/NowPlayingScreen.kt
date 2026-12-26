@@ -147,7 +147,9 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicExternalOn
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Piano
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Share
@@ -270,12 +272,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.media3.common.Player
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -6117,9 +6123,11 @@ internal fun LyricsPanel(
     }
 }
 
-/** The lyrics view's direct switch for the same centre-vocal reduction as Settings. */
+/** The lyrics view's karaoke switch and live vocal/instrument balance controls. */
 @Composable
 private fun LyricsKaraokeButton(enabled: Boolean, modifier: Modifier = Modifier) {
+    val reductionPercent by AppSettings.karaokeVocalReductionPercent.collectAsStateWithLifecycle()
+    val instrumentLevelPercent by AppSettings.karaokeInstrumentLevelPercent.collectAsStateWithLifecycle()
     Box(
         modifier = modifier
             .size(34.dp)
@@ -6135,11 +6143,104 @@ private fun LyricsKaraokeButton(enabled: Boolean, modifier: Modifier = Modifier)
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Mic,
+            imageVector = Icons.Rounded.MicExternalOn,
             contentDescription = stringResource(R.string.karaoke_center_cancellation),
             tint = LocalPlayerLyricInk.current.copy(alpha = if (enabled) 1f else 0.78f),
             modifier = Modifier.size(19.dp),
         )
+        if (enabled) {
+            Popup(
+                popupPositionProvider = remember { KaraokeAboveAnchor() },
+                properties = PopupProperties(focusable = false, clippingEnabled = false),
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KaraokeBalanceRow(
+                        label = stringResource(R.string.karaoke_stem_vocals),
+                        icon = Icons.Rounded.Mic,
+                        value = (100 - reductionPercent) / 100f,
+                        onValueChange = { AppSettings.setKaraokeVocalReductionPercent(100 - (it * 100).roundToInt()) },
+                    )
+                    KaraokeBalanceRow(
+                        label = stringResource(R.string.karaoke_stem_instrumental),
+                        icon = Icons.Rounded.Piano,
+                        value = instrumentLevelPercent / 100f,
+                        onValueChange = { AppSettings.setKaraokeInstrumentLevelPercent((it * 100).roundToInt()) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Upstream-style slider and mute disc, placed to the left of the matching stem icon. */
+@Composable
+private fun KaraokeBalanceRow(
+    label: String,
+    icon: ImageVector,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    var level by remember { mutableFloatStateOf(value) }
+    var beforeMute by remember { mutableFloatStateOf(value.coerceAtLeast(0.2f)) }
+    LaunchedEffect(value) { level = value }
+    val set = { next: Float ->
+        level = next.coerceIn(0f, 1f)
+        onValueChange(level)
+    }
+    val muted = level <= 0.001f
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ThinSlider(
+            value = level,
+            onValueChange = set,
+            idleHeight = 6.dp,
+            activeHeight = 10.dp,
+            modifier = Modifier.width(132.dp).padding(end = 10.dp),
+        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = if (muted) 0.12f else 0.26f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        if (muted) set(beforeMute.takeIf { it > 0.001f } ?: 1f)
+                        else {
+                            beforeMute = level
+                            set(0f)
+                        }
+                    },
+                )
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = if (muted) 0.45f else 1f),
+                modifier = Modifier.size(19.dp),
+            )
+        }
+    }
+}
+
+/** Right-aligned above the karaoke mic; below it on short windows. */
+private class KaraokeAboveAnchor : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val gap = (anchorBounds.height * 0.3f).roundToInt()
+        val x = (anchorBounds.right - popupContentSize.width)
+            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        val above = anchorBounds.top - gap - popupContentSize.height
+        return IntOffset(x, if (above >= 0) above else anchorBounds.bottom + gap)
     }
 }
 

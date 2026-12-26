@@ -443,9 +443,12 @@
     <string name="stereo_width_value">Width: %1$d%%</string>
     <string name="crossfeed">Crossfeed</string>
     <string name="crossfeed_subtitle">Blend a small, low-passed amount of each channel into the other for a more natural headphone image. Off by default; bypassed during bit-perfect playback.</string>
-    <string name="karaoke_center_cancellation">Karaoke · centre vocal reduction</string>
-    <string name="karaoke_center_cancellation_subtitle">Attenuates the stereo centre, where lead vocals are often mixed. Centre-panned instruments may also change. Stereo PCM only; bypassed during bit-perfect playback.</string>
+    <string name="karaoke_center_cancellation">Karaoke · vocal/instrument balance</string>
+    <string name="karaoke_center_cancellation_subtitle">Adjust vocal and instrument balance from the mic in the lyrics view. The stereo centre is treated as vocal-dominant and the sides as instrument-dominant, so other sounds can change too. Stereo PCM only; bypassed during bit-perfect playback.</string>
     <string name="karaoke_vocal_reduction">Centre reduction</string>
+    <string name="karaoke_stem_vocals">Vocals</string>
+    <string name="karaoke_stem_instrumental">Instruments</string>
+    <string name="karaoke_instrument_level">Instrument level</string>
     <string name="karaoke_reduction_value">%1$d%%</string>
     <string name="track_bookmarks">Track bookmarks</string>
     <string name="track_bookmark_list">Saved positions</string>

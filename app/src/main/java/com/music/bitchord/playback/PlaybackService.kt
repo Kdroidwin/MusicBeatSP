@@ -5668,6 +5668,7 @@ class PlaybackService : MediaLibraryService() {
         chain.karaoke.setConfig(
             enabled = AppSettings.karaokeCenterCancellationEnabled.value,
             reductionPercent = AppSettings.karaokeVocalReductionPercent.value,
+            instrumentLevelPercent = AppSettings.karaokeInstrumentLevelPercent.value,
             bypassAll = bitPerfect,
         )
         chain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
@@ -6496,6 +6497,9 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.karaokeVocalReductionPercent.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
+            AppSettings.karaokeInstrumentLevelPercent.collect { updateAdvancedAudioEffects() }
+        }
+        scope.launch {
             AppSettings.parametricEqEnabled.collect { updateAdvancedAudioEffects() }
         }
         scope.launch {
@@ -6679,12 +6683,14 @@ class PlaybackService : MediaLibraryService() {
         activeAudioChain.karaoke.setConfig(
             AppSettings.karaokeCenterCancellationEnabled.value,
             AppSettings.karaokeVocalReductionPercent.value,
-            bitPerfect,
+            AppSettings.karaokeInstrumentLevelPercent.value,
+            bypassAll = bitPerfect,
         )
         spareAudioChain.karaoke.setConfig(
             AppSettings.karaokeCenterCancellationEnabled.value,
             AppSettings.karaokeVocalReductionPercent.value,
-            bitPerfect,
+            AppSettings.karaokeInstrumentLevelPercent.value,
+            bypassAll = bitPerfect,
         )
         activeAudioChain.convolutionEq.enabled = AppSettings.convolutionEqEnabled.value
         activeAudioChain.convolutionEq.bypassForBitPerfect = bitPerfect

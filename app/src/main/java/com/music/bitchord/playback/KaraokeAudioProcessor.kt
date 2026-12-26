@@ -13,11 +13,18 @@ import kotlin.math.roundToLong
 internal class KaraokeAudioProcessor : BaseAudioProcessor() {
     @Volatile private var enabled = false
     @Volatile private var reductionPercent = DEFAULT_REDUCTION_PERCENT
+    @Volatile private var instrumentLevelPercent = DEFAULT_INSTRUMENT_LEVEL_PERCENT
     @Volatile private var bypassAll = false
 
-    fun setConfig(enabled: Boolean, reductionPercent: Int, bypassAll: Boolean = false) {
+    fun setConfig(
+        enabled: Boolean,
+        reductionPercent: Int,
+        instrumentLevelPercent: Int = DEFAULT_INSTRUMENT_LEVEL_PERCENT,
+        bypassAll: Boolean = false,
+    ) {
         this.enabled = enabled
         this.reductionPercent = reductionPercent.coerceIn(0, 100)
+        this.instrumentLevelPercent = instrumentLevelPercent.coerceIn(0, 100)
         this.bypassAll = bypassAll
     }
 
@@ -40,7 +47,7 @@ internal class KaraokeAudioProcessor : BaseAudioProcessor() {
         if (byteCount == 0) return
         val output = replaceOutputBuffer(byteCount)
         val reduction = reductionPercent
-        if (!enabled || bypassAll || reduction == 0) {
+        if (!enabled || bypassAll || (reduction == 0 && instrumentLevelPercent == DEFAULT_INSTRUMENT_LEVEL_PERCENT)) {
             output.put(inputBuffer)
             output.flip()
             return
@@ -61,13 +68,14 @@ internal class KaraokeAudioProcessor : BaseAudioProcessor() {
         inputBuffer.order(ByteOrder.nativeOrder())
         output.order(ByteOrder.nativeOrder())
         val keepCenter = 1.0 - reduction / 100.0
+        val keepSide = instrumentLevelPercent / 100.0
         while (inputBuffer.remaining() >= frameBytes) {
             val left = readSample(inputBuffer, encoding)
             val right = readSample(inputBuffer, encoding)
             val center = (left + right) * 0.5
             val side = (left - right) * 0.5
-            writeSample(output, encoding, side + center * keepCenter)
-            writeSample(output, encoding, -side + center * keepCenter)
+            writeSample(output, encoding, side * keepSide + center * keepCenter)
+            writeSample(output, encoding, -side * keepSide + center * keepCenter)
         }
         output.flip()
     }
@@ -104,5 +112,6 @@ internal class KaraokeAudioProcessor : BaseAudioProcessor() {
 
     companion object {
         const val DEFAULT_REDUCTION_PERCENT = 80
+        const val DEFAULT_INSTRUMENT_LEVEL_PERCENT = 100
     }
 }

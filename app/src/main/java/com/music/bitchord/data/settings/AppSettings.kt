@@ -855,6 +855,8 @@ object AppSettings {
     /** Classic stereo centre-channel vocal reduction for karaoke playback. */
     val karaokeCenterCancellationEnabled = MutableStateFlow(false)
     val karaokeVocalReductionPercent = MutableStateFlow(80)
+    /** Side-channel level for the karaoke panel's instrumental balance control. */
+    val karaokeInstrumentLevelPercent = MutableStateFlow(100)
     /** In-app multichannel PCM to stereo downmix. Opt-in to preserve existing output. */
     val multichannelDownmixEnabled = MutableStateFlow(false)
     val multichannelDownmixPreampDb = MutableStateFlow(DownmixConfig.DEFAULT_PREAMP_DB)
@@ -2195,6 +2197,7 @@ object AppSettings {
             KEY_KARAOKE_VOCAL_REDUCTION_PERCENT,
             80,
         ).coerceIn(0, 100)
+        karaokeInstrumentLevelPercent.value = prefs.getInt(KEY_KARAOKE_INSTRUMENT_LEVEL_PERCENT, 100).coerceIn(0, 100)
         multichannelDownmixEnabled.value = prefs.getBoolean(KEY_MULTICHANNEL_DOWNMIX_ENABLED, false)
         multichannelDownmixPreampDb.value = prefs.getFloat(
             KEY_MULTICHANNEL_DOWNMIX_PREAMP_DB,
@@ -3443,6 +3446,12 @@ object AppSettings {
         val safeValue = value.coerceIn(0, 100)
         karaokeVocalReductionPercent.value = safeValue
         prefs.edit().putInt(KEY_KARAOKE_VOCAL_REDUCTION_PERCENT, safeValue).apply()
+    }
+
+    fun setKaraokeInstrumentLevelPercent(value: Int) {
+        val safeValue = value.coerceIn(0, 100)
+        karaokeInstrumentLevelPercent.value = safeValue
+        prefs.edit().putInt(KEY_KARAOKE_INSTRUMENT_LEVEL_PERCENT, safeValue).apply()
     }
 
     fun setMultichannelDownmixEnabled(value: Boolean) {
@@ -7264,6 +7273,7 @@ object AppSettings {
     private const val KEY_CROSSFEED_ENABLED = "crossfeed_enabled"
     private const val KEY_KARAOKE_CENTER_CANCELLATION_ENABLED = "karaoke_center_cancellation_enabled"
     private const val KEY_KARAOKE_VOCAL_REDUCTION_PERCENT = "karaoke_vocal_reduction_percent"
+    private const val KEY_KARAOKE_INSTRUMENT_LEVEL_PERCENT = "karaoke_instrument_level_percent"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_PITCH = "playback_pitch"
     private const val KEY_THEME = "theme_mode"
