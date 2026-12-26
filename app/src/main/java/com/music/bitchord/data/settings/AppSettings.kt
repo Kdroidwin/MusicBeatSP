@@ -986,6 +986,8 @@ object AppSettings {
     val playerBottomActionsVerticalOffsetDp = MutableStateFlow(0)
     /** Strength of the artwork-matched lower blur in the full-screen player. */
     val fullBleedArtworkBottomBlurStrengthDp = MutableStateFlow(0)
+    /** Extends the album art softly into the player background, like BitChord. */
+    val bitChordStylePlayerBlur = MutableStateFlow(true)
     /** Uses the square-art mesh backdrop while lyrics or queue panels cover full-bleed artwork. */
     val fullBleedPanelsUseSquareBackdrop = MutableStateFlow(true)
     /** Hides only the word label on the play button in collection detail pages. */
@@ -2347,8 +2349,11 @@ object AppSettings {
             KEY_PLAYER_BOTTOM_ACTIONS_VERTICAL_OFFSET_DP,
             legacyVerticalOffset,
         ).coerceIn(MIN_PLAYER_CONTROLS_VERTICAL_OFFSET_DP, MAX_PLAYER_CONTROLS_VERTICAL_OFFSET_DP)
-        fullBleedArtworkBottomBlurStrengthDp.value =
-            prefs.getInt(KEY_FULL_BLEED_ARTWORK_BOTTOM_BLUR_STRENGTH_DP, 0).coerceIn(0, 200)
+        val savedPlayerArtworkBlur = prefs
+            .getInt(KEY_FULL_BLEED_ARTWORK_BOTTOM_BLUR_STRENGTH_DP, 0)
+            .coerceIn(0, 200)
+        bitChordStylePlayerBlur.value = prefs.getBoolean(KEY_BITCHORD_STYLE_PLAYER_BLUR, true)
+        fullBleedArtworkBottomBlurStrengthDp.value = savedPlayerArtworkBlur
         fullBleedPanelsUseSquareBackdrop.value = prefs.getBoolean(KEY_FULL_BLEED_PANELS_SQUARE_BACKDROP, true)
         hidePlaylistPlayButtonLabel.value = prefs.getBoolean(KEY_HIDE_PLAYLIST_PLAY_BUTTON_LABEL, false)
         whiteCollectionPlayButton.value = prefs.getBoolean(KEY_WHITE_COLLECTION_PLAY_BUTTON, true)
@@ -5902,6 +5907,11 @@ object AppSettings {
         prefs.edit().putInt(KEY_FULL_BLEED_ARTWORK_BOTTOM_BLUR_STRENGTH_DP, safe).apply()
     }
 
+    fun setBitChordStylePlayerBlur(value: Boolean) {
+        bitChordStylePlayerBlur.value = value
+        prefs.edit().putBoolean(KEY_BITCHORD_STYLE_PLAYER_BLUR, value).apply()
+    }
+
     fun setFullBleedPanelsUseSquareBackdrop(value: Boolean) {
         fullBleedPanelsUseSquareBackdrop.value = value
         prefs.edit().putBoolean(KEY_FULL_BLEED_PANELS_SQUARE_BACKDROP, value).apply()
@@ -7604,6 +7614,7 @@ object AppSettings {
     private const val KEY_LARGER_FULL_BLEED_ARTWORK = "larger_full_bleed_artwork"
     private const val KEY_PORTRAIT_COVER_ART = "portrait_cover_art"
     private const val KEY_FULL_BLEED_ARTWORK_BOTTOM_BLUR_STRENGTH_DP = "full_bleed_artwork_bottom_blur_strength_dp"
+    private const val KEY_BITCHORD_STYLE_PLAYER_BLUR = "bitchord_style_player_blur"
     private const val KEY_FULL_BLEED_PANELS_SQUARE_BACKDROP = "full_bleed_panels_square_backdrop"
     private const val LEGACY_PLAYER_COLOR_PREFERENCE_PREFIX = "player_color_"
     private val PLAYER_INK_COLOR_REGEX = Regex("#[0-9A-F]{6}")

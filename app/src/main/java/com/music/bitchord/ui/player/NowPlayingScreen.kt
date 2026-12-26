@@ -215,6 +215,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Path
@@ -548,8 +549,16 @@ private fun aurisHeroArtworkScale(width: Float, height: Float, zoom: Float): Flo
  */
 private const val HERO_BLUR_CACHE_EDGE_PX = 512
 private const val HERO_BLUR_CACHE_BYTES = 4 * 1024 * 1024
+private const val BITCHORD_PLAYER_BACKDROP_EDGE_PX = 128
+private const val BITCHORD_PLAYER_BACKDROP_PASSES = 3
+private const val BITCHORD_PLAYER_BACKDROP_CACHE_ENTRIES = 8
 private const val HERO_FADE_CURVE_STOPS = 16
 private val heroBlurBitmapCache = object : LruCache<String, Bitmap>(HERO_BLUR_CACHE_BYTES) {
+    override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+}
+private val bitChordPlayerBackdropCache = object : LruCache<String, Bitmap>(
+    BITCHORD_PLAYER_BACKDROP_CACHE_ENTRIES * BITCHORD_PLAYER_BACKDROP_EDGE_PX * BITCHORD_PLAYER_BACKDROP_EDGE_PX * 4,
+) {
     override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
 }
 private val heroBlurCacheScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -588,6 +597,124 @@ private fun cacheHeroBlurBitmap(
     }
 }
 
+/** Build BitChord's low-resolution, artwork-derived player floor once per cover. */
+private fun cacheBitChordPlayerBackdrop(
+    context: Context,
+    cacheKey: String,
+    onCached: (Bitmap) -> Unit,
+) {
+    bitChordPlayerBackdropCache.get(cacheKey)?.let {
+        onCached(it)
+        return
+    }
+    heroBlurCacheScope.launch {
+        val request = ImageRequest.Builder(context)
+            .data(cacheKey)
+            .size(BITCHORD_PLAYER_BACKDROP_EDGE_PX)
+            .allowHardware(false)
+            .build()
+        val result = runCatching { SingletonImageLoader.get(context).execute(request) }
+            .getOrNull() as? SuccessResult ?: return@launch
+        val blurred = withContext(Dispatchers.Default) {
+            result.image.toBitmap().bitChordPlayerBackdropCopy()
+        }
+        val cached = bitChordPlayerBackdropCache.get(cacheKey) ?: blurred.also {
+            bitChordPlayerBackdropCache.put(cacheKey, it)
+        }
+        onCached(cached)
+    }
+}
+
+/** Downsample before three small box-blur passes, matching BitChord's player backdrop. */
+private fun Bitmap.bitChordPlayerBackdropCopy(): Bitmap {
+    val longestEdge = maxOf(width, height).coerceAtLeast(1)
+    val scale = minOf(1f, BITCHORD_PLAYER_BACKDROP_EDGE_PX.toFloat() / longestEdge)
+    val targetWidth = (width * scale).roundToInt().coerceAtLeast(1)
+    val targetHeight = (height * scale).roundToInt().coerceAtLeast(1)
+    val software = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) ?: this else this
+    val small = Bitmap.createScaledBitmap(software, targetWidth, targetHeight, true)
+    val pixels = IntArray(targetWidth * targetHeight)
+    small.getPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
+    val scratch = IntArray(pixels.size)
+    val radius = (minOf(targetWidth, targetHeight) / 12).coerceAtLeast(2)
+    repeat(BITCHORD_PLAYER_BACKDROP_PASSES) {
+        bitChordBoxBlurPass(pixels, scratch, targetWidth, targetHeight, radius, horizontal = true)
+        bitChordBoxBlurPass(scratch, pixels, targetWidth, targetHeight, radius, horizontal = false)
+    }
+    return Bitmap.createBitmap(pixels, targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+}
+
+private fun bitChordBoxBlurPass(
+    source: IntArray,
+    target: IntArray,
+    width: Int,
+    height: Int,
+    radius: Int,
+    horizontal: Boolean,
+) {
+    val lines = if (horizontal) height else width
+    val length = if (horizontal) width else height
+    val window = radius * 2 + 1
+    for (row in 0 until lines) {
+        fun index(position: Int) = if (horizontal) row * width + position else position * width + row
+        fun pixel(position: Int): Int = source[index(position.coerceIn(0, length - 1))]
+        var red = 0
+        var green = 0
+        var blue = 0
+        for (position in -radius..radius) {
+            val color = pixel(position)
+            red += color shr 16 and 0xFF
+            green += color shr 8 and 0xFF
+            blue += color and 0xFF
+        }
+        for (position in 0 until length) {
+            target[index(position)] = (0xFF shl 24) or
+                (((red + window / 2) / window) shl 16) or
+                (((green + window / 2) / window) shl 8) or
+                ((blue + window / 2) / window)
+            val outgoing = pixel(position - radius)
+            val incoming = pixel(position + radius + 1)
+            red += (incoming shr 16 and 0xFF) - (outgoing shr 16 and 0xFF)
+            green += (incoming shr 8 and 0xFF) - (outgoing shr 8 and 0xFF)
+            blue += (incoming and 0xFF) - (outgoing and 0xFF)
+        }
+    }
+}
+
+@Composable
+private fun BitChordPlayerArtworkBackdrop(image: ImageBitmap?, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF121212)),
+    ) {
+        Crossfade(
+            targetState = image,
+            animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+            label = "bitChordArtworkBackdrop",
+        ) { bitmap ->
+            bitmap?.let {
+                Image(
+                    bitmap = it,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    filterQuality = FilterQuality.Low,
+                )
+            }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.34f),
+                    0.55f to Color.Black.copy(alpha = 0.48f),
+                    1f to Color.Black.copy(alpha = 0.64f),
+                ),
+            )
+        }
+    }
+}
+
 /** Restored artwork-derived blur used by the standard and enlarged full-screen modes. */
 @Composable
 private fun HeroArtworkBottomBlur(
@@ -601,7 +728,8 @@ private fun HeroArtworkBottomBlur(
     modifier: Modifier = Modifier,
 ) {
     val strengthDp by AppSettings.fullBleedArtworkBottomBlurStrengthDp.collectAsStateWithLifecycle()
-    if (strengthDp <= 0) return
+    val bitChordStylePlayerBlur by AppSettings.bitChordStylePlayerBlur.collectAsStateWithLifecycle()
+    if (bitChordStylePlayerBlur || strengthDp <= 0) return
 
     val intensity = (strengthDp / 48f).coerceIn(0f, 1f)
     val maskZoom = zoom.takeIf { it.isFinite() && it >= 1f } ?: 1f
@@ -1564,6 +1692,7 @@ fun NowPlayingScreen(
     val retroPlayerLayout = walkmanPlayerStyle || retroPlayerMode
     val artworkBackdropBlurDp by AppSettings.artworkBackdropBlurDp.collectAsStateWithLifecycle()
     val fullBleedArtworkBottomBlurStrengthDp by AppSettings.fullBleedArtworkBottomBlurStrengthDp.collectAsStateWithLifecycle()
+    val bitChordStylePlayerBlur by AppSettings.bitChordStylePlayerBlur.collectAsStateWithLifecycle()
     val fullBleedPanelsUseSquareBackdrop by AppSettings.fullBleedPanelsUseSquareBackdrop.collectAsStateWithLifecycle()
     val useLibraryIconForPlaylistControl by AppSettings.useLibraryIconForPlaylistControl.collectAsStateWithLifecycle()
     val keepArtworkFullSizeWhenPaused by AppSettings.keepArtworkFullSizeWhenPaused.collectAsStateWithLifecycle()
@@ -2224,8 +2353,22 @@ fun NowPlayingScreen(
     var heroBlurImage by remember(requestedArtUrl, heroBlurRequired) {
         mutableStateOf(requestedArtUrl?.let(heroBlurBitmapCache::get)?.asImageBitmap())
     }
+    val bitChordBackdropRequired = bitChordStylePlayerBlur && heroMode && !retroPlayerMode && requestedArtUrl != null
+    var bitChordBackdropImage by remember(requestedArtUrl, bitChordBackdropRequired) {
+        mutableStateOf(requestedArtUrl?.let(bitChordPlayerBackdropCache::get)?.asImageBitmap())
+    }
     val heroBlurReady = !heroBlurRequired || heroBlurImage != null
     val currentRequestedArtUrl by rememberUpdatedState(requestedArtUrl)
+    val currentBitChordBackdropRequired by rememberUpdatedState(bitChordBackdropRequired)
+    LaunchedEffect(requestedArtUrl, bitChordBackdropRequired) {
+        val key = requestedArtUrl ?: return@LaunchedEffect
+        if (!bitChordBackdropRequired || bitChordPlayerBackdropCache.get(key) != null) return@LaunchedEffect
+        cacheBitChordPlayerBackdrop(context, key) { bitmap ->
+            if (currentRequestedArtUrl == key && currentBitChordBackdropRequired) {
+                bitChordBackdropImage = bitmap.asImageBitmap()
+            }
+        }
+    }
     var artLoaded by remember(requestedArtUrl) { mutableStateOf(false) }
     /**
      * Which go at this cover we are on, and the reason there is more than one.
@@ -2432,6 +2575,11 @@ fun NowPlayingScreen(
                             Color.Black
                         } else artworkPalette.background,
                     ),
+            )
+        } else if (!sharedPlayerBackdrop && bitChordStylePlayerBlur && heroMode) {
+            BitChordPlayerArtworkBackdrop(
+                image = bitChordBackdropImage,
+                modifier = Modifier.fillMaxSize(),
             )
         } else if (!sharedPlayerBackdrop && legacyMesh) {
             MeshGradientBackground(

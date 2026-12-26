@@ -2791,7 +2791,7 @@ private fun playerArtworkModeSearchEntry(mode: PlayerArtworkMode, selectedMode: 
     )
 
 @Composable
-private fun fullBleedArtworkBottomBlurSearchEntry(strengthDp: Int) = SettingsSearchEntry(
+private fun fullBleedArtworkBottomBlurSearchEntry(strengthDp: Int, enabled: Boolean) = SettingsSearchEntry(
     title = stringResource(R.string.full_screen_artwork_bottom_blur_strength),
     subtitle = stringResource(R.string.full_screen_artwork_bottom_blur_strength_subtitle),
     keywords = listOf("artwork", "cover", "blur", "gradient", "full screen", "アート", "カバー", "ぼかし", "グラデーション", "全画面", "強さ"),
@@ -2799,6 +2799,7 @@ private fun fullBleedArtworkBottomBlurSearchEntry(strengthDp: Int) = SettingsSea
     sliderValue = strengthDp.toFloat(),
     sliderValueRange = 0f..200f,
     sliderSteps = 199,
+    enabled = enabled,
     onSliderValueChange = { AppSettings.setFullBleedArtworkBottomBlurStrengthDp(it.roundToInt()) },
     activate = {},
 )
@@ -2840,7 +2841,7 @@ private fun bitPerfectPlaybackSearchEntry(enabled: Boolean, onActivate: () -> Un
 )
 
 @Composable
-private fun FullBleedArtworkBottomBlurSettingsRow(strengthDp: Int) {
+private fun FullBleedArtworkBottomBlurSettingsRow(strengthDp: Int, enabled: Boolean) {
     SettingsRow(
         icon = Icons.Rounded.BlurOn,
         title = stringResource(R.string.full_screen_artwork_bottom_blur_strength),
@@ -2852,6 +2853,7 @@ private fun FullBleedArtworkBottomBlurSettingsRow(strengthDp: Int) {
         onValueChange = { AppSettings.setFullBleedArtworkBottomBlurStrengthDp(it.roundToInt()) },
         steps = 199,
         valueRange = 0f..200f,
+        enabled = enabled,
         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
     )
 }
@@ -3658,6 +3660,7 @@ fun SettingsScreen(
     val playerArtworkMode by AppSettings.playerArtworkMode.collectAsStateWithLifecycle()
     val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
     val fullBleedArtworkBottomBlurStrengthDp by AppSettings.fullBleedArtworkBottomBlurStrengthDp.collectAsStateWithLifecycle()
+    val bitChordStylePlayerBlur by AppSettings.bitChordStylePlayerBlur.collectAsStateWithLifecycle()
     val fullBleedPanelsUseSquareBackdrop by AppSettings.fullBleedPanelsUseSquareBackdrop.collectAsStateWithLifecycle()
     val preserveArtworkShapeInCompactTransitions by AppSettings.preserveArtworkShapeInCompactTransitions.collectAsStateWithLifecycle()
     val keepArtworkFullSizeWhenPaused by AppSettings.keepArtworkFullSizeWhenPaused.collectAsStateWithLifecycle()
@@ -3957,7 +3960,10 @@ fun SettingsScreen(
         val lyricsEditorArtworkColor = lyricsEditorArtworkColorSearchEntry()
         val autoShowLyrics = autoShowLyricsSearchEntry(autoShowLyricsOnPlayback)
         val playerArtworkModes = PlayerArtworkMode.entries.map { playerArtworkModeSearchEntry(it, playerArtworkMode) }.toTypedArray()
-        val fullBleedArtworkBottomBlur = fullBleedArtworkBottomBlurSearchEntry(fullBleedArtworkBottomBlurStrengthDp)
+        val fullBleedArtworkBottomBlur = fullBleedArtworkBottomBlurSearchEntry(
+            fullBleedArtworkBottomBlurStrengthDp,
+            enabled = !bitChordStylePlayerBlur,
+        )
         val rootTabLargeHeader = rootTabLargeHeaderSearchEntry()
         val rootTabLabelsEnglish = rootTabLabelsEnglishSearchEntry()
         val homeTabTitleMode = homeTabTitleModeSearchEntry(homeTabTitleMode) { showHomeTabTitleModeDialog = true }
@@ -4562,6 +4568,12 @@ fun SettingsScreen(
             lyricsExtensionsEnabled,
         ) { AppSettings.setLyricsExtensionsEnabled(!lyricsExtensionsEnabled) },
         *settingsSearchExtras.playerArtworkModes,
+        SettingsSearchEntry(
+            context.getString(R.string.bitchord_style_player_blur),
+            context.getString(R.string.bitchord_style_player_blur_subtitle),
+            listOf("BitChord", "blur", "artwork", "cover", "player", "background", "color", "blend", "ぼかし", "アルバムアート", "プレイヤー", "背景", "配色", "境目", "つなぐ", "なじませる"),
+            bitChordStylePlayerBlur,
+        ) { AppSettings.setBitChordStylePlayerBlur(!bitChordStylePlayerBlur) },
         settingsSearchExtras.fullBleedArtworkBottomBlur,
         SettingsSearchEntry(
             context.getString(R.string.portrait_cover_art),
@@ -9289,7 +9301,20 @@ fun SettingsScreen(
             )
             RowDivider()
             if (playerArtworkMode.usesFullScreenArtwork) {
-                FullBleedArtworkBottomBlurSettingsRow(fullBleedArtworkBottomBlurStrengthDp)
+                SettingsRow(
+                    icon = Icons.Rounded.BlurOn,
+                    title = stringResource(R.string.bitchord_style_player_blur),
+                    subtitle = stringResource(R.string.bitchord_style_player_blur_subtitle),
+                    trailing = {
+                        Switch(
+                            checked = bitChordStylePlayerBlur,
+                            onCheckedChange = AppSettings::setBitChordStylePlayerBlur,
+                        )
+                    },
+                    onClick = { AppSettings.setBitChordStylePlayerBlur(!bitChordStylePlayerBlur) },
+                )
+                RowDivider()
+                FullBleedArtworkBottomBlurSettingsRow(fullBleedArtworkBottomBlurStrengthDp, !bitChordStylePlayerBlur)
                 RowDivider()
                 SettingsRow(
                     icon = Icons.Rounded.Album,
