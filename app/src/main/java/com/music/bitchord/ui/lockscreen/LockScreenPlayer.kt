@@ -40,8 +40,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.FlashOn
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -117,6 +115,7 @@ import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.playback.rememberMediaController
 import com.music.bitchord.playback.rememberPlayerState
 import com.music.bitchord.ui.components.optimizedHazeEffect
+import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
 import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -415,6 +414,7 @@ private fun LockScreenMediaCard(
     onTopChanged: (Dp) -> Unit,
 ) {
     val favoriteIds by LocalFavoritesStore.favoriteIds.collectAsStateWithLifecycle()
+    val favoriteUsesStar by AppSettings.favoriteUsesStar.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val favoriteId = song.localUri?.takeIf(String::isNotBlank) ?: song.videoId
     val liked = favoriteId in favoriteIds || song.videoId in favoriteIds
@@ -514,7 +514,12 @@ private fun LockScreenMediaCard(
                 modifier = Modifier.size(46.dp),
             ) {
                 Icon(
-                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    when {
+                        favoriteUsesStar && liked -> BitChordIcons.StarFilled
+                        favoriteUsesStar -> BitChordIcons.Star
+                        liked -> BitChordIcons.HeartFilled
+                        else -> BitChordIcons.Heart
+                    },
                     contentDescription = stringResource(if (liked) R.string.remove_from_liked else R.string.like),
                     tint = Color.White,
                     modifier = Modifier.size(24.dp),
