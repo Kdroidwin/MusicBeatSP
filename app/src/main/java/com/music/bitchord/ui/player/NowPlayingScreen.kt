@@ -146,6 +146,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistAdd
@@ -5696,6 +5697,7 @@ private fun LyricsPanel(
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val hideLyricsGapNote by AppSettings.hideLyricsGapNote.collectAsStateWithLifecycle()
     val hideLyricsUnavailableLabel by AppSettings.hideLyricsUnavailableLabel.collectAsStateWithLifecycle()
+    val karaokeCenterCancellationEnabled by AppSettings.karaokeCenterCancellationEnabled.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
     val playerLyricsCustomFontEnabled by AppSettings.playerLyricsCustomFontEnabled.collectAsStateWithLifecycle()
@@ -5777,6 +5779,12 @@ private fun LyricsPanel(
                     .size(34.dp)
                     .zIndex(1f),
             )
+            LyricsKaraokeButton(
+                enabled = karaokeCenterCancellationEnabled,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 4.dp, bottom = 4.dp),
+            )
         }
         return
     }
@@ -5788,6 +5796,12 @@ private fun LyricsPanel(
                 .padding(start = 4.dp, bottom = 4.dp)
                 .size(34.dp)
                 .zIndex(1f),
+        )
+        LyricsKaraokeButton(
+            enabled = karaokeCenterCancellationEnabled,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = if (translateLyrics) 42.dp else 4.dp, bottom = 4.dp),
         )
         if (translateLyrics) {
             val translationActive = showTranslatedLyrics || plamoStatus == PlamoLyricsStatus.Translating
@@ -6100,6 +6114,32 @@ private fun LyricsPanel(
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
+    }
+}
+
+/** The lyrics view's direct switch for the same centre-vocal reduction as Settings. */
+@Composable
+private fun LyricsKaraokeButton(enabled: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(LocalPlayerLyricInk.current.copy(alpha = if (enabled) 0.34f else 0.18f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                AppSettings.setKaraokeCenterCancellationEnabled(!enabled)
+            }
+            .zIndex(1f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Mic,
+            contentDescription = stringResource(R.string.karaoke_center_cancellation),
+            tint = LocalPlayerLyricInk.current.copy(alpha = if (enabled) 1f else 0.78f),
+            modifier = Modifier.size(19.dp),
+        )
     }
 }
 
