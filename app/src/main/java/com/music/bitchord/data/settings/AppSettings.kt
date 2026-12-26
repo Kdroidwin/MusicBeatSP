@@ -1522,6 +1522,9 @@ object AppSettings {
     /** The selected artwork presentation; the older booleans remain for migration compatibility. */
     val playerArtworkMode = MutableStateFlow(PlayerArtworkMode.FULL_SCREEN)
 
+    /** Animate the full-screen artwork shrinking while a different track's cover loads. */
+    val animateFullScreenArtworkOnTrackChange = MutableStateFlow(false)
+
     /** Adds a modest extra crop to the existing full-bleed artwork presentation. */
     val largerFullBleedArtwork = MutableStateFlow(false)
 
@@ -2458,6 +2461,8 @@ object AppSettings {
         nerdStatsAlwaysOnArtwork.value = prefs.getBoolean(KEY_NERD_STATS_ALWAYS_ON_ARTWORK, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         playerArtworkTransition.value = prefs.getBoolean(KEY_PLAYER_ARTWORK_TRANSITION, true)
+        animateFullScreenArtworkOnTrackChange.value =
+            prefs.getBoolean(KEY_ANIMATE_FULL_SCREEN_ARTWORK_ON_TRACK_CHANGE, false)
         val legacyWalkmanPlayerStyle = prefs.getBoolean(KEY_WALKMAN_PLAYER_STYLE, false)
         val legacyRetroPlayerMode = prefs.getBoolean(KEY_RETRO_PLAYER_MODE, false)
         val savedNowPlayingSkin = prefs.getString(KEY_NOW_PLAYING_SKIN, null)
@@ -4279,6 +4284,11 @@ object AppSettings {
     fun setPlayerArtworkTransition(value: Boolean) {
         playerArtworkTransition.value = value
         prefs.edit().putBoolean(KEY_PLAYER_ARTWORK_TRANSITION, value).apply()
+    }
+
+    fun setAnimateFullScreenArtworkOnTrackChange(value: Boolean) {
+        animateFullScreenArtworkOnTrackChange.value = value
+        prefs.edit().putBoolean(KEY_ANIMATE_FULL_SCREEN_ARTWORK_ON_TRACK_CHANGE, value).apply()
     }
 
     fun setWalkmanPlayerStyle(value: Boolean) {
@@ -7434,6 +7444,7 @@ object AppSettings {
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
     private const val KEY_PLAYER_ARTWORK_TRANSITION = "player_artwork_transition"
+    private const val KEY_ANIMATE_FULL_SCREEN_ARTWORK_ON_TRACK_CHANGE = "animate_full_screen_artwork_on_track_change"
     private const val KEY_WALKMAN_PLAYER_STYLE = "walkman_player_style"
     private const val KEY_RETRO_PLAYER_MODE = "retro_player_mode"
     private const val KEY_NOW_PLAYING_SKIN = "now_playing_skin"

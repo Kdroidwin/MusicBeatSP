@@ -1485,6 +1485,8 @@ fun NowPlayingScreen(
     val playerPlayPauseCornerRadiusPercent by AppSettings.playerPlayPauseCornerRadiusPercent.collectAsStateWithLifecycle()
     val playerPlayPauseAnimationEnabled by AppSettings.playerPlayPauseAnimation.collectAsStateWithLifecycle()
     val playerSkipAnimationsEnabled by AppSettings.playerSkipAnimations.collectAsStateWithLifecycle()
+    val animateFullScreenArtworkOnTrackChange by
+        AppSettings.animateFullScreenArtworkOnTrackChange.collectAsStateWithLifecycle()
     val playerTransportButtonSpacingDp by AppSettings.playerTransportButtonSpacingDp.collectAsStateWithLifecycle()
     val playerActionButtonSpacingDp by AppSettings.playerActionButtonSpacingDp.collectAsStateWithLifecycle()
     val playerSideControlScale by AppSettings.playerSideControlScale.collectAsStateWithLifecycle()
@@ -2227,7 +2229,10 @@ fun NowPlayingScreen(
     } else {
         displayedArtUrl
     }
-    val heroBlurRequired = fullBleedArtworkBottomBlurStrengthDp > 0 && requestedArtUrl != null
+    // The BitChord-style backdrop does not draw the legacy lower-edge blur.
+    // Do not block the full-screen artwork handoff on an image it will not use.
+    val heroBlurRequired = !bitChordStylePlayerBlur &&
+        fullBleedArtworkBottomBlurStrengthDp > 0 && requestedArtUrl != null
     var heroBlurImage by remember(requestedArtUrl, heroBlurRequired) {
         mutableStateOf(requestedArtUrl?.let(heroBlurBitmapCache::get)?.asImageBitmap())
     }
@@ -2289,12 +2294,13 @@ fun NowPlayingScreen(
         artFailed = false
         artAttempt++
     }
-    // Sticky, unlike [artLoaded]: the banner is the shape of the player rather
-    // than a property of the track in it. Waiting on each new cover would
-    // collapse the banner into a card and blow it back out on every skip —
-    // twice the length of the whole screen's worth of movement for a change the
-    // artwork itself already announces. The frame stays; the cover arrives in
-    // it, fading in as Coil fades in everywhere else.
+    // Sticky by default, unlike [artLoaded]: the banner is the shape of the
+    // player rather than a property of the track in it. Waiting on each new
+    // cover would collapse the banner into a card and blow it back out on every
+    // skip — twice the length of the whole screen's worth of movement for a
+    // change the artwork itself already announces. The opt-in track-change
+    // animation lets the current cover gate the banner again. Otherwise the
+    // frame stays and the cover arrives in it, fading in as Coil does elsewhere.
     //
     // Latched off the clip as well as the still art, for a cover that never
     // arrives at all and leaves the banner standing on the clip alone: the clip
@@ -2317,7 +2323,11 @@ fun NowPlayingScreen(
     // — see [heroVisible].
     val heroT by animateFloatAsState(
         targetValue = if (
-            heroMode && (canvasRendered || ((artLoaded || heroSettled || artFailed) && heroBlurReady))
+            heroMode && (
+                canvasRendered ||
+                    (heroSettled && !animateFullScreenArtworkOnTrackChange) ||
+                    ((artLoaded || artFailed) && heroBlurReady)
+                )
         ) 1f else 0f,
         animationSpec = if (reducePlayerAnimations) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "heroCanvas",

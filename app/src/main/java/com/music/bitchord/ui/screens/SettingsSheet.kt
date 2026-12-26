@@ -3658,6 +3658,8 @@ fun SettingsScreen(
     val playerDetailsVerticalMenu by AppSettings.playerDetailsVerticalMenu.collectAsStateWithLifecycle()
     val preloadAlbumArtOnStartup by AppSettings.preloadAlbumArtOnStartup.collectAsStateWithLifecycle()
     val playerArtworkMode by AppSettings.playerArtworkMode.collectAsStateWithLifecycle()
+    val animateFullScreenArtworkOnTrackChange by
+        AppSettings.animateFullScreenArtworkOnTrackChange.collectAsStateWithLifecycle()
     val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
     val fullBleedArtworkBottomBlurStrengthDp by AppSettings.fullBleedArtworkBottomBlurStrengthDp.collectAsStateWithLifecycle()
     val bitChordStylePlayerBlur by AppSettings.bitChordStylePlayerBlur.collectAsStateWithLifecycle()
@@ -4591,6 +4593,12 @@ fun SettingsScreen(
         SettingsSearchEntry(context.getString(R.string.keep_artwork_full_size_paused), context.getString(R.string.keep_artwork_full_size_paused_subtitle), listOf("artwork", "cover", "paused", "停止中", "アート"), keepArtworkFullSizeWhenPaused) { AppSettings.setKeepArtworkFullSizeWhenPaused(!keepArtworkFullSizeWhenPaused) },
         SettingsSearchEntry(context.getString(R.string.reduce_animation), context.getString(R.string.reduce_animation_subtitle), listOf("animation", "reduce", "アニメーション"), reduceAnimation) { AppSettings.setReduceAnimation(!reduceAnimation) },
         SettingsSearchEntry(context.getString(R.string.player_artwork_transition), context.getString(R.string.player_artwork_transition_subtitle), listOf("player", "artwork", "cover", "lyrics", "animation", "transition", "プレイヤー", "アート", "歌詞", "遷移", "アニメーション"), playerArtworkTransition) { AppSettings.setPlayerArtworkTransition(!playerArtworkTransition) },
+        SettingsSearchEntry(
+            context.getString(R.string.animate_full_screen_artwork_on_track_change),
+            context.getString(R.string.animate_full_screen_artwork_on_track_change_subtitle),
+            listOf("full screen", "artwork", "cover", "track change", "next song", "animation", "全画面", "アート", "アルバムアート", "曲送り", "次の曲", "アニメーション"),
+            animateFullScreenArtworkOnTrackChange,
+        ) { AppSettings.setAnimateFullScreenArtworkOnTrackChange(!animateFullScreenArtworkOnTrackChange) },
         settingsSearchExtras.nowPlayingSkinEntry,
         SettingsSearchEntry(context.getString(R.string.player_play_pause_animation), context.getString(R.string.player_play_pause_animation_subtitle), listOf("player", "play", "pause", "animation", "motion", "再生", "一時停止", "アニメーション"), playerPlayPauseAnimation) { AppSettings.setPlayerPlayPauseAnimation(!playerPlayPauseAnimation) },
         SettingsSearchEntry(context.getString(R.string.player_skip_animations), context.getString(R.string.player_skip_animations_subtitle), listOf("player", "next", "previous", "skip", "animation", "motion", "次へ", "前へ", "アニメーション"), playerSkipAnimations) { AppSettings.setPlayerSkipAnimations(!playerSkipAnimations) },
@@ -9341,6 +9349,21 @@ fun SettingsScreen(
                     },
                     onClick = {
                         AppSettings.setFullBleedPanelsUseSquareBackdrop(!fullBleedPanelsUseSquareBackdrop)
+                    },
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.FastForward,
+                    title = stringResource(R.string.animate_full_screen_artwork_on_track_change),
+                    subtitle = stringResource(R.string.animate_full_screen_artwork_on_track_change_subtitle),
+                    trailing = {
+                        Switch(
+                            checked = animateFullScreenArtworkOnTrackChange,
+                            onCheckedChange = AppSettings::setAnimateFullScreenArtworkOnTrackChange,
+                        )
+                    },
+                    onClick = {
+                        AppSettings.setAnimateFullScreenArtworkOnTrackChange(!animateFullScreenArtworkOnTrackChange)
                     },
                 )
                 RowDivider()
