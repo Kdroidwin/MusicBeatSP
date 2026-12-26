@@ -5512,6 +5512,7 @@ fun SettingsScreen(
     val scrobbleDelaySeconds by AppSettings.scrobbleDelaySeconds.collectAsStateWithLifecycle()
     val listenBrainzEnabled by AppSettings.listenBrainzEnabled.collectAsStateWithLifecycle()
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
+    val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
     val resonanceEnabled by AppSettings.resonanceEnabled.collectAsStateWithLifecycle()
     val resonanceServer by AppSettings.resonanceServer.collectAsStateWithLifecycle()
     val resonanceUsername by AppSettings.resonanceUsername.collectAsStateWithLifecycle()
@@ -6192,6 +6193,13 @@ fun SettingsScreen(
                 keywords = listOf("Resonance", "scrobble", "scrobbling", "self-hosted", "スクロブル", "スクロブリング", "自前サーバー"),
                 valueLabel = stringResource(if (resonanceConfigured) R.string.connected else R.string.not_connected),
                 activate = { showResonanceLoginDialog = true },
+            ),
+            SettingsSearchEntry(
+                title = stringResource(R.string.rich_presence),
+                subtitle = stringResource(R.string.rich_presence_footer),
+                keywords = listOf("Discord", "rich presence", "RPC", "current track", "Discord", "プレゼンス", "再生中", "曲名"),
+                checked = discordRpcEnabled,
+                activate = { AppSettings.setDiscordRpcEnabled(!discordRpcEnabled) },
             ),
             SettingsSearchEntry(
                 title = stringResource(R.string.lastfm_now_playing),
@@ -7330,6 +7338,21 @@ fun SettingsScreen(
                     },
                 )
             }
+        }
+
+        SettingsGroup(header = stringResource(R.string.account_integrations)) {
+            SettingsRow(
+                icon = Icons.Rounded.GraphicEq,
+                title = stringResource(R.string.rich_presence),
+                subtitle = stringResource(R.string.rich_presence_footer),
+                trailing = {
+                    Switch(
+                        checked = discordRpcEnabled,
+                        onCheckedChange = AppSettings::setDiscordRpcEnabled,
+                    )
+                },
+                onClick = { AppSettings.setDiscordRpcEnabled(!discordRpcEnabled) },
+            )
         }
 
         SettingsGroup(header = stringResource(R.string.media_controls)) {
