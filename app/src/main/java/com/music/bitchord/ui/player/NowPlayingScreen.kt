@@ -2441,14 +2441,23 @@ fun NowPlayingScreen(
                     ),
             )
         } else if (!sharedPlayerBackdrop && bitChordStylePlayerBlur && heroMode) {
-            // BitChord's ordinary full-bleed player does not put a blurred copy
-            // of the whole cover behind the screen. Its artwork-derived mesh is
-            // anchored to the sleeve's lower edge, so the player continues in
-            // the cover's colours without a grey band or a visible seam.
+            // BitChord's default theme: the artwork's mesh, hung from the
+            // banner's bottom edge, under the main player. The seam stays put
+            // as the sleeve collapses; the blurred cover fades in over the mesh
+            // for lyrics and the queue.
             BitChordArtworkMeshBackdrop(
                 mesh = artMesh,
-                seamTarget = { heroBackdropSeam },
+                seamTarget = { heroHeight },
                 modifier = Modifier.fillMaxSize(),
+            )
+            val panelBlurAlpha by animateFloatAsState(
+                targetValue = if (lyricsOpen || queueOpen) 1f else 0f,
+                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                label = "bitChordPanelBackdrop",
+            )
+            BitChordBlurBackdrop(
+                imageUrl = backdropArtworkUrl,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = panelBlurAlpha },
             )
         } else if (!sharedPlayerBackdrop && legacyMesh) {
             MeshGradientBackground(

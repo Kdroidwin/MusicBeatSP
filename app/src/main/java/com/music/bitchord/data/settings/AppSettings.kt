@@ -987,7 +987,7 @@ object AppSettings {
     /** Strength of the artwork-matched lower blur in the full-screen player. */
     val fullBleedArtworkBottomBlurStrengthDp = MutableStateFlow(0)
     /** Extends the album art softly into the player background, like BitChord. */
-    val bitChordStylePlayerBlur = MutableStateFlow(true)
+    val bitChordStylePlayerBlur = MutableStateFlow(false)
     /** Uses the square-art mesh backdrop while lyrics or queue panels cover full-bleed artwork. */
     val fullBleedPanelsUseSquareBackdrop = MutableStateFlow(true)
     /** Hides only the word label on the play button in collection detail pages. */
@@ -2352,7 +2352,7 @@ object AppSettings {
         val savedPlayerArtworkBlur = prefs
             .getInt(KEY_FULL_BLEED_ARTWORK_BOTTOM_BLUR_STRENGTH_DP, 0)
             .coerceIn(0, 200)
-        bitChordStylePlayerBlur.value = prefs.getBoolean(KEY_BITCHORD_STYLE_PLAYER_BLUR, true)
+        bitChordStylePlayerBlur.value = prefs.getBoolean(KEY_BITCHORD_STYLE_PLAYER_BLUR, false)
         fullBleedArtworkBottomBlurStrengthDp.value = savedPlayerArtworkBlur
         fullBleedPanelsUseSquareBackdrop.value = prefs.getBoolean(KEY_FULL_BLEED_PANELS_SQUARE_BACKDROP, true)
         hidePlaylistPlayButtonLabel.value = prefs.getBoolean(KEY_HIDE_PLAYLIST_PLAY_BUTTON_LABEL, false)

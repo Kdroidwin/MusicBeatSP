@@ -136,14 +136,16 @@ internal fun BitChordArtworkMeshBackdrop(
             }
         }
     }
+    // BitChord bakes a small blur into the 32px mesh (three radius-1 box
+    // passes, about sigma 1.4 texels) instead of blurring on screen.
+    val softened = remember(mesh) { mesh?.blurred(1.41f, 1.41f) }
     ArtworkMeshBackdrop(
-        mesh = mesh,
+        mesh = softened,
         modifier = modifier,
         seam = seam.value.dp,
-        // The upstream player's parent surface is black while no mesh exists.
-        fallback = Color.Black,
-        blurRadius = 32.dp,
-        drawContrastScrim = false,
+        blurRadius = 0.dp,
+        // BitChord lays a 6% to 30% black shade over its mesh.
+        drawContrastScrim = true,
     )
 }
 

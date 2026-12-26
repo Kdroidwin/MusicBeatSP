@@ -592,7 +592,7 @@
     <string name="full_screen_artwork_bottom_blur_strength">Full-screen artwork bottom blur</string>
     <string name="full_screen_artwork_bottom_blur_strength_subtitle">Adjust the legacy lower-edge blur overlay. This control is used while BitChord-style artwork blur is off (0–200 dp).</string>
     <string name="bitchord_style_player_blur">BitChord-style artwork backdrop</string>
-    <string name="bitchord_style_player_blur_subtitle">Use BitChord’s artwork-derived mesh connected to the cover’s lower edge. On by default.</string>
+    <string name="bitchord_style_player_blur_subtitle">Carry the cover’s colors on below it, with a blurred cover behind lyrics and the queue, like BitChord. Off by default.</string>
     <string name="full_bleed_panels_square_backdrop">Square-art background for lyrics and queue</string>
     <string name="full_bleed_panels_square_backdrop_subtitle">Use the square-art mesh gradient behind lyrics and queue while keeping the full-screen player artwork background unchanged. On by default.</string>
     <string name="artwork_blur_strength_value">%1$d dp</string>

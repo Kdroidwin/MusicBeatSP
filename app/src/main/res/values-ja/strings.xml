@@ -522,7 +522,7 @@
     <string name="full_screen_artwork_bottom_blur_strength">全画面アート下部のぼかし強度</string>
     <string name="full_screen_artwork_bottom_blur_strength_subtitle">従来の全画面アート下端ぼかしを0〜200dpで調整します。BitChord風ぼかしがOFFのときに使います。</string>
     <string name="bitchord_style_player_blur">BitChord風アート背景</string>
-    <string name="bitchord_style_player_blur_subtitle">アルバムアートの色を下端からつなぐ、BitChordと同じメッシュ背景を使います。初期設定はONです。</string>
+    <string name="bitchord_style_player_blur_subtitle">BitChordの標準テーマと同じく、カバーの色を下へ続け、歌詞とキューではぼかしたカバーを背景にします。初期設定はOFFです。</string>
     <string name="full_bleed_panels_square_backdrop">歌詞・キューを正方形アート背景にする</string>
     <string name="full_bleed_panels_square_backdrop_subtitle">全画面アートのプレイヤー背景はそのままに、歌詞画面と再生キューでは正方形アートと同じメッシュグラデーションを使います。初期設定はONです。</string>
     <string name="artwork_blur_strength_value">%1$d dp</string>
