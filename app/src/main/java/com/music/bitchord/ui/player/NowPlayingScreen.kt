@@ -2345,6 +2345,9 @@ fun NowPlayingScreen(
     // own geometry is known. Zero until the first measure, which is fine: there
     // is nothing to show that early either.
     var heroHeight by remember { mutableStateOf(0.dp) }
+    // The seek-bar lyric line is measured separately so its reserved layout
+    // height can be restored to the full-bleed artwork stage.
+    var lyricsStripHeight by remember { mutableStateOf(0.dp) }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val heroFadeFraction = if (aurisHeroMode) {
         with(density) {
@@ -3288,8 +3291,35 @@ fun NowPlayingScreen(
                 // can simply be added back up rather than measured.
                 // Match Auris: extend the artwork stage by its crop factor, so
                 // the dissolve starts at the title and runs past the artist row.
+                // The visible lyric strip shortens the weighted artwork box.
+                // Re-run the same sleeve sizing with that measured height
+                // restored, then extend only the banner to the difference.
+                val lyricsStripShown = showPlayerLyricsStrip && !lyricsOpen &&
+                    (syncedLyricsEnabled || !currentSongLyrics.isNullOrEmpty())
+                val lyricsStripCompensation = if (
+                    heroMode && !retroPlayerLayout && lyricsStripShown && lyricsStripHeight > 0.dp
+                ) {
+                    val artworkHeightWithoutStrip = artworkGeometryHeight + lyricsStripHeight
+                    val roomyWithoutStrip = artworkHeightWithoutStrip + appliedControlSpread
+                    val wantArtWithoutStrip = minOf(
+                        maxWidth,
+                        roomyWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT,
+                    )
+                    val fullArtWithoutStrip = minOf(
+                        wantArtWithoutStrip,
+                        artworkHeightWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT,
+                    ).coerceAtLeast(THUMB_SIZE)
+                    val artHeightWithoutStrip = fullArtWithoutStrip * minOf(1f, 1f / sleeveAspectRatio)
+                    val groupTopWithoutStrip = (
+                        artworkHeightWithoutStrip - artHeightWithoutStrip - ART_TITLE_GAP - HEADER_HEIGHT
+                        ).coerceAtLeast(0.dp) / 2
+                    val bannerBottomWithoutStrip = groupTopWithoutStrip + artHeightWithoutStrip
+                    (bannerBottomWithoutStrip - targetGroupTop - targetArtHeight).coerceAtLeast(0.dp)
+                } else {
+                    0.dp
+                }
                 val baseBannerBottom = statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                    targetGroupTop + targetArtHeight + ART_TITLE_GAP / 2
+                    targetGroupTop + targetArtHeight + ART_TITLE_GAP / 2 + lyricsStripCompensation
                 val standardBannerBottom = when {
                     aurisHeroMode -> baseBannerBottom * heroArtworkZoom
                     useLargerHeroArtwork -> baseBannerBottom + HEADER_HEIGHT + ART_TITLE_GAP / 2 + HERO_BOTTOM_EXTENSION
@@ -4162,7 +4192,8 @@ fun NowPlayingScreen(
                         // drawn bar, so the strip reads as further off it than
                         // it is. Nudged down into that dead space, the same way
                         // the timestamps below are pulled back up into it.
-                        .offset(y = (6 + playerSeekBarVerticalOffsetDp + playerLyricsStripVerticalOffsetDp).dp),
+                        .offset(y = (6 + playerSeekBarVerticalOffsetDp + playerLyricsStripVerticalOffsetDp).dp)
+                        .onSizeChanged { lyricsStripHeight = with(density) { it.height.toDp() } },
                 ) {
                     if (!currentSongLyrics.isNullOrEmpty()) {
                         CurrentLyricLine(
