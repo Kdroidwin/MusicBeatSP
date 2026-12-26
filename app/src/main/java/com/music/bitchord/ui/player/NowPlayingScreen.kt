@@ -2996,6 +2996,17 @@ fun NowPlayingScreen(
                 val playerWidthPx = dockFrame.host?.size?.width?.toFloat()
                     ?: with(density) { maxWidth.toPx() + PLAYER_GUTTER.toPx() * 2f }
                 val artworkBoxWidthPx = with(density) { maxWidth.toPx() }
+                val lyricsStripShown = showPlayerLyricsStrip && !lyricsOpen &&
+                    (syncedLyricsEnabled || !currentSongLyrics.isNullOrEmpty())
+                // The 4:3 frame is capped by this Box's height. Restore the
+                // lyric row here too, or showing it makes the cover shorter.
+                val lyricsStripRestore = if (
+                    heroMode && !retroPlayerLayout && lyricsStripShown
+                ) {
+                    lyricsStripHeight
+                } else {
+                    0.dp
+                }
                 val bannerTopPx = -with(density) {
                     (statusBarTop + topStrip + ART_BOX_TOP_PAD).toPx()
                 }
@@ -3004,7 +3015,7 @@ fun NowPlayingScreen(
                 // the full player's width (including its side gutters), then
                 // converts back to dp only for the sleeve layout.
                 val bannerBaseHeightPx = with(density) { heroHeight.toPx() }
-                val playerHeightPx = with(density) { maxHeight.toPx() }
+                val playerHeightPx = with(density) { (maxHeight + lyricsStripRestore).toPx() }
                 val portraitFrameHeightPx = minOf(playerWidthPx * (4f / 3f), playerHeightPx)
                 val portraitBannerHeight = with(density) {
                     (
@@ -3304,8 +3315,6 @@ fun NowPlayingScreen(
                 // The visible lyric strip shortens the weighted artwork box.
                 // Re-run the same sleeve sizing with that measured height
                 // restored, then extend only the banner to the difference.
-                val lyricsStripShown = showPlayerLyricsStrip && !lyricsOpen &&
-                    (syncedLyricsEnabled || !currentSongLyrics.isNullOrEmpty())
                 val lyricsStripCompensation = if (
                     heroMode && !retroPlayerLayout && lyricsStripShown && lyricsStripHeight > 0.dp
                 ) {
