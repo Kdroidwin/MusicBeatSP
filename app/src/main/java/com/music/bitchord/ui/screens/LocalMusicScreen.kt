@@ -160,6 +160,7 @@ import com.music.bitchord.feature.localmusic.ui.components.SmartPlaylistEditorDi
 import com.music.bitchord.feature.localsongactions.data.LocalPlayStatsStore
 import com.music.bitchord.feature.localmusic.ui.components.DrillDownSongList
 import com.music.bitchord.feature.localmusic.ui.components.PrefetchArtworkAhead
+import com.music.bitchord.feature.localmusic.ui.components.PrefetchVisibleCollectionSongsAhead
 import com.music.bitchord.feature.localmusic.ui.components.SongGridCard
 import com.music.bitchord.ui.components.FastScroller
 import com.music.bitchord.ui.components.SectionIndexer
@@ -2135,6 +2136,7 @@ fun LocalMusicScreen(
                         onResetPlaylistLogo = { LocalPlaylistStore.setPlaylistLogo(it.id, null) },
                         onMovePlaylist = { playlist, offset -> LocalPlaylistStore.movePlaylist(playlist.id, offset) },
                         librarySongs = songs,
+                        smartPlaylistSongs = smartPlaylistSongs,
                         contentPadding = bodyContentPadding,
                         quickSearch = quickSearchContent,
                     )
@@ -3044,6 +3046,9 @@ private fun ArtistsTab(
             )
         }
     }
+    val artistSongArtworkModels = remember(artists) {
+        artists.map { entry -> entry.songs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) } }
+    }
     val artistArtworkHeaderCount = if (quickSearch != null) 2 else 1
     if (viewType == LibraryViewType.GRID) {
         val gridState = rememberLazyGridState()
@@ -3052,6 +3057,12 @@ private fun ArtistsTab(
             models = artistArtworkModels,
             headerCount = artistArtworkHeaderCount,
             sizePx = artistArtworkSizePx,
+        )
+        PrefetchVisibleCollectionSongsAhead(
+            state = gridState,
+            models = artistSongArtworkModels,
+            headerCount = artistArtworkHeaderCount,
+            sizePx = ROW_ART_PX,
         )
         val gridColumns = rememberGridColumns(gridKind)
         val dragState = remember { ManualDragState() }
@@ -3157,6 +3168,12 @@ private fun ArtistsTab(
             models = artistArtworkModels,
             headerCount = artistArtworkHeaderCount,
             sizePx = artistArtworkSizePx,
+        )
+        PrefetchVisibleCollectionSongsAhead(
+            state = listState,
+            models = artistSongArtworkModels,
+            headerCount = artistArtworkHeaderCount,
+            sizePx = ROW_ART_PX,
         )
         val dragState = remember { ManualDragState() }
         val allKeySet = remember(allKeys) { allKeys.toHashSet() }
@@ -3705,6 +3722,9 @@ private fun AlbumsTab(
     val albumArtworkModels = remember(albums, albumArtworkSizePx, folderArtworkFallbackMode) {
         albums.map { it.thumbnailUrl?.artworkAt(albumArtworkSizePx) }
     }
+    val albumSongArtworkModels = remember(albums) {
+        albums.map { entry -> entry.songs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) } }
+    }
     val albumArtworkHeaderCount = 1 + (if (quickSearch != null) 1 else 0) + (if (selectionToolbar != null) 1 else 0)
     val selectionPalette = rememberArtworkPalette(selectionArtworkUrl)
     val selectionToolbarBackground = selectionPalette.wash
@@ -3716,6 +3736,12 @@ private fun AlbumsTab(
             models = albumArtworkModels,
             headerCount = albumArtworkHeaderCount,
             sizePx = albumArtworkSizePx,
+        )
+        PrefetchVisibleCollectionSongsAhead(
+            state = gridState,
+            models = albumSongArtworkModels,
+            headerCount = albumArtworkHeaderCount,
+            sizePx = ROW_ART_PX,
         )
         val gridColumns = rememberGridColumns(GridKind.ALBUMS)
         val dragState = remember { ManualDragState() }
@@ -3832,6 +3858,12 @@ private fun AlbumsTab(
             models = albumArtworkModels,
             headerCount = albumArtworkHeaderCount,
             sizePx = albumArtworkSizePx,
+        )
+        PrefetchVisibleCollectionSongsAhead(
+            state = listState,
+            models = albumSongArtworkModels,
+            headerCount = albumArtworkHeaderCount,
+            sizePx = ROW_ART_PX,
         )
         val dragState = remember { ManualDragState() }
         val allKeySet = remember(allKeys) { allKeys.toHashSet() }

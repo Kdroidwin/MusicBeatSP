@@ -9,9 +9,14 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
+import com.music.bitchord.feature.localmusic.data.LocalPlaylistSongResolver
+import com.music.bitchord.feature.localmusic.ui.components.PrefetchVisibleCollectionSongsAhead
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LibraryCategory
 import com.music.bitchord.data.settings.GridKind
@@ -19,6 +24,8 @@ import com.music.bitchord.ui.components.ScaledGridCells
 import com.music.bitchord.ui.components.pinchToResizeGrid
 import com.music.bitchord.ui.components.rememberGridColumns
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Grid layout presentation of the Library featuring Favorites and Playlists.
@@ -49,6 +56,8 @@ fun LibraryGridContent(
     onMovePlaylist: (LocalPlaylist, Int) -> Unit,
     onCreatePlaylist: () -> Unit,
     librarySongs: List<Song> = emptyList(),
+    favoriteSongs: List<Song> = emptyList(),
+    smartPlaylistSongs: Map<String, List<Song>> = emptyMap(),
     smartPlaylistTrackCounts: Map<String, Int> = emptyMap(),
     favoriteUsesStar: Boolean = false,
     hidePlaylistPlayButton: Boolean = false,
@@ -62,6 +71,44 @@ fun LibraryGridContent(
     state: LazyGridState = rememberLazyGridState(),
 ) {
     val gridColumns = rememberGridColumns(GridKind.LIBRARY)
+    val showFavorites = LibraryCategory.FAVORITES in visibleCategories &&
+        (filter == LibraryFilter.ALL || filter == LibraryFilter.FAVORITES)
+    val showPlaylists = LibraryCategory.PLAYLISTS in visibleCategories &&
+        (filter == LibraryFilter.ALL || filter == LibraryFilter.PLAYLISTS)
+    val collectionSongArtworkModels = produceState<List<List<Any?>>>(
+        initialValue = emptyList(),
+        playlists,
+        librarySongs,
+        favoriteSongs,
+        smartPlaylistSongs,
+        showFavorites,
+        showPlaylists,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            buildList {
+                if (showFavorites) {
+                    add(favoriteSongs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) })
+                }
+                if (showPlaylists) {
+                    val resolver = LocalPlaylistSongResolver(librarySongs)
+                    playlists.forEach { playlist ->
+                        val resolvedSongs = if (playlist.smartDefinition != null) {
+                            smartPlaylistSongs[playlist.id].orEmpty()
+                        } else {
+                            resolver.resolve(playlist)
+                        }
+                        add(resolvedSongs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) })
+                    }
+                }
+            }
+        }
+    }
+    PrefetchVisibleCollectionSongsAhead(
+        state = state,
+        models = collectionSongArtworkModels.value,
+        headerCount = 0,
+        sizePx = ROW_ART_PX,
+    )
     LazyVerticalGrid(
         columns = ScaledGridCells(gridColumns),
         state = state,
@@ -75,11 +122,6 @@ fun LibraryGridContent(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val showFavorites = LibraryCategory.FAVORITES in visibleCategories &&
-            (filter == LibraryFilter.ALL || filter == LibraryFilter.FAVORITES)
-        val showPlaylists = LibraryCategory.PLAYLISTS in visibleCategories &&
-            (filter == LibraryFilter.ALL || filter == LibraryFilter.PLAYLISTS)
-
         if (showFavorites) {
             item(key = "library_favorites") {
                 LibraryFavoritesCard(

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.map
 
 private const val ARTWORK_PREFETCH_AHEAD = 16
 private const val ARTWORK_PREFETCH_BATCH_SIZE = 2
+private const val COLLECTION_SONG_ARTWORK_PREFETCH_COUNT = 15
 
 /** Prefetches artwork for visible rows and the next few rows without blocking Compose. */
 @Composable
@@ -67,6 +68,66 @@ internal fun PrefetchArtworkAhead(
     }
 }
 
+/** Prefetches the first song covers in the collection rows that are currently visible. */
+@Composable
+internal fun PrefetchVisibleCollectionSongsAhead(
+    state: LazyListState,
+    models: List<List<Any?>>,
+    headerCount: Int,
+    sizePx: Int,
+) {
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(state, models, headerCount, sizePx) {
+        snapshotFlow { state.layoutInfo.visibleItemsInfo.map { it.index } }
+            .map { visibleIndices ->
+                visibleIndices.asSequence()
+                    .map { it - headerCount }
+                    .filter { it in models.indices }
+                    .distinct()
+                    .toList()
+            }
+            .distinctUntilChanged()
+            .collectLatest { collectionIndices ->
+                if (collectionIndices.isEmpty()) return@collectLatest
+                delay(180L)
+                val visibleSongArtwork = collectionIndices.flatMap { index ->
+                    models.getOrNull(index).orEmpty().take(COLLECTION_SONG_ARTWORK_PREFETCH_COUNT)
+                }
+                prefetchArtwork(context, visibleSongArtwork, sizePx)
+            }
+    }
+}
+
+/** Grid counterpart to [PrefetchVisibleCollectionSongsAhead]. */
+@Composable
+internal fun PrefetchVisibleCollectionSongsAhead(
+    state: LazyGridState,
+    models: List<List<Any?>>,
+    headerCount: Int,
+    sizePx: Int,
+) {
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(state, models, headerCount, sizePx) {
+        snapshotFlow { state.layoutInfo.visibleItemsInfo.map { it.index } }
+            .map { visibleIndices ->
+                visibleIndices.asSequence()
+                    .map { it - headerCount }
+                    .filter { it in models.indices }
+                    .distinct()
+                    .toList()
+            }
+            .distinctUntilChanged()
+            .collectLatest { collectionIndices ->
+                if (collectionIndices.isEmpty()) return@collectLatest
+                delay(180L)
+                val visibleSongArtwork = collectionIndices.flatMap { index ->
+                    models.getOrNull(index).orEmpty().take(COLLECTION_SONG_ARTWORK_PREFETCH_COUNT)
+                }
+                prefetchArtwork(context, visibleSongArtwork, sizePx)
+            }
+    }
+}
+
 private fun kotlinx.coroutines.flow.Flow<List<Int>>.mapToArtworkWindow(
     headerCount: Int,
     itemCount: Int,
@@ -99,6 +160,11 @@ private suspend fun prefetchArtwork(context: Context, models: List<Any?>, sizePx
                             ImageRequest.Builder(appContext)
                                 .data(model)
                                 .size(sizePx)
+                                .apply {
+                                    // SongArtworkImage uses the resized artwork
+                                    // source as its explicit memory-cache key.
+                                    if (model is String) memoryCacheKey(model)
+                                }
                                 .build(),
                         )
                     } catch (cancelled: CancellationException) {

@@ -21,17 +21,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.R
 import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
+import com.music.bitchord.feature.localmusic.data.LocalPlaylistSongResolver
+import com.music.bitchord.feature.localmusic.ui.components.PrefetchVisibleCollectionSongsAhead
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LibraryCategory
 import com.music.bitchord.feature.localmusic.ui.components.LocalPlaylistItem
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * List layout presentation of the Library featuring Favorites and Playlists.
@@ -62,6 +69,8 @@ fun LibraryListContent(
     onMovePlaylist: (LocalPlaylist, Int) -> Unit,
     onCreatePlaylist: () -> Unit,
     librarySongs: List<Song> = emptyList(),
+    favoriteSongs: List<Song> = emptyList(),
+    smartPlaylistSongs: Map<String, List<Song>> = emptyMap(),
     smartPlaylistTrackCounts: Map<String, Int> = emptyMap(),
     favoriteUsesStar: Boolean = false,
     frostedOverflowMenu: Boolean = false,
@@ -76,6 +85,40 @@ fun LibraryListContent(
         (filter == LibraryFilter.ALL || filter == LibraryFilter.FAVORITES)
     val showPlaylists = LibraryCategory.PLAYLISTS in visibleCategories &&
         (filter == LibraryFilter.ALL || filter == LibraryFilter.PLAYLISTS)
+    val collectionSongArtworkModels = produceState<List<List<Any?>>>(
+        initialValue = emptyList(),
+        playlists,
+        librarySongs,
+        favoriteSongs,
+        smartPlaylistSongs,
+        showFavorites,
+        showPlaylists,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            buildList {
+                if (showFavorites) {
+                    add(favoriteSongs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) })
+                }
+                if (showPlaylists) {
+                    val resolver = LocalPlaylistSongResolver(librarySongs)
+                    playlists.forEach { playlist ->
+                        val resolvedSongs = if (playlist.smartDefinition != null) {
+                            smartPlaylistSongs[playlist.id].orEmpty()
+                        } else {
+                            resolver.resolve(playlist)
+                        }
+                        add(resolvedSongs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) })
+                    }
+                }
+            }
+        }
+    }
+    PrefetchVisibleCollectionSongsAhead(
+        state = state,
+        models = collectionSongArtworkModels.value,
+        headerCount = 1,
+        sizePx = ROW_ART_PX,
+    )
 
     LazyColumn(
         state = state,

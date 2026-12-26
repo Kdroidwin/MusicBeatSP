@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -25,14 +26,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.R
 import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.feature.localmusic.data.LocalPlaylistSongResolver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Tab content rendering user-created local offline playlists.
@@ -55,10 +62,37 @@ fun LocalPlaylistsTab(
     onResetPlaylistLogo: (LocalPlaylist) -> Unit = {},
     onMovePlaylist: (LocalPlaylist, Int) -> Unit,
     librarySongs: List<Song> = emptyList(),
+    smartPlaylistSongs: Map<String, List<Song>> = emptyMap(),
     contentPadding: PaddingValues,
     quickSearch: (@Composable (Modifier) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val playlistSongArtworkModels = produceState<List<List<Any?>>>(
+        initialValue = emptyList(),
+        playlists,
+        librarySongs,
+        smartPlaylistSongs,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val resolver = LocalPlaylistSongResolver(librarySongs)
+            playlists.map { playlist ->
+                val resolvedSongs = if (playlist.smartDefinition != null) {
+                    smartPlaylistSongs[playlist.id].orEmpty()
+                } else {
+                    resolver.resolve(playlist)
+                }
+                resolvedSongs.take(15).mapNotNull { it.artworkAt(ROW_ART_PX) }
+            }
+        }
+    }
+    val listState = rememberLazyListState()
+    PrefetchVisibleCollectionSongsAhead(
+        state = listState,
+        models = playlistSongArtworkModels.value,
+        headerCount = (if (quickSearch != null) 1 else 0) + 1,
+        sizePx = ROW_ART_PX,
+    )
+
     if (playlists.isEmpty()) {
         Box(
             modifier = modifier
@@ -121,6 +155,7 @@ fun LocalPlaylistsTab(
     }
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
