@@ -1672,6 +1672,10 @@ fun NowPlayingScreen(
     // to re-tint the backdrop off the clip's own colours rather than the
     // still sleeve's.
     var canvasRendered by remember(song.videoId) { mutableStateOf(false) }
+    // Match BitChord's 4:3 cover behavior: a still cover fills the portrait
+    // banner until a mounted, non-portrait Canvas takes over. Unknown clip
+    // dimensions keep the still's taller frame until the decoder reports them.
+    var canvasAspectRatio by remember(song.videoId) { mutableFloatStateOf(0f) }
     var canvasFrame by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
     // How much of the still artwork the clip is covering, reported by the clip
     // itself. Read from a draw scope rather than in composition: it moves every
@@ -2879,7 +2883,10 @@ fun NowPlayingScreen(
                 // down to the taller frame. Animated and video artwork keep
                 // their own geometry.
                 val portraitCoverProgress by animateFloatAsState(
-                    targetValue = if (portraitCoverArt && heroMode && !canvasRendered && !song.isVideo) 1f else 0f,
+                    targetValue = if (
+                        portraitCoverArt && heroMode && !song.isVideo &&
+                        (heroClip == null || canvasAspectRatio <= 0f || canvasAspectRatio < 1f)
+                    ) 1f else 0f,
                     animationSpec = if (reducePlayerAnimations) {
                         snap()
                     } else {
@@ -2954,11 +2961,19 @@ fun NowPlayingScreen(
                     (statusBarTop + topStrip + ART_BOX_TOP_PAD).toPx()
                 }
                 val bannerLeftPx = -((playerWidthPx - artworkBoxWidthPx) / 2f)
-                val portraitBannerHeight = lerp(
-                    heroHeight,
-                    maxOf(heroHeight, minOf(maxWidth * (4f / 3f), maxHeight)),
-                    portraitCoverProgress,
-                )
+                // Port BitChord's pixel geometry directly. The frame follows
+                // the full player's width (including its side gutters), then
+                // converts back to dp only for the sleeve layout.
+                val bannerBaseHeightPx = with(density) { heroHeight.toPx() }
+                val playerHeightPx = with(density) { maxHeight.toPx() }
+                val portraitFrameHeightPx = minOf(playerWidthPx * (4f / 3f), playerHeightPx)
+                val portraitBannerHeight = with(density) {
+                    (
+                        bannerBaseHeightPx +
+                            (maxOf(bannerBaseHeightPx, portraitFrameHeightPx) - bannerBaseHeightPx) *
+                            portraitCoverProgress
+                        ).toDp()
+                }
                 val portraitFadeFraction = if (heroHeight > 0.dp && portraitBannerHeight > 0.dp) {
                     (heroFadeFraction * (heroHeight / portraitBannerHeight)).coerceIn(0f, 1f)
                 } else {
@@ -3207,6 +3222,9 @@ fun NowPlayingScreen(
                             canvas = clip,
                             isPlaying = isPlaying,
                             onRenderedChanged = { canvasRendered = it },
+                            onAspectRatioChanged = { ratio ->
+                                if (ratio.isFinite() && ratio in 0.25f..4f) canvasAspectRatio = ratio
+                            },
                             onFrameCaptured = { canvasFrame = it },
                             refreshFrameEveryMs = meshRefreshMs,
                             onCoverChanged = { canvasCover.floatValue = it },
