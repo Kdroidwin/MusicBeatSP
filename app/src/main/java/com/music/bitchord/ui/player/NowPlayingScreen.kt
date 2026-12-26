@@ -706,9 +706,11 @@ private fun BitChordPlayerArtworkBackdrop(image: ImageBitmap?, modifier: Modifie
         Canvas(Modifier.fillMaxSize()) {
             drawRect(
                 Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.34f),
-                    0.55f to Color.Black.copy(alpha = 0.48f),
-                    1f to Color.Black.copy(alpha = 0.64f),
+                    // Keep enough contrast for white controls without washing
+                    // the blurred artwork toward the gray floor on tall screens.
+                    0f to Color.Black.copy(alpha = 0.06f),
+                    0.55f to Color.Black.copy(alpha = 0.10f),
+                    1f to Color.Black.copy(alpha = 0.18f),
                 ),
             )
         }
