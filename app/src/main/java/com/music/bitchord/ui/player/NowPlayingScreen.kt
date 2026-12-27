@@ -667,10 +667,27 @@ private fun HeroArtworkBottomBlur(
     }
 }
 
+/** Returns the visible image bottom for the exact ContentScale used to draw it. */
+private fun artworkContentBottomFraction(
+    contentScale: ContentScale,
+    sourceAspectRatio: Float,
+    destinationSize: Size,
+): Float {
+    if (destinationSize.width <= 0f || destinationSize.height <= 0f) return 1f
+    val aspectRatio = sourceAspectRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val sourceSize = Size(
+        width = destinationSize.height * aspectRatio,
+        height = destinationSize.height,
+    )
+    val scaledHeight = sourceSize.height * contentScale.computeScaleFactor(sourceSize, destinationSize).scaleY
+    return (scaledHeight / destinationSize.height).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+}
+
 /** BitChord-style eased fade used by the full-screen artwork modes. */
 private fun Modifier.heroArtworkBottomFade(
     fadeFraction: Float,
     zoom: Float,
+    contentBottom: (Size) -> Float = { 1f },
     shown: () -> Float = { 1f },
 ): Modifier =
     drawWithContent {
@@ -678,8 +695,16 @@ private fun Modifier.heroArtworkBottomFade(
         val visibility = shown().coerceIn(0f, 1f)
         if (size.height <= 0f || visibility <= 0f) return@drawWithContent
         val safeZoom = zoom.takeIf { it.isFinite() && it >= 1f } ?: 1f
-        val localStartFraction = (1f - fadeFraction.coerceIn(0f, 1f)) / safeZoom
-        val localEndFraction = 1f / safeZoom
+        // When the artwork reveal is below 100%, ContentScale.Fit can leave
+        // empty space below the image. End the mask at the image's real edge,
+        // otherwise the sharp edge is visible before the frame's fade begins.
+        val imageBottom = contentBottom(size).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+        val localEndFraction = imageBottom / safeZoom
+        val localStartFraction = localEndFraction -
+            fadeFraction.coerceIn(0f, 1f) * imageBottom / safeZoom
+        if (localEndFraction <= 0f || localEndFraction <= localStartFraction) {
+            return@drawWithContent
+        }
         drawRect(
             brush = Brush.verticalGradient(
                 colorStops = Array(HERO_FADE_CURVE_STOPS + 1) { index ->
@@ -696,6 +721,7 @@ private fun Modifier.heroArtworkBottomFade(
 /** Fade from the title row through the expanded stage, as in Auris. */
 private fun Modifier.aurisHeroArtworkBottomFade(
     zoom: Float,
+    contentBottom: (Size) -> Float = { 1f },
     shown: () -> Float = { 1f },
 ): Modifier =
     drawWithContent {
@@ -703,8 +729,10 @@ private fun Modifier.aurisHeroArtworkBottomFade(
         val visibility = shown().coerceIn(0f, 1f)
         if (size.height <= 0f || visibility <= 0f) return@drawWithContent
         val safeZoom = zoom.takeIf { it.isFinite() && it >= 1f } ?: 1f
-        val fadeStart = size.height / safeZoom + ART_TITLE_GAP.toPx() / 2f
-        if (fadeStart >= size.height) return@drawWithContent
+        val imageBottom = contentBottom(size).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+        val fadeEnd = size.height * imageBottom
+        val fadeStart = fadeEnd / safeZoom + ART_TITLE_GAP.toPx() / 2f
+        if (fadeEnd <= 0f || fadeStart >= fadeEnd) return@drawWithContent
         val steps = 16
         val colorStops = Array(steps + 1) { index ->
             val t = index / steps.toFloat()
@@ -715,7 +743,7 @@ private fun Modifier.aurisHeroArtworkBottomFade(
             brush = Brush.verticalGradient(
                 colorStops = colorStops,
                 startY = fadeStart,
-                endY = size.height,
+                endY = fadeEnd,
             ),
             blendMode = BlendMode.DstIn,
         )
@@ -3086,6 +3114,40 @@ fun NowPlayingScreen(
                 dockFrame.artworkCornerPx = with(density) {
                     lerp(10.dp, 7.dp, p).toPx() * (1f - bannerShown)
                 }
+                // Keep the reveal scale available to the fade mask as well as
+                // the image. Below 100%, the image can end before its viewport,
+                // so the mask must use the same computed ContentScale geometry.
+                val artworkDisplayZoom = artworkCrop?.zoom ?: 1f
+                val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
+                val artworkCropProgress = if (
+                    heroMode && !queueOpen && !lyricsOpen && p <= 0.001f
+                ) 1f else shown
+                val cropReveal = if (artworkDisplayZoom < 1f) {
+                    ((1f - artworkDisplayZoom) / (1f - ArtworkDisplayCrop.MIN_ZOOM))
+                        .coerceIn(0f, 1f) * artworkCropProgress
+                } else {
+                    0f
+                }
+                val heroBaseScale = if (aurisHeroMode) {
+                    with(density) {
+                        aurisHeroArtworkScale(playerWidthPx, heroHeight.toPx(), heroArtworkZoom)
+                    }
+                } else {
+                    heroArtworkZoom
+                }
+                val artworkContentScale = if (artworkDisplayZoom < 1f) {
+                    ArtworkRevealContentScale(
+                        revealFraction = cropReveal,
+                        baseZoom = 1f + (heroBaseScale - 1f) * artworkCropProgress,
+                    )
+                } else {
+                    ContentScale.Crop
+                }
+                val artworkAlignment = if (artworkDisplayZoom < 1f) {
+                    Alignment.TopCenter
+                } else {
+                    Alignment.Center
+                }
 
                 // Keep a single sleeve for all three states: card, full-bleed
                 // art, and the compact header used by the queue/lyrics screens.
@@ -3169,60 +3231,32 @@ fun NowPlayingScreen(
                                 }
                                 .then(
                                     if (aurisHeroMode) {
-                                        Modifier.aurisHeroArtworkBottomFade(heroArtworkZoom) {
-                                            heroVisible * dockFraction()
-                                        }
+                                        Modifier.aurisHeroArtworkBottomFade(
+                                            heroArtworkZoom,
+                                            contentBottom = { size ->
+                                                artworkContentBottomFraction(
+                                                    artworkContentScale,
+                                                    loadedArtworkAspectRatio,
+                                                    size,
+                                                )
+                                            },
+                                        ) { heroVisible * dockFraction() }
                                     } else {
-                                        Modifier.heroArtworkBottomFade(portraitFadeFraction, heroArtworkZoom) {
-                                            heroVisible * dockFraction()
-                                        }
+                                        Modifier.heroArtworkBottomFade(
+                                            portraitFadeFraction,
+                                            heroArtworkZoom,
+                                            contentBottom = { size ->
+                                                artworkContentBottomFraction(
+                                                    artworkContentScale,
+                                                    loadedArtworkAspectRatio,
+                                                    size,
+                                                )
+                                            },
+                                        ) { heroVisible * dockFraction() }
                                     },
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            // At exactly 100%, retain the existing crop and zoom.
-                            // Below 100%, interpolate toward the complete source
-                            // image so its edges become visible without layering
-                            // a second unscaled cover underneath it.
-                            val artworkDisplayZoom = artworkCrop?.zoom ?: 1f
-                            val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
-                            // A saved per-track/per-collection viewport belongs to
-                            // the expanded full-bleed player itself. Do not make it
-                            // wait for the artwork entrance animation to finish:
-                            // when that animation is held at zero (for example
-                            // while a clip or blur is still resolving), the old
-                            // `shown` value made both 90% and 120% render at 100%.
-                            // Keep using `shown` during the collapse so the existing
-                            // transition back to the compact cover stays unchanged.
-                            val artworkCropProgress = if (
-                                heroMode && !queueOpen && !lyricsOpen && p <= 0.001f
-                            ) 1f else shown
-                            val cropReveal = if (artworkDisplayZoom < 1f) {
-                                ((1f - artworkDisplayZoom) / (1f - ArtworkDisplayCrop.MIN_ZOOM))
-                                    .coerceIn(0f, 1f) * artworkCropProgress
-                            } else {
-                                0f
-                            }
-                            val heroBaseScale = if (aurisHeroMode) {
-                                with(density) {
-                                    aurisHeroArtworkScale(playerWidthPx, heroHeight.toPx(), heroArtworkZoom)
-                                }
-                            } else {
-                                heroArtworkZoom
-                            }
-                            val artworkContentScale = if (artworkDisplayZoom < 1f) {
-                                ArtworkRevealContentScale(
-                                    revealFraction = cropReveal,
-                                    baseZoom = 1f + (heroBaseScale - 1f) * artworkCropProgress,
-                                )
-                            } else {
-                                ContentScale.Crop
-                            }
-                            val artworkAlignment = if (artworkDisplayZoom < 1f) {
-                                Alignment.TopCenter
-                            } else {
-                                Alignment.Center
-                            }
                             val artworkModifier = if (artworkDisplayZoom < 1f) {
                                 Modifier.fillMaxSize()
                             } else {
