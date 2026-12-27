@@ -206,6 +206,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -570,6 +571,12 @@ private fun heroSmootherStep(value: Float): Float {
     return t * t * t * (t * (t * 6f - 15f) + 10f)
 }
 
+private val HERO_FADE_MASK_COLOR_STOPS: Array<Pair<Float, Color>> =
+    Array(HERO_FADE_CURVE_STOPS + 1) { index ->
+        val t = index / HERO_FADE_CURVE_STOPS.toFloat()
+        t to Color.Black.copy(alpha = heroSmootherStep(t))
+    }
+
 /** Prepare the softened sleeve as soon as the ordinary player image is ready. */
 private fun cacheHeroBlurBitmap(
     cacheKey: String,
@@ -669,18 +676,21 @@ private fun HeroArtworkBottomBlur(
 
 /** Returns the visible image bottom for the exact ContentScale used to draw it. */
 private fun artworkContentBottomFraction(
-    contentScale: ContentScale,
     sourceAspectRatio: Float,
     destinationSize: Size,
+    revealFraction: Float,
+    baseZoom: Float,
 ): Float {
     if (destinationSize.width <= 0f || destinationSize.height <= 0f) return 1f
     val aspectRatio = sourceAspectRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
-    val sourceSize = Size(
-        width = destinationSize.height * aspectRatio,
-        height = destinationSize.height,
-    )
-    val scaledHeight = sourceSize.height * contentScale.computeScaleFactor(sourceSize, destinationSize).scaleY
-    return (scaledHeight / destinationSize.height).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+    val destinationAspect = destinationSize.width / destinationSize.height
+    val widthScale = destinationAspect / aspectRatio
+    val cropScaleY = maxOf(1f, widthScale)
+    val fitScaleY = minOf(1f, widthScale)
+    val zoom = baseZoom.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val reveal = revealFraction.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    val scaledHeight = cropScaleY * zoom + (fitScaleY - cropScaleY * zoom) * reveal
+    return scaledHeight.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
 }
 
 /** BitChord-style eased fade used by the full-screen artwork modes. */
@@ -690,10 +700,7 @@ private fun Modifier.heroArtworkBottomFade(
     contentBottom: (Size) -> Float = { 1f },
     shown: () -> Float = { 1f },
 ): Modifier =
-    drawWithContent {
-        drawContent()
-        val visibility = shown().coerceIn(0f, 1f)
-        if (size.height <= 0f || visibility <= 0f) return@drawWithContent
+    drawWithCache {
         val safeZoom = zoom.takeIf { it.isFinite() && it >= 1f } ?: 1f
         // When the artwork reveal is below 100%, ContentScale.Fit can leave
         // empty space below the image. End the mask at the image's real edge,
@@ -702,20 +709,25 @@ private fun Modifier.heroArtworkBottomFade(
         val localEndFraction = imageBottom / safeZoom
         val localStartFraction = localEndFraction -
             fadeFraction.coerceIn(0f, 1f) * imageBottom / safeZoom
-        if (localEndFraction <= 0f || localEndFraction <= localStartFraction) {
-            return@drawWithContent
-        }
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = Array(HERO_FADE_CURVE_STOPS + 1) { index ->
-                    val t = index / HERO_FADE_CURVE_STOPS.toFloat()
-                    t to Color.Black.copy(alpha = 1f - visibility * heroSmootherStep(t))
-                },
+        if (size.height <= 0f || localEndFraction <= localStartFraction) {
+            onDrawWithContent { drawContent() }
+        } else {
+            // Cache the shaped gradient for this geometry. Visibility is the
+            // only per-frame input during the player transition, so apply it
+            // as draw alpha with DstOut instead of rebuilding 17 RGBA stops.
+            val maskBrush = Brush.verticalGradient(
+                colorStops = HERO_FADE_MASK_COLOR_STOPS,
                 startY = size.height * localStartFraction,
                 endY = size.height * localEndFraction,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
+            )
+            onDrawWithContent {
+                drawContent()
+                val visibility = shown().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+                if (visibility > 0f) {
+                    drawRect(brush = maskBrush, alpha = visibility, blendMode = BlendMode.DstOut)
+                }
+            }
+        }
     }
 
 /** Fade from the title row through the expanded stage, as in Auris. */
@@ -724,29 +736,27 @@ private fun Modifier.aurisHeroArtworkBottomFade(
     contentBottom: (Size) -> Float = { 1f },
     shown: () -> Float = { 1f },
 ): Modifier =
-    drawWithContent {
-        drawContent()
-        val visibility = shown().coerceIn(0f, 1f)
-        if (size.height <= 0f || visibility <= 0f) return@drawWithContent
+    drawWithCache {
         val safeZoom = zoom.takeIf { it.isFinite() && it >= 1f } ?: 1f
         val imageBottom = contentBottom(size).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
         val fadeEnd = size.height * imageBottom
         val fadeStart = fadeEnd / safeZoom + ART_TITLE_GAP.toPx() / 2f
-        if (fadeEnd <= 0f || fadeStart >= fadeEnd) return@drawWithContent
-        val steps = 16
-        val colorStops = Array(steps + 1) { index ->
-            val t = index / steps.toFloat()
-            val eased = heroSmootherStep(t)
-            t to Color.Black.copy(alpha = 1f - visibility * eased)
-        }
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = colorStops,
+        if (size.height <= 0f || fadeEnd <= 0f || fadeStart >= fadeEnd) {
+            onDrawWithContent { drawContent() }
+        } else {
+            val maskBrush = Brush.verticalGradient(
+                colorStops = HERO_FADE_MASK_COLOR_STOPS,
                 startY = fadeStart,
                 endY = fadeEnd,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
+            )
+            onDrawWithContent {
+                drawContent()
+                val visibility = shown().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+                if (visibility > 0f) {
+                    drawRect(brush = maskBrush, alpha = visibility, blendMode = BlendMode.DstOut)
+                }
+            }
+        }
     }
 
 /**
@@ -3135,10 +3145,15 @@ fun NowPlayingScreen(
                 } else {
                     heroArtworkZoom
                 }
+                val artworkContentScaleBaseZoom = if (artworkDisplayZoom < 1f) {
+                    1f + (heroBaseScale - 1f) * artworkCropProgress
+                } else {
+                    1f
+                }
                 val artworkContentScale = if (artworkDisplayZoom < 1f) {
                     ArtworkRevealContentScale(
                         revealFraction = cropReveal,
-                        baseZoom = 1f + (heroBaseScale - 1f) * artworkCropProgress,
+                        baseZoom = artworkContentScaleBaseZoom,
                     )
                 } else {
                     ContentScale.Crop
@@ -3190,7 +3205,7 @@ fun NowPlayingScreen(
                                 val shown = (heroVisible * dockFraction()).coerceIn(0f, 1f)
                                 shape = RoundedCornerShape(with(density) { dockFrame.artworkCornerPx.toDp() })
                                 clip = true
-                                // DstIn below must operate inside this isolated
+                                // DstOut below must operate inside this isolated
                                 // sleeve. Otherwise the fade erases the player
                                 // layer too and exposes the library underneath.
                                 compositingStrategy = if (shown > 0f) {
@@ -3235,9 +3250,10 @@ fun NowPlayingScreen(
                                             heroArtworkZoom,
                                             contentBottom = { size ->
                                                 artworkContentBottomFraction(
-                                                    artworkContentScale,
                                                     loadedArtworkAspectRatio,
                                                     size,
+                                                    cropReveal,
+                                                    artworkContentScaleBaseZoom,
                                                 )
                                             },
                                         ) { heroVisible * dockFraction() }
@@ -3247,9 +3263,10 @@ fun NowPlayingScreen(
                                             heroArtworkZoom,
                                             contentBottom = { size ->
                                                 artworkContentBottomFraction(
-                                                    artworkContentScale,
                                                     loadedArtworkAspectRatio,
                                                     size,
+                                                    cropReveal,
+                                                    artworkContentScaleBaseZoom,
                                                 )
                                             },
                                         ) { heroVisible * dockFraction() }
