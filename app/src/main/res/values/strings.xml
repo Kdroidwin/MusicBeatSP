@@ -1106,6 +1106,16 @@
     <string name="periodic_backup_m3u_sync_now">Sync M3U now</string>
     <string name="periodic_backup_m3u_sync_privacy">Track references use file names and title/artist tags rather than full device paths. Online-only playlist entries stay local to each device. Deleting a synced playlist propagates through a small deletion marker.</string>
     <string name="periodic_backup_m3u_sync_status">M3U sync: %1$s</string>
+    <string name="periodic_backup_pcloud">Scheduled pCloud backup</string>
+    <string name="periodic_backup_pcloud_description">Uploads a signed MusicBeat backup to your configured pCloud WebDAV account. As with existing backups, the password encrypts listening history while other backup data keeps its existing format. Uses saved pCloud credentials; off by default.</string>
+    <string name="periodic_backup_pcloud_connection_ready">Official pCloud WebDAV connection is configured.</string>
+    <string name="periodic_backup_pcloud_connection_required">Configure and sign in to an official pCloud endpoint in Sources first.</string>
+    <string name="periodic_backup_pcloud_folder">Folder path under the configured pCloud root</string>
+    <string name="periodic_backup_pcloud_folder_hint">Relative path only, for example MusicBeatSP-Backups. Parent traversal and absolute URLs are rejected.</string>
+    <string name="periodic_backup_pcloud_path_required">Enter a relative folder path under the configured pCloud root.</string>
+    <string name="periodic_backup_pcloud_save_folder">Save pCloud folder path</string>
+    <string name="periodic_backup_pcloud_now">Back up to pCloud now</string>
+    <string name="periodic_backup_pcloud_status">pCloud backup: %1$s</string>
     <string name="periodic_backup_change_password">Change saved backup password</string>
     <string name="periodic_backup_set_password">Set backup password</string>
     <string name="periodic_backup_password_title">Password for scheduled backups</string>

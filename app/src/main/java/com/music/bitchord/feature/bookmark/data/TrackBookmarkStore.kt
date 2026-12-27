@@ -46,6 +46,43 @@ object TrackBookmarkStore {
             .toList()
     }
 
+    /** Portable, bounded snapshot used by authenticated app backups. */
+    @Synchronized
+    fun exportBackup(context: Context): String = read(context).toString()
+
+    /** Replaces saved bookmarks after validating the signed backup's bounded JSON payload. */
+    @Synchronized
+    fun importBackup(context: Context, backup: String) {
+        require(backup.toByteArray(Charsets.UTF_8).size <= MAX_FILE_BYTES) { "Track bookmarks exceed the backup limit" }
+        val input = JSONArray(backup)
+        require(input.length() <= MAX_BACKUP_ROWS) { "Track bookmark count exceeds the backup limit" }
+        val grouped = linkedMapOf<String, MutableList<JSONObject>>()
+        for (index in 0 until input.length()) {
+            val row = input.optJSONObject(index) ?: continue
+            val key = row.optString("key")
+            val id = row.optString("id")
+            val position = row.optLong("positionMs", -1L)
+            val created = row.optLong("createdAtMs", 0L)
+            if (!key.matches(KEY_PATTERN) || id.isBlank() || id.length > 128 || position < 0L || created <= 0L) continue
+            val clean = JSONObject()
+                .put("key", key)
+                .put("id", id)
+                .put("positionMs", position)
+                .put("createdAtMs", created)
+                .put("hidden", row.optBoolean("hidden", false))
+                .put("order", row.optInt("order", Int.MAX_VALUE).coerceIn(0, MAX_BACKUP_ROWS))
+            val rowsForTrack = grouped.getOrPut(key) { mutableListOf() }
+            rowsForTrack += clean
+            if (rowsForTrack.size > MAX_PER_TRACK) rowsForTrack.removeAt(0)
+        }
+        val cleanRows = JSONArray()
+        grouped.values.forEach { rows -> rows.forEach(cleanRows::put) }
+        while (cleanRows.length() > 0 && cleanRows.toString().toByteArray(Charsets.UTF_8).size > MAX_FILE_BYTES) {
+            cleanRows.remove(0)
+        }
+        write(context, cleanRows)
+    }
+
     @Synchronized
     fun add(context: Context, song: Song, positionMs: Long): List<TrackBookmark> {
         val safePosition = positionMs.coerceAtLeast(0L)
@@ -138,6 +175,9 @@ object TrackBookmarkStore {
             .digest(identity.toByteArray(Charsets.UTF_8))
             .joinToString("") { byte -> "%02x".format(byte) }
     }
+
+    private val KEY_PATTERN = Regex("[0-9a-f]{64}")
+    private const val MAX_BACKUP_ROWS = 100_000
 
     private fun read(context: Context): JSONArray = runCatching {
         val file = File(context.applicationContext.filesDir, FILE_NAME)

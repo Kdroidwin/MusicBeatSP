@@ -38,6 +38,64 @@ object TagChangeHistoryStore {
             .toList()
     }
 
+    /** Portable, bounded snapshot used by authenticated app backups. */
+    @Synchronized
+    fun exportBackup(context: Context): String = read(context).toString()
+
+    /** Replaces tag revisions after validating their bounded metadata and artwork payloads. */
+    @Synchronized
+    fun importBackup(context: Context, backup: String) {
+        require(backup.toByteArray(Charsets.UTF_8).size <= MAX_FILE_BYTES) { "Tag history exceeds the backup limit" }
+        val input = JSONArray(backup)
+        require(input.length() <= MAX_BACKUP_ROWS) { "Tag history count exceeds the backup limit" }
+        val grouped = linkedMapOf<String, MutableList<JSONObject>>()
+        for (index in 0 until input.length()) {
+            val row = input.optJSONObject(index) ?: continue
+            val key = row.optString("key")
+            val id = row.optString("id")
+            val savedAt = row.optLong("savedAt", 0L)
+            val sourceTags = row.optJSONObject("tags") ?: continue
+            if (!key.matches(KEY_PATTERN) || id.isBlank() || id.length > 256 || savedAt <= 0L) continue
+
+            val cleanTags = JSONObject()
+            var valid = true
+            TAG_STRING_FIELDS.forEach { field ->
+                val value = sourceTags.optString(field)
+                if (value.length > MAX_FILE_BYTES) valid = false
+                cleanTags.put(field, value)
+            }
+            cleanTags.put("musicBrainzMetadataChanged", sourceTags.optBoolean("musicBrainzMetadataChanged", false))
+            val artwork = if (sourceTags.isNull("artwork")) {
+                null
+            } else {
+                sourceTags.optString("artwork").takeIf(String::isNotBlank)
+            }
+            if (artwork != null) {
+                val artworkBytes = runCatching { Base64.decode(artwork, Base64.DEFAULT) }.getOrNull()
+                if (artworkBytes == null || artworkBytes.isEmpty() || artworkBytes.size > MAX_ARTWORK_BYTES) {
+                    valid = false
+                }
+                artworkBytes?.fill(0)
+            }
+            if (!valid) continue
+            cleanTags.put("artwork", artwork ?: JSONObject.NULL)
+
+            val rowsForTrack = grouped.getOrPut(key) { mutableListOf() }
+            rowsForTrack += JSONObject()
+                .put("key", key)
+                .put("id", id)
+                .put("savedAt", savedAt)
+                .put("tags", cleanTags)
+            if (rowsForTrack.size > MAX_REVISIONS_PER_TRACK) rowsForTrack.removeAt(0)
+        }
+        val cleanRows = JSONArray()
+        grouped.values.forEach { rows -> rows.forEach(cleanRows::put) }
+        while (cleanRows.length() > 0 && cleanRows.toString().toByteArray(Charsets.UTF_8).size > MAX_FILE_BYTES) {
+            cleanRows.remove(0)
+        }
+        write(context, cleanRows)
+    }
+
     /** Store old state; duplicate consecutive snapshots are ignored. */
     @Synchronized
     fun record(context: Context, song: Song, tags: SongTagData): List<TagHistoryRevision> {
@@ -189,4 +247,12 @@ object TagChangeHistoryStore {
             throw error
         }
     }
+
+    private val KEY_PATTERN = Regex("[0-9a-f]{64}")
+    private val TAG_STRING_FIELDS = listOf(
+        "title", "album", "artist", "albumArtist", "composer", "conductor", "publisher", "genre", "year",
+        "trackNumber", "trackTotal", "discNumber", "discTotal", "lyrics", "lyricist", "arranger", "comment",
+        "musicBrainzRecordingId", "musicBrainzReleaseId", "musicBrainzArtistId",
+    )
+    private const val MAX_BACKUP_ROWS = 100_000
 }

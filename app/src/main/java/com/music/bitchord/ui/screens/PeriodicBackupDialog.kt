@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,8 @@ import com.music.bitchord.data.stats.PeriodicBackupKind
 import com.music.bitchord.data.stats.PeriodicBackupScheduler
 import com.music.bitchord.data.stats.PeriodicBackupSecretStore
 import com.music.bitchord.data.stats.PeriodicBackupStore
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.webdav.WebDavConfig
 import kotlinx.coroutines.delay
 
 @Composable
@@ -66,6 +69,12 @@ internal fun PeriodicBackupDialog(onDismiss: () -> Unit) {
     var passwordError by remember { mutableStateOf<String?>(null) }
     var setupMessage by remember { mutableStateOf<String?>(null) }
     val hasPassword = remember(config, showPasswordDialog) { PeriodicBackupSecretStore.hasPassword(context) }
+    val webDavUrl by AppSettings.webdavUrl.collectAsState()
+    val webDavUsername by AppSettings.webdavUsername.collectAsState()
+    val webDavPassword by AppSettings.webdavPassword.collectAsState()
+    val pCloudConnected = WebDavConfig.isPCloudEndpoint(webDavUrl) &&
+        webDavUsername.isNotBlank() && webDavPassword.isNotBlank()
+    var pCloudPath by remember(config.pCloudExportFolderPath) { mutableStateOf(config.pCloudExportFolderPath) }
 
     fun update(transform: (PeriodicBackupConfig) -> PeriodicBackupConfig, kind: PeriodicBackupKind? = null) {
         PeriodicBackupStore.update(context, transform)
@@ -263,14 +272,78 @@ internal fun PeriodicBackupDialog(onDismiss: () -> Unit) {
                     config.lastM3uSyncStatus?.let { Text(stringResource(R.string.periodic_backup_m3u_sync_status, it), style = MaterialTheme.typography.bodySmall) }
 
                     HorizontalDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.periodic_backup_pcloud), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.periodic_backup_pcloud_description), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(
+                            checked = config.pCloudExportEnabled,
+                            onCheckedChange = { enabled ->
+                                if (!enabled) {
+                                    update({ it.copy(pCloudExportEnabled = false) }, PeriodicBackupKind.PCLOUD_EXPORT)
+                                    setupMessage = null
+                                } else if (!pCloudConnected) {
+                                    setupMessage = context.getString(R.string.periodic_backup_pcloud_connection_required)
+                                } else if (!hasPassword) {
+                                    setupMessage = context.getString(R.string.periodic_backup_setup_required)
+                                } else if (pCloudPath.isBlank()) {
+                                    setupMessage = context.getString(R.string.periodic_backup_pcloud_path_required)
+                                } else {
+                                    update({ it.copy(pCloudExportEnabled = true) }, PeriodicBackupKind.PCLOUD_EXPORT)
+                                    setupMessage = null
+                                }
+                            },
+                        )
+                    }
+                    Text(
+                        stringResource(
+                            if (pCloudConnected) R.string.periodic_backup_pcloud_connection_ready
+                            else R.string.periodic_backup_pcloud_connection_required,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (pCloudConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                    OutlinedTextField(
+                        value = pCloudPath,
+                        onValueChange = { pCloudPath = it.take(512) },
+                        label = { Text(stringResource(R.string.periodic_backup_pcloud_folder)) },
+                        supportingText = { Text(stringResource(R.string.periodic_backup_pcloud_folder_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextButton(
+                        enabled = pCloudPath.isNotBlank(),
+                        onClick = {
+                            update({ it.copy(pCloudExportFolderPath = pCloudPath.trim()) }, PeriodicBackupKind.PCLOUD_EXPORT)
+                            setupMessage = null
+                        },
+                    ) { Text(stringResource(R.string.periodic_backup_pcloud_save_folder)) }
+                    IntervalMenu(
+                        title = stringResource(R.string.periodic_backup_interval),
+                        minutes = config.pCloudExportIntervalMinutes,
+                        onSelect = { interval -> update({ it.copy(pCloudExportIntervalMinutes = interval) }, PeriodicBackupKind.PCLOUD_EXPORT) },
+                    )
+                    if (config.pCloudExportEnabled) {
+                        TextButton(
+                            enabled = pCloudConnected && hasPassword,
+                            onClick = { PeriodicBackupScheduler.schedulePCloudExportNow(context) },
+                        ) { Text(stringResource(R.string.periodic_backup_pcloud_now)) }
+                    }
+                    config.lastPCloudExportStatus?.let {
+                        Text(stringResource(R.string.periodic_backup_pcloud_status, it), style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    HorizontalDivider()
                     TextButton(onClick = { showPasswordDialog = true; password = ""; passwordConfirm = ""; passwordError = null }) {
                         Text(stringResource(if (hasPassword) R.string.periodic_backup_change_password else R.string.periodic_backup_set_password))
                     }
                     if (hasPassword) {
                         TextButton(onClick = {
                             PeriodicBackupSecretStore.clear(context)
-                            update({ it.copy(exportEnabled = false, importEnabled = false) }, PeriodicBackupKind.EXPORT)
+                            update({ it.copy(exportEnabled = false, importEnabled = false, pCloudExportEnabled = false) }, PeriodicBackupKind.EXPORT)
                             PeriodicBackupScheduler.schedule(context, PeriodicBackupKind.IMPORT)
+                            PeriodicBackupScheduler.schedule(context, PeriodicBackupKind.PCLOUD_EXPORT)
                             setupMessage = context.getString(R.string.periodic_backup_password_removed)
                         }) {
                             Text(stringResource(R.string.periodic_backup_remove_password))
@@ -325,6 +398,7 @@ internal fun PeriodicBackupDialog(onDismiss: () -> Unit) {
                             config = PeriodicBackupStore.load(context)
                             PeriodicBackupScheduler.schedule(context, PeriodicBackupKind.EXPORT)
                             PeriodicBackupScheduler.schedule(context, PeriodicBackupKind.IMPORT)
+                            PeriodicBackupScheduler.schedule(context, PeriodicBackupKind.PCLOUD_EXPORT)
                             setupMessage = context.getString(R.string.periodic_backup_password_saved)
                         } catch (error: Exception) {
                             passwordError = error.message ?: context.getString(R.string.unknown_error)

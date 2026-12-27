@@ -9,21 +9,26 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.EqualizerBackup
 import com.music.bitchord.data.settings.EqualizerSettings
 import com.music.bitchord.data.settings.SearchHistory
+import com.music.bitchord.feature.bookmark.data.TrackBookmarkStore
 import com.music.bitchord.feature.localmusic.data.LocalFavoritesStore
 import com.music.bitchord.feature.artistimage.data.ArtistArtworkStore
 import com.music.bitchord.feature.artistimage.data.ArtistPageModeStore
+import com.music.bitchord.feature.lyricseditor.data.LyricsHistoryStore
 import com.music.bitchord.feature.localmusic.data.LocalPlaylistStore
 import com.music.bitchord.feature.localmusic.domain.model.LocalPlaylist
 import com.music.bitchord.feature.localsongactions.data.LocalPlayStatsStore
 import com.music.bitchord.feature.localsongactions.domain.model.LocalPlayStats
+import com.music.bitchord.feature.tageditor.data.TagChangeHistoryStore
 import com.music.bitchord.playback.SavedQueue
 import com.music.bitchord.playback.SavedQueueStore
+import com.music.bitchord.playback.LongTrackResumeStore
 import com.music.bitchord.radio.recording.RadioFavoriteKind
 import com.music.bitchord.radio.recording.RadioFavoriteRepeat
 import com.music.bitchord.radio.recording.RadioRecordingFavorite
 import com.music.bitchord.radio.recording.RadioRecordingFavoriteStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -49,7 +54,7 @@ import java.time.format.DateTimeFormatter
 object Backup {
 
     private const val APP_TAG = "musicbeat"
-    private const val SCHEMA_VERSION = 11
+    private const val SCHEMA_VERSION = 13
     private const val MAX_IMPORT_BYTES = 128 * 1024 * 1024
 
     private val json = Json {
@@ -90,6 +95,10 @@ object Backup {
             val artistArtwork = ArtistArtworkStore.exportBackup(context)
             val localOnlyArtists = ArtistPageModeStore.exportBackup()
             val radioFavorites = RadioRecordingFavoriteStore.favorites(context).map { BackupRadioFavorite.from(it) }
+            val trackBookmarks = TrackBookmarkStore.exportBackup(context)
+            val lyricsHistory = LyricsHistoryStore.exportBackup(context)
+            val tagChangeHistory = TagChangeHistoryStore.exportBackup(context)
+            val longTrackResumePositions = LongTrackResumeStore.exportBackup(context)
             require(artistArtwork.sumOf { it.bytes.size.toLong() } <= 90L * 1024 * 1024) {
                 "Artist images are too large to include in one backup"
             }
@@ -119,6 +128,10 @@ object Backup {
                 artistArtwork = emptyList(),
                 artistLocalOnly = localOnlyArtists.map { ArtistLocalOnlyBackup(it.artistName, it.artistKey) },
                 radioRecordingFavorites = radioFavorites,
+                trackBookmarks = trackBookmarks,
+                lyricsHistory = lyricsHistory,
+                tagChangeHistory = tagChangeHistory,
+                longTrackResumePositions = longTrackResumePositions,
             )
             val stateFingerprint = computeStateFingerprint(fingerprintInput, buckets, artistArtwork)
 
@@ -142,6 +155,10 @@ object Backup {
                 artistArtwork = artworkBackup,
                 artistLocalOnly = localOnlyArtists.map { ArtistLocalOnlyBackup(it.artistName, it.artistKey) },
                 radioRecordingFavorites = radioFavorites,
+                trackBookmarks = trackBookmarks,
+                lyricsHistory = lyricsHistory,
+                tagChangeHistory = tagChangeHistory,
+                longTrackResumePositions = longTrackResumePositions,
             )
             val signature = BackupSignatures.sign(
                 json.encodeToString(BackupFile.serializer(), unsignedFile).toByteArray(StandardCharsets.UTF_8),
@@ -276,6 +293,14 @@ object Backup {
                     file.radioRecordingFavorites.map(BackupRadioFavorite::toFavorite),
                 )
             }
+            if (file.version >= 12) {
+                TrackBookmarkStore.importBackup(context, file.trackBookmarks ?: "[]")
+                LyricsHistoryStore.importBackup(context, file.lyricsHistory ?: "[]")
+                TagChangeHistoryStore.importBackup(context, file.tagChangeHistory ?: "[]")
+            }
+            if (file.version >= 13) {
+                LongTrackResumeStore.importBackup(context, file.longTrackResumePositions ?: "[]")
+            }
             check(ListeningStats.importAll(listening)) {
                 "Could not encrypt restored listening history on this device"
             }
@@ -409,6 +434,16 @@ object Backup {
         val artistArtwork: List<ArtistArtworkBackup> = emptyList(),
         val artistLocalOnly: List<ArtistLocalOnlyBackup> = emptyList(),
         val radioRecordingFavorites: List<BackupRadioFavorite> = emptyList(),
+        /** Omit null defaults so signatures from schema 1–12 retain their original payload shape. */
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val trackBookmarks: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val lyricsHistory: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val tagChangeHistory: String? = null,
+        /** Stored keys are per-track hashes; local paths and IDs are never exported. */
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val longTrackResumePositions: String? = null,
         /** Hash of logical data, excluding export time and randomized history encryption. */
         val stateFingerprint: String? = null,
         /** Password-derived HMAC authenticates the complete exported JSON payload. */

@@ -992,6 +992,16 @@
     <string name="periodic_backup_m3u_sync_now">今すぐM3Uを同期</string>
     <string name="periodic_backup_m3u_sync_privacy">曲の参照には端末内の完全なパスではなく、ファイル名と曲名・アーティスト名を使います。オンライン専用の曲は各端末内に残ります。同期済みプレイリストの削除は、小さな削除マーカーを通じて他端末にも反映されます。</string>
     <string name="periodic_backup_m3u_sync_status">M3U同期：%1$s</string>
+    <string name="periodic_backup_pcloud">pCloud定期バックアップ</string>
+    <string name="periodic_backup_pcloud_description">設定済みのpCloud WebDAVへ署名付きバックアップをアップロードします。既存バックアップと同じ形式で、パスワードが暗号化するのは再生履歴です。他のバックアップデータは既存の形式のまま保存されます。保存済みのpCloud認証情報を使います。初期設定はオフです。</string>
+    <string name="periodic_backup_pcloud_connection_ready">公式pCloud WebDAVへの接続が設定されています。</string>
+    <string name="periodic_backup_pcloud_connection_required">先に「ソース」で公式pCloudの接続先を設定してログインしてください。</string>
+    <string name="periodic_backup_pcloud_folder">設定済みpCloudルート内のフォルダーパス</string>
+    <string name="periodic_backup_pcloud_folder_hint">MusicBeatSP-Backups のような相対パスを入力します。親フォルダーへの移動や絶対URLは拒否されます。</string>
+    <string name="periodic_backup_pcloud_path_required">pCloudルート内の相対フォルダーパスを入力してください。</string>
+    <string name="periodic_backup_pcloud_save_folder">pCloudフォルダーパスを保存</string>
+    <string name="periodic_backup_pcloud_now">今すぐpCloudにバックアップ</string>
+    <string name="periodic_backup_pcloud_status">pCloudバックアップ：%1$s</string>
     <string name="periodic_backup_change_password">保存したバックアップパスワードを変更</string>
     <string name="periodic_backup_set_password">バックアップパスワードを設定</string>
     <string name="periodic_backup_password_title">定期バックアップ用パスワード</string>

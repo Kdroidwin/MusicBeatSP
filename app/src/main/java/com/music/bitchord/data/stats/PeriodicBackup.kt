@@ -4,16 +4,24 @@ import android.content.Context
 import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.webdav.WebDavAuth
+import com.music.bitchord.data.webdav.WebDavClient
+import com.music.bitchord.data.webdav.WebDavConfig
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
@@ -24,6 +32,8 @@ import java.security.KeyStore
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.UUID
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -31,6 +41,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal enum class PeriodicBackupKind(val wireValue: String) {
     EXPORT("export"),
+    PCLOUD_EXPORT("pcloud_export"),
     IMPORT("import"),
     M3U_SYNC("m3u_sync"),
 }
@@ -47,6 +58,10 @@ internal data class PeriodicBackupConfig(
     val exportFolder: String? = null,
     val importFolder: String? = null,
     val exportIntervalMinutes: Int = 1440,
+    val pCloudExportEnabled: Boolean = false,
+    val pCloudExportFolderPath: String = "MusicBeatSP-Backups",
+    val pCloudExportIntervalMinutes: Int = 1440,
+    val lastPCloudExportStatus: String? = null,
     val importIntervalMinutes: Int = 1440,
     val fileMode: PeriodicBackupFileMode = PeriodicBackupFileMode.OVERWRITE,
     val keepFileCount: Int = 10,
@@ -59,6 +74,7 @@ internal data class PeriodicBackupConfig(
     val m3uSyncKnownIds: Set<String> = emptySet(),
     val lastImportedFingerprint: String? = null,
     val lastExportedFingerprint: String? = null,
+    val lastPCloudExportFingerprint: String? = null,
 )
 
 /** Settings deliberately live outside AppSettings so an imported backup cannot disable sync. */
@@ -73,6 +89,12 @@ internal object PeriodicBackupStore {
             exportFolder = prefs.getString("export_folder", null),
             importFolder = prefs.getString("import_folder", null),
             exportIntervalMinutes = prefs.getInt("export_interval", 1440).validatedInterval(),
+            pCloudExportEnabled = prefs.getBoolean("pcloud_export_enabled", false),
+            pCloudExportFolderPath = prefs.getString("pcloud_export_folder_path", "MusicBeatSP-Backups")
+                .orEmpty().take(512),
+            pCloudExportIntervalMinutes = prefs.getInt("pcloud_export_interval", 1440).validatedInterval(),
+            lastPCloudExportStatus = prefs.getString("last_pcloud_export_status", null),
+            lastPCloudExportFingerprint = prefs.getString("last_pcloud_export_fingerprint", null),
             importIntervalMinutes = prefs.getInt("import_interval", 1440).validatedInterval(),
             fileMode = PeriodicBackupFileMode.entries.firstOrNull {
                 it.storedValue == prefs.getString("file_mode", null)
@@ -98,6 +120,10 @@ internal object PeriodicBackupStore {
             .putOptionalString("export_folder", updated.exportFolder)
             .putOptionalString("import_folder", updated.importFolder)
             .putInt("export_interval", updated.exportIntervalMinutes.validatedInterval())
+            .putBoolean("pcloud_export_enabled", updated.pCloudExportEnabled)
+            .putString("pcloud_export_folder_path", updated.pCloudExportFolderPath.take(512))
+            .putInt("pcloud_export_interval", updated.pCloudExportIntervalMinutes.validatedInterval())
+            .putOptionalString("last_pcloud_export_status", updated.lastPCloudExportStatus)
             .putInt("import_interval", updated.importIntervalMinutes.validatedInterval())
             .putString("file_mode", updated.fileMode.storedValue)
             .putInt("keep_count", updated.keepFileCount.coerceIn(1, 100))
@@ -110,6 +136,7 @@ internal object PeriodicBackupStore {
             .putStringSet("m3u_sync_known_ids", updated.m3uSyncKnownIds)
             .putOptionalString("last_import_fingerprint", updated.lastImportedFingerprint)
             .putOptionalString("last_export_fingerprint", updated.lastExportedFingerprint)
+            .putOptionalString("last_pcloud_export_fingerprint", updated.lastPCloudExportFingerprint)
             .commit()
     }
 
@@ -124,6 +151,10 @@ internal object PeriodicBackupStore {
                 PeriodicBackupKind.EXPORT -> current.copy(
                     lastExportStatus = status,
                     lastExportedFingerprint = fingerprint ?: current.lastExportedFingerprint,
+                )
+                PeriodicBackupKind.PCLOUD_EXPORT -> current.copy(
+                    lastPCloudExportStatus = status,
+                    lastPCloudExportFingerprint = fingerprint ?: current.lastPCloudExportFingerprint,
                 )
                 PeriodicBackupKind.IMPORT -> current.copy(
                     lastImportStatus = status,
@@ -253,12 +284,14 @@ internal val PERIODS_MINUTES = listOf(5, 10, 30, 60, 360, 720, 1440, 10_080, 43_
 
 internal object PeriodicBackupScheduler {
     private const val EXPORT_WORK = "musicbeat-periodic-backup-export-v1"
+    private const val PCLOUD_EXPORT_WORK = "musicbeat-periodic-backup-pcloud-export-v1"
     private const val IMPORT_WORK = "musicbeat-periodic-backup-import-v1"
     private const val M3U_SYNC_WORK = "musicbeat-periodic-m3u-sync-v1"
     private const val INPUT_KIND = "kind"
 
     fun reconcile(context: Context) {
         schedule(context, PeriodicBackupKind.EXPORT, replace = false)
+        schedule(context, PeriodicBackupKind.PCLOUD_EXPORT, replace = false)
         schedule(context, PeriodicBackupKind.IMPORT, replace = false)
         schedule(context, PeriodicBackupKind.M3U_SYNC, replace = false)
     }
@@ -272,10 +305,15 @@ internal object PeriodicBackupScheduler {
             return
         }
         val delay = kind.interval(config).toLong()
-        val request = OneTimeWorkRequestBuilder<PeriodicBackupWorker>()
+        val requestBuilder = OneTimeWorkRequestBuilder<PeriodicBackupWorker>()
             .setInputData(Data.Builder().putString(INPUT_KIND, kind.wireValue).build())
             .setInitialDelay(delay, java.util.concurrent.TimeUnit.MINUTES)
-            .build()
+        if (kind == PeriodicBackupKind.PCLOUD_EXPORT) {
+            requestBuilder.setConstraints(
+                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
+            )
+        }
+        val request = requestBuilder.build()
         val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
         WorkManager.getInstance(context).enqueueUniqueWork(kind.workName(), policy, request)
     }
@@ -290,37 +328,59 @@ internal object PeriodicBackupScheduler {
             .enqueueUniqueWork(M3U_SYNC_WORK, ExistingWorkPolicy.REPLACE, request)
     }
 
+    fun schedulePCloudExportNow(context: Context) {
+        val config = PeriodicBackupStore.load(context)
+        if (!config.pCloudExportEnabled || config.pCloudExportFolderPath.isBlank() ||
+            !PeriodicBackupSecretStore.hasPassword(context)
+        ) return
+        val request = OneTimeWorkRequestBuilder<PeriodicBackupWorker>()
+            .setInputData(Data.Builder().putString(INPUT_KIND, PeriodicBackupKind.PCLOUD_EXPORT.wireValue).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(PCLOUD_EXPORT_WORK, ExistingWorkPolicy.REPLACE, request)
+    }
+
     internal fun scheduleNext(context: Context, kind: PeriodicBackupKind) {
         val config = PeriodicBackupStore.load(context)
         if (!kind.isEnabled(config) || kind.folder(config).isNullOrBlank() || (kind != PeriodicBackupKind.M3U_SYNC && !PeriodicBackupSecretStore.hasPassword(context))) return
-        val request = OneTimeWorkRequestBuilder<PeriodicBackupWorker>()
+        val requestBuilder = OneTimeWorkRequestBuilder<PeriodicBackupWorker>()
             .setInputData(Data.Builder().putString(INPUT_KIND, kind.wireValue).build())
             .setInitialDelay(kind.interval(config).toLong(), java.util.concurrent.TimeUnit.MINUTES)
-            .build()
+        if (kind == PeriodicBackupKind.PCLOUD_EXPORT) {
+            requestBuilder.setConstraints(
+                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
+            )
+        }
+        val request = requestBuilder.build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(kind.workName(), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     private fun PeriodicBackupKind.isEnabled(config: PeriodicBackupConfig) = when (this) {
         PeriodicBackupKind.EXPORT -> config.exportEnabled
+        PeriodicBackupKind.PCLOUD_EXPORT -> config.pCloudExportEnabled
         PeriodicBackupKind.IMPORT -> config.importEnabled
         PeriodicBackupKind.M3U_SYNC -> config.m3uSyncEnabled
     }
 
     private fun PeriodicBackupKind.folder(config: PeriodicBackupConfig) = when (this) {
         PeriodicBackupKind.EXPORT -> config.exportFolder
+        PeriodicBackupKind.PCLOUD_EXPORT -> config.pCloudExportFolderPath
         PeriodicBackupKind.IMPORT -> config.importFolder
         PeriodicBackupKind.M3U_SYNC -> config.m3uSyncFolder
     }
 
     private fun PeriodicBackupKind.interval(config: PeriodicBackupConfig) = when (this) {
         PeriodicBackupKind.EXPORT -> config.exportIntervalMinutes
+        PeriodicBackupKind.PCLOUD_EXPORT -> config.pCloudExportIntervalMinutes
         PeriodicBackupKind.IMPORT -> config.importIntervalMinutes
         PeriodicBackupKind.M3U_SYNC -> config.m3uSyncIntervalMinutes
     }
 
     private fun PeriodicBackupKind.workName() = when (this) {
         PeriodicBackupKind.EXPORT -> EXPORT_WORK
+        PeriodicBackupKind.PCLOUD_EXPORT -> PCLOUD_EXPORT_WORK
         PeriodicBackupKind.IMPORT -> IMPORT_WORK
         PeriodicBackupKind.M3U_SYNC -> M3U_SYNC_WORK
     }
@@ -342,6 +402,7 @@ internal class PeriodicBackupWorker(
                 if (isStopped) return Result.success()
                 when (kind) {
                     PeriodicBackupKind.EXPORT -> export()
+                    PeriodicBackupKind.PCLOUD_EXPORT -> exportToPCloud()
                     PeriodicBackupKind.IMPORT -> importLatest()
                     PeriodicBackupKind.M3U_SYNC -> syncM3u()
                 }
@@ -364,16 +425,125 @@ internal class PeriodicBackupWorker(
         val config = PeriodicBackupStore.load(applicationContext)
         val enabled = when (kind) {
             PeriodicBackupKind.EXPORT -> config.exportEnabled
+            PeriodicBackupKind.PCLOUD_EXPORT -> config.pCloudExportEnabled
             PeriodicBackupKind.IMPORT -> config.importEnabled
             PeriodicBackupKind.M3U_SYNC -> config.m3uSyncEnabled
         }
         val folder = when (kind) {
             PeriodicBackupKind.EXPORT -> config.exportFolder
+            PeriodicBackupKind.PCLOUD_EXPORT -> config.pCloudExportFolderPath
             PeriodicBackupKind.IMPORT -> config.importFolder
             PeriodicBackupKind.M3U_SYNC -> config.m3uSyncFolder
         }
         return enabled && !folder.isNullOrBlank() && (kind == PeriodicBackupKind.M3U_SYNC || PeriodicBackupSecretStore.hasPassword(applicationContext))
     }
+
+    private suspend fun exportToPCloud() {
+        val config = PeriodicBackupStore.load(applicationContext)
+        val baseUrl = AppSettings.webdavUrl.value
+        val username = AppSettings.webdavUsername.value
+        val webDavPassword = AppSettings.webdavPassword.value
+        require(WebDavConfig.isPCloudEndpoint(baseUrl)) { "Configure an official pCloud WebDAV endpoint first" }
+        require(username.isNotBlank() && webDavPassword.isNotBlank()) { "Save your pCloud WebDAV sign-in first" }
+        val base = WebDavConfig.normalizeUrl(baseUrl).toHttpUrlOrNull()
+            ?: error("The saved pCloud WebDAV address is invalid")
+        val segments = validateRemoteFolder(config.pCloudExportFolderPath)
+        var folder = base.newBuilder().encodedPath(base.encodedPath.trimEnd('/') + "/").build()
+        require(WebDavAuth.isAllowedUrl(folder)) { "pCloud backup folder is outside the configured WebDAV root" }
+        for (segment in segments) {
+            folder = folder.newBuilder().addPathSegment(segment).addPathSegment("").build()
+            require(WebDavAuth.isAllowedUrl(folder)) { "pCloud backup folder is outside the configured WebDAV root" }
+            WebDavClient.ensureCollection(folder.toString(), username, webDavPassword).getOrThrow()
+        }
+
+        val sharedDir = File(applicationContext.cacheDir, "shared").apply { mkdirs() }
+        require(sharedDir.isDirectory) { "Could not create a temporary backup file" }
+        val local = File(sharedDir, "pcloud-backup-${UUID.randomUUID()}.json")
+        val localUri = FileProvider.getUriForFile(
+            applicationContext,
+            "${applicationContext.packageName}.fileprovider",
+            local,
+        )
+        val historyPassword = requireNotNull(PeriodicBackupSecretStore.read(applicationContext)) {
+            "Set a backup password in periodic backup settings"
+        }
+        try {
+            Backup.exportTo(applicationContext, localUri, historyPassword).getOrThrow()
+            val fingerprint = Backup.readStateFingerprint(applicationContext, localUri, historyPassword).getOrThrow()
+            val name = if (config.fileMode == PeriodicBackupFileMode.OVERWRITE) {
+                "musicbeat-backup-current.json"
+            } else {
+                "musicbeat-backup-${FILE_STAMP.format(Instant.now())}.json"
+            }
+            val stageName = "musicbeat-backup-${UUID.randomUUID()}.pending"
+            val stage = folder.newBuilder().addPathSegment(stageName).build()
+            val destination = folder.newBuilder().addPathSegment(name).build()
+            require(WebDavAuth.isAllowedUrl(stage) && WebDavAuth.isAllowedUrl(destination)) {
+                "pCloud backup file is outside the configured WebDAV root"
+            }
+            try {
+                FileInputStream(local).use { input ->
+                    WebDavClient.putFile(
+                        fileUrl = stage.toString(),
+                        stream = input,
+                        contentLength = local.length(),
+                        mimeType = "application/json",
+                        username = username,
+                        password = webDavPassword,
+                        overwrite = false,
+                    ).getOrThrow()
+                }
+                WebDavClient.moveFile(
+                    sourceUrl = stage.toString(),
+                    destinationUrl = destination.toString(),
+                    username = username,
+                    password = webDavPassword,
+                    overwrite = config.fileMode == PeriodicBackupFileMode.OVERWRITE,
+                ).getOrThrow()
+            } catch (error: Exception) {
+                WebDavClient.deleteFile(stage.toString(), username, webDavPassword)
+                throw error
+            }
+            if (config.fileMode == PeriodicBackupFileMode.KEEP_LIMIT) {
+                runCatching { prunePCloudBackups(folder.toString(), username, webDavPassword, config.keepFileCount) }
+            }
+            PeriodicBackupStore.updateStatus(
+                applicationContext,
+                PeriodicBackupKind.PCLOUD_EXPORT,
+                "Completed ${Instant.now()}",
+                fingerprint,
+            )
+        } finally {
+            historyPassword.fill('\u0000')
+            local.delete()
+        }
+    }
+
+    private suspend fun prunePCloudBackups(directoryUrl: String, username: String, password: String, maxFiles: Int) {
+        val backups = WebDavClient.listChildren(directoryUrl, username, password).getOrThrow()
+            .filter { !it.isCollection && isManagedBackupName(it.displayName) }
+            .sortedBy { it.displayName }
+        backups.take((backups.size - maxFiles).coerceAtLeast(0)).forEach { old ->
+            WebDavClient.deleteFile(old.url, username, password).getOrThrow()
+        }
+    }
+
+    private fun validateRemoteFolder(raw: String): List<String> {
+        val value = raw.trim().trim('/')
+        require(value.isNotEmpty() && value.length <= 512 && !value.any(Char::isISOControl)) {
+            "Enter a relative pCloud folder path"
+        }
+        val segments = value.split('/')
+        require(segments.size <= 32 && segments.all { it.isNotBlank() && it != "." && it != ".." && '\\' !in it }) {
+            "The pCloud folder path contains an invalid segment"
+        }
+        return segments
+    }
+
+    private fun isManagedBackupName(name: String): Boolean =
+        name == "musicbeat-backup-current.json" ||
+            Regex("""musicbeat-backup-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}-\d{3}\.json""")
+                .matches(name)
 
     private suspend fun export() {
         val config = PeriodicBackupStore.load(applicationContext)

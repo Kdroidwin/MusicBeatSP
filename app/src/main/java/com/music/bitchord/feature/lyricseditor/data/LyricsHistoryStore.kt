@@ -70,6 +70,43 @@ object LyricsHistoryStore {
         runCatching { writeEntries(context, entries) }
     }
 
+    /** Portable, bounded snapshot used by authenticated app backups. */
+    fun exportBackup(context: Context): String = synchronized(lock) {
+        readEntries(context).toString()
+    }
+
+    /** Replaces saved lyric revisions after validating the signed backup payload. */
+    fun importBackup(context: Context, backup: String) = synchronized(lock) {
+        require(backup.toByteArray(Charsets.UTF_8).size <= MAX_FILE_BYTES) { "Lyrics history exceeds the backup limit" }
+        val input = JSONArray(backup)
+        require(input.length() <= MAX_BACKUP_ROWS) { "Lyrics history count exceeds the backup limit" }
+        val grouped = linkedMapOf<Pair<String, String>, MutableList<JSONObject>>()
+        for (index in 0 until input.length()) {
+            val row = input.optJSONObject(index) ?: continue
+            val key = row.optString(KEY)
+            val source = row.optString(SOURCE)
+            val savedAt = row.optLong(SAVED_AT, 0L)
+            val id = row.optString("id")
+            val text = row.optString(TEXT)
+            if (!key.matches(KEY_PATTERN) || LyricsEditorSource.entries.none { it.name == source } ||
+                savedAt <= 0L || id.isBlank() || id.length > 128 || text.length > MAX_REVISION_CHARS
+            ) continue
+            val clean = JSONObject()
+                .put(KEY, key)
+                .put(SOURCE, source)
+                .put(SAVED_AT, savedAt)
+                .put("id", id)
+                .put(TEXT, text)
+            val rowsForSource = grouped.getOrPut(key to source) { mutableListOf() }
+            rowsForSource += clean
+            if (rowsForSource.size > MAX_REVISIONS_PER_SOURCE) rowsForSource.removeAt(0)
+        }
+        val cleanEntries = JSONArray()
+        grouped.values.forEach { entries -> entries.forEach(cleanEntries::put) }
+        trimTotalSize(cleanEntries)
+        writeEntries(context, cleanEntries)
+    }
+
     private fun historyKey(song: Song, source: LyricsEditorSource): String {
         val trackIdentity = song.localUri?.takeIf(String::isNotBlank)
             ?: song.localPath?.takeIf(String::isNotBlank)
@@ -128,4 +165,7 @@ object LyricsHistoryStore {
             throw error
         }
     }
+
+    private val KEY_PATTERN = Regex("[0-9a-f]{64}")
+    private const val MAX_BACKUP_ROWS = 100_000
 }

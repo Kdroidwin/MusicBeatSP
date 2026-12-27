@@ -178,7 +178,9 @@ object WebDavClient {
     suspend fun exists(fileUrl: String, username: String, password: String): Result<Boolean> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val builder = Request.Builder().url(fileUrl).head()
+                val parsed = fileUrl.toHttpUrlOrNull() ?: throw WebDavException("Invalid WebDAV file")
+                if (!WebDavAuth.isAllowedUrl(parsed)) throw WebDavException("WebDAV path is outside the configured root")
+                val builder = Request.Builder().url(parsed).head()
                 WebDavConfig.basicAuthHeader(username, password)?.let { builder.header("Authorization", it) }
                 davClient.newCall(builder.build()).execute().use { response ->
                     when (response.code) {
@@ -220,8 +222,10 @@ object WebDavClient {
         onProgress: ((bytesWritten: Long) -> Unit)? = null,
     ): Result<PutResult> = withContext(Dispatchers.IO) {
         runCatching {
+            val parsed = fileUrl.toHttpUrlOrNull() ?: throw WebDavException("Invalid WebDAV file")
+            if (!WebDavAuth.isAllowedUrl(parsed)) throw WebDavException("WebDAV path is outside the configured root")
             val body = StreamBody(stream, contentLength, mimeType.toMediaType(), onProgress)
-            val builder = Request.Builder().url(fileUrl).put(body)
+            val builder = Request.Builder().url(parsed).put(body)
             if (!overwrite) builder.header("If-None-Match", "*")
             WebDavConfig.basicAuthHeader(username, password)?.let { builder.header("Authorization", it) }
             davClient.newCall(builder.build()).execute().use { response ->
@@ -229,6 +233,69 @@ object WebDavClient {
                     in 200..299 -> PutResult.Uploaded
                     412 -> PutResult.AlreadyExists
                     else -> throw WebDavException("Upload failed with ${response.code}")
+                }
+            }
+        }
+    }
+
+    /** Lists one collection's direct children after enforcing the configured WebDAV path boundary. */
+    suspend fun listChildren(
+        directoryUrl: String,
+        username: String,
+        password: String,
+    ): Result<List<Entry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val parsed = directoryUrl.toHttpUrlOrNull() ?: throw WebDavException("Invalid WebDAV directory")
+            if (!WebDavAuth.isAllowedUrl(parsed)) throw WebDavException("WebDAV path is outside the configured root")
+            val normalized = if (parsed.encodedPath.endsWith('/')) parsed.toString() else {
+                parsed.newBuilder().encodedPath("${parsed.encodedPath}/").build().toString()
+            }
+            propfind(normalized, username, password).getOrThrow()
+        }
+    }
+
+    /** Promotes a completed temporary upload to its final name within the same trusted DAV root. */
+    suspend fun moveFile(
+        sourceUrl: String,
+        destinationUrl: String,
+        username: String,
+        password: String,
+        overwrite: Boolean,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val source = sourceUrl.toHttpUrlOrNull() ?: throw WebDavException("Invalid WebDAV source")
+            val destination = destinationUrl.toHttpUrlOrNull() ?: throw WebDavException("Invalid WebDAV destination")
+            if (!WebDavAuth.isAllowedUrl(source) || !WebDavAuth.isAllowedUrl(destination)) {
+                throw WebDavException("WebDAV path is outside the configured root")
+            }
+            val builder = Request.Builder()
+                .url(source)
+                .header("Destination", destination.toString())
+                .header("Overwrite", if (overwrite) "T" else "F")
+                .method("MOVE", null)
+            WebDavConfig.basicAuthHeader(username, password)?.let { builder.header("Authorization", it) }
+            davClient.newCall(builder.build()).execute().use { response ->
+                if (response.code !in 200..299) {
+                    throw WebDavException(if (response.code == 412) "Backup destination already exists" else "Could not finalize backup (${response.code})")
+                }
+            }
+        }
+    }
+
+    /** Deletes one file under the configured root; 404 is accepted for staged-file cleanup. */
+    suspend fun deleteFile(
+        fileUrl: String,
+        username: String,
+        password: String,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val parsed = fileUrl.toHttpUrlOrNull() ?: throw WebDavException("Invalid WebDAV file")
+            if (!WebDavAuth.isAllowedUrl(parsed)) throw WebDavException("WebDAV path is outside the configured root")
+            val builder = Request.Builder().url(parsed).delete()
+            WebDavConfig.basicAuthHeader(username, password)?.let { builder.header("Authorization", it) }
+            davClient.newCall(builder.build()).execute().use { response ->
+                if (response.code !in 200..299 && response.code != 404) {
+                    throw WebDavException("Could not delete backup (${response.code})")
                 }
             }
         }
@@ -242,7 +309,9 @@ object WebDavClient {
     suspend fun ensureCollection(dirUrl: String, username: String, password: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val builder = Request.Builder().url(dirUrl).method("MKCOL", null)
+                val parsed = dirUrl.toHttpUrlOrNull() ?: throw WebDavException("Invalid WebDAV directory")
+                if (!WebDavAuth.isAllowedUrl(parsed)) throw WebDavException("WebDAV path is outside the configured root")
+                val builder = Request.Builder().url(parsed).method("MKCOL", null)
                 WebDavConfig.basicAuthHeader(username, password)?.let { builder.header("Authorization", it) }
                 davClient.newCall(builder.build()).execute().use { response ->
                     if (response.code !in 200..299 && response.code != 405) {
