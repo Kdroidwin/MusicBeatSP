@@ -58,7 +58,9 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Enable Automix for analyzed, beat-aware transitions, or use regular crossfade. Automix and crossfade are mutually exclusive; choose an Efficient, Balanced, or Performance analysis mode.
 - Adjust stereo width from 0% to 200% with mid/side processing. It is off by default, supports stereo PCM, and is bypassed for bit-perfect output.
 - Optionally enable headphone crossfeed: each stereo channel receives a quiet, low-passed blend of the other. It is off by default, applies to stereo PCM, and is bypassed for bit-perfect output.
+- Optionally normalize local PCM tracks with EBU R128 integrated loudness (LUFS), separately from ReplayGain. It is off by default, supports an adjustable loudness target, and leaves tracks with no measurement at unity gain.
 - Optionally enable 360° Surround for a stereo-to-surround mix that can use Android's spatializer and supported headphone head tracking. 360° Panorama adds height cues and quiet room reflections. Both are off by default; headphones and a compatible spatializer are recommended.
+- Turn on the lyrics-view karaoke controls for centre-channel vocal reduction and vocal/instrument balance. They are off by default, affect stereo PCM, and are bypassed during bit-perfect playback.
 - Automix analyzes beats/downbeats and vocal activity on-device with `beat_this_int8.onnx` and `vocals_umxhq_int8.onnx`. Models can be downloaded into app storage or selected from an external folder; model weights are not bundled in the APK.
 - Optionally export separate vocal and accompaniment WAV files from local tracks with the existing Open-Unmix vocal model. This offline action is off by default and uses bounded audio windows; on Android 10+ the files appear under `Music/MusicBeat/Stems`.
 - Optionally use SponsorBlock for YouTube-origin tracks to skip selected segments such as sponsor messages, self-promotion, intros, and outros. It is off by default, can color the matching seekbar ranges, and never submits local-only or other-source tracks.
@@ -84,12 +86,17 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Adjust the player background blur independently of the app-wide theme, up to 128 dp.
 - Switch to the optional Walkman-style player with a centered cover and track information plus circular playback controls. Tune artwork and lyric transition animations independently from Reduce animation.
 - Choose whether portrait and landscape cover art keeps its original proportions in the player, album and playlist pages, and compact-player transitions.
+- Enable the **4:3 cover art** option to show still artwork in a tall 3:4 frame in the full-screen player, independently of the library's cover-art layout.
+- Show an optional custom full-screen lock-screen player, with paused-state visibility, clock style, animated or tall artwork, flashlight, and a choice of BitChord or camera as the second quick action. Android's overlay permission is required; device authentication remains controlled by Android.
+- Swipe down on the main player to return to the mini-player, or swipe up to open the selected lyrics or queue panel. This player gesture setting is on by default and does not apply inside lyrics, queue, or audio-output panels.
+- Choose the Now Playing vinyl-record, poster, tape-deck, or speaker layout in addition to the standard and Walkman-style players.
 - Keep the floating tab bar or replace it with a popup navigation menu; customize tab order, visibility, labels, and the mini-player's swipe gestures.
 - Choose BitChord's Apple-style Liquid Glass navigation: the floating player and tabs use the upstream pill layout, Search joins the expanded tab pill, and the selected tab uses a refractive glass lens. The existing classic and other glass styles remain available.
 - Optionally use full-bleed artwork in the player and keep the cover at full size while playback is paused.
 - Use translucent frosted-glass surfaces for the queue manager, player details, and compact lyrics artwork area; each has its own setting.
 - Match the local track details sheet backdrop to the selected track's artwork.
 - Match player action accents and the mini-player surface to the current album art.
+- Route the shared app HTTP and HTTPS clients through an optional HTTP, HTTPS, or SOCKS5 proxy. Local services and separate Android/WebView network stacks may still connect directly.
 - Optionally show white, black-icon Play and Shuffle controls below album and playlist artwork for stronger contrast on dark album-art themes.
 - Replace the main Settings gear with a three-dot overflow icon through a separate display option.
 - On wide screens, optionally show synchronized lyrics beside the player. This replaces the old left-side library pane only in this mode; the existing split layout remains available, and artwork taps are disabled only for the side-by-side lyrics mode.
@@ -103,6 +110,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Keep the screen awake, independently show or hide the Android status and navigation bars, choose portrait, landscape, or system orientation, and select the tab opened at startup.
 - Select a pink, black, or green launcher icon.
 - Use Japanese translations for the Settings screen and player More menu; additional app languages fall back to English where translations are not available.
+- Publish the current track as Discord Rich Presence and customize its activity text and buttons. The account credential is encrypted on-device; this account automation uses Discord's protocol and violates Discord's terms, so the app presents a warning before connecting.
 - multichannel downmix
 
 ### Library and playlists
@@ -115,11 +123,11 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Sort folder search results by filename, including numbered names such as `1-01. example.flac`, while displaying the track title and artist from metadata.
 - Import `.m3u` and `.m3u8` playlists through Android's file picker. Import playlists from Musicolet backup ZIP files; unavailable tracks are skipped so the rest can still be imported.
 - Export every saved local playlist and Favorites together as an archive ZIP containing M3U files.
+- Sync playlists and Favorites as M3U files in a Syncthing-shared folder. Scheduled local-folder backup and pCloud WebDAV backup are also available; these jobs are off by default.
 - Display folder names from the resolved local directory path, including folders on removable storage, with provider labels as a fallback.
 - Connect self-hosted Jellyfin, Navidrome/OpenSubsonic, pCloud, WebDAV, and SMB libraries. pCloud uses its regional official HTTPS WebDAV endpoint; when remote-library display is enabled, compatible remote tracks can appear in This device search and the Songs, Albums, Artists, and Album Artists views.
 - Add compatible HTTP music-source endpoints and select them alongside built-in sources when searching. The newer ADDON type queries a configured API and does not download or execute add-on JavaScript. Previously configured legacy JavaScript modules remain supported for compatibility and run in a resource-limited QuickJS sandbox; only configure modules you trust.
 - Export playlists as M3U from the playlist menu.
-- Open audio files from file managers such as MiXplorer. Optionally show a floating player over other apps for files opened this way.
 - Choose a persistent app-private storage location for extracted local album artwork so it survives cache cleanup and app restarts, without requesting additional storage access.
 - Drag to reorder playlists and reorder tracks within a playlist independently.
 - Reorder tracks in a playlist by dragging, select tracks in bulk, and adapt selection action contrast to the current surface.
@@ -264,6 +272,7 @@ The Linux edition is a dedicated offline fork of BitChord's Compose Desktop app,
 - **[Tinque](https://github.com/nanbeimerco/Tinque)** — Developed by [nanbeimerco](https://github.com/nanbeimerco). Forked from MusicBeatSP, Tinque builds on its foundation with independent left/right parametric EQ, channel swapping, folder browsing, and updated animations.
 - **[Auris](https://github.com/OreoMuncher45/Auris)** — Developed by [OreoMuncher45](https://github.com/OreoMuncher45). A community fork of BitChord, Auris is a lossless-first Android music player for local music and YouTube Music, with a redesigned interface, offline downloads, lyrics, and optional lossless audio add-ons. 
 - **[SimpMusic](https://github.com/maxrave-dev/SimpMusic)** — Reference for lyric and online music metadata provider integrations.
+- **[ReChord](https://github.com/dabestakoh/ReChord)** — Source for the vinyl-record, poster, tape-deck, and speaker Now Playing artwork components, adapted under GPL-3.0.
 - **[Laya](https://github.com/impin2rex/Laya)** — Reference for the Tidal/Qobuz catalogue and Zarz session integration, adapted under GPL-3.0.
 - **[Mornye](https://github.com/mornyeapp/Mornye)** and **[Mornye-Extension](https://github.com/mornyeapp/Mornye-Extension)** — References for Zarz signed-session and Tidal/Qobuz stream broker protocols (LGPL-3.0).
 - **[SponsorBlock](https://github.com/ajayyy/SponsorBlock)** — Community-maintained segment database and API used for optional YouTube-only segment skipping; see [sponsor.ajay.app](https://sponsor.ajay.app/).
