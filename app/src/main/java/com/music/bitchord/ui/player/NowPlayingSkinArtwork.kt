@@ -1,128 +1,132 @@
 package com.music.bitchord.ui.player
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImagePainter
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.NowPlayingSkin
-import kotlin.math.min
+import com.music.bitchord.data.settings.PlayerSettings
 
-/** Artwork-stage hardware for the ReChord-inspired player skins. */
+/** ReChord's original physical Now Playing layouts, mounted in the app's player artwork stage. */
 @Composable
-internal fun NowPlayingSkinArtwork(skin: NowPlayingSkin, isPlaying: Boolean, modifier: Modifier = Modifier) {
-    val movement by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0f,
-        animationSpec = tween(420),
-        label = "nowPlayingSkinMovement",
-    )
-    Canvas(modifier) {
-        val shortSide = min(size.width, size.height)
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val stroke = 1.dp.toPx()
+internal fun NowPlayingSkinArtwork(
+    skin: NowPlayingSkin,
+    song: Song,
+    artwork: Any?,
+    trackKey: String,
+    palette: Color,
+    shown: () -> Float,
+    durationMs: Long,
+    isPlaying: Boolean,
+    onScrub: ((Float) -> Unit)?,
+    onFinish: () -> Unit,
+    onCancel: () -> Unit,
+    onArtworkState: (AsyncImagePainter.State) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    CompositionLocalProvider(
+        LocalPlayerAccent provides palette,
+        LocalArtworkStateReporter provides onArtworkState,
+    ) {
+        val vinylStyle by PlayerSettings.vinylAppearance.collectAsStateWithLifecycle()
+        val reduced by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+        val blurReduced by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+        var seeking by remember(trackKey) { mutableStateOf(false) }
+
         when (skin) {
-            NowPlayingSkin.VINYL -> {
-                val radius = shortSide * 0.48f
-                drawCircle(Color(0xFF111216), radius, center)
-                drawCircle(Color(0xFF24262B), radius * 0.96f, center, style = Stroke(stroke * 1.4f))
-                for (groove in 1..13) {
-                    val grooveRadius = radius * (0.38f + groove * 0.041f)
-                    drawCircle(
-                        color = Color.White.copy(alpha = if (groove % 3 == 0) 0.105f else 0.055f),
-                        radius = grooveRadius,
-                        center = center,
-                        style = Stroke(stroke),
-                    )
-                }
-                drawCircle(Color(0xFFB7A28D), radius * 0.265f, center)
-                drawCircle(Color(0xFF28252A), radius * 0.045f, center)
-                // The moving highlight gives the disc a slow turn while music is playing.
-                val angle = movement * 0.72f
-                val markStart = center + Offset(kotlin.math.cos(angle), kotlin.math.sin(angle)) * radius * 0.76f
-                val markEnd = center + Offset(kotlin.math.cos(angle), kotlin.math.sin(angle)) * radius * 0.9f
-                drawLine(Color.White.copy(alpha = 0.22f), markStart, markEnd, strokeWidth = stroke * 1.5f)
-            }
+            NowPlayingSkin.VINYL -> VinylArtwork(
+                artwork = artwork,
+                isPlaying = isPlaying,
+                shown = shown,
+                modifier = modifier,
+                onScrub = onScrub,
+                onFinish = onFinish,
+                onCancel = onCancel,
+                trackKey = trackKey,
+                palette = palette,
+                appearance = vinylStyle,
+            )
 
-            NowPlayingSkin.POSTER -> {
-                val posterWidth = size.width * 0.77f
-                val posterHeight = size.height * 0.94f
-                val topLeft = Offset((size.width - posterWidth) / 2f, (size.height - posterHeight) / 2f)
-                drawRoundRect(
-                    color = Color(0xFF15161A),
-                    topLeft = topLeft,
-                    size = Size(posterWidth, posterHeight),
-                    cornerRadius = CornerRadius(12.dp.toPx()),
-                )
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.34f),
-                    topLeft = topLeft,
-                    size = Size(posterWidth, posterHeight),
-                    cornerRadius = CornerRadius(12.dp.toPx()),
-                    style = Stroke(stroke),
-                )
-                val inset = posterWidth * 0.055f
-                drawRoundRect(
-                    color = Color.Black.copy(alpha = 0.22f),
-                    topLeft = topLeft + Offset(inset, posterHeight * 0.73f),
-                    size = Size(posterWidth - inset * 2f, posterHeight * 0.19f),
-                    cornerRadius = CornerRadius(5.dp.toPx()),
-                )
-            }
+            NowPlayingSkin.POSTER -> PosterArtwork(
+                artwork = artwork,
+                shown = shown,
+                modifier = modifier,
+                onScrub = onScrub,
+                onFinish = onFinish,
+                onCancel = onCancel,
+                durationMs = durationMs,
+                reduced = reduced,
+                trackKey = trackKey,
+                isPlaying = isPlaying,
+            )
 
-            NowPlayingSkin.TAPE_DECK -> {
-                val left = size.width * 0.06f
-                val top = size.height * 0.12f
-                val deckWidth = size.width * 0.88f
-                val deckHeight = size.height * 0.76f
-                drawRoundRect(
-                    color = Color(0xFF1C2026),
-                    topLeft = Offset(left, top),
-                    size = Size(deckWidth, deckHeight),
-                    cornerRadius = CornerRadius(14.dp.toPx()),
+            NowPlayingSkin.TAPE_DECK -> Box(modifier) {
+                VinylDisc(
+                    artwork = artwork,
+                    trackKey = trackKey,
+                    style = vinylStyle,
+                    palette = palette,
+                    spin = isPlaying && !reduced,
+                    shown = shown,
+                    seeking = { seeking },
+                    modifier = Modifier.fillMaxSize(),
+                    tapeDeck = song,
+                    tapeDeckCurrent = true,
                 )
-                drawRoundRect(
-                    color = Color(0xFF777D84).copy(alpha = 0.62f),
-                    topLeft = Offset(left, top),
-                    size = Size(deckWidth, deckHeight),
-                    cornerRadius = CornerRadius(14.dp.toPx()),
-                    style = Stroke(stroke * 1.4f),
-                )
-                val reelY = top + deckHeight * 0.34f
-                val reelRadius = min(deckWidth * 0.17f, deckHeight * 0.23f)
-                listOf(left + deckWidth * 0.25f, left + deckWidth * 0.75f).forEach { x ->
-                    drawCircle(Color(0xFF090A0D), reelRadius, Offset(x, reelY))
-                    drawCircle(Color(0xFF9EA4AA).copy(alpha = 0.76f), reelRadius * 0.73f, Offset(x, reelY), style = Stroke(stroke * 1.7f))
-                    drawCircle(Color(0xFF30353A), reelRadius * 0.16f, Offset(x, reelY))
-                }
-                drawRoundRect(
-                    color = Color(0xFF0C0E11),
-                    topLeft = Offset(left + deckWidth * 0.12f, top + deckHeight * 0.64f),
-                    size = Size(deckWidth * 0.76f, deckHeight * 0.18f),
-                    cornerRadius = CornerRadius(4.dp.toPx()),
+                VinylTonearm(
+                    shown = shown,
+                    onScrub = onScrub,
+                    onFinish = onFinish,
+                    onCancel = onCancel,
+                    onSeeking = { seeking = it },
+                    reduced = reduced,
+                    blurReduced = blurReduced,
+                    moving = { 0f },
+                    modifier = Modifier.fillMaxSize(),
+                    durationMs = durationMs,
+                    trackKey = trackKey,
+                    isPlaying = isPlaying,
+                    tapeDeck = true,
                 )
             }
 
-            NowPlayingSkin.SPEAKER -> {
-                val radius = shortSide * 0.47f
-                val coneRadius = radius * (0.58f + movement * 0.035f)
-                drawRoundRect(
-                    color = Color(0xFF17191D),
-                    topLeft = Offset(size.width * 0.04f, size.height * 0.04f),
-                    size = Size(size.width * 0.92f, size.height * 0.92f),
-                    cornerRadius = CornerRadius(22.dp.toPx()),
+            NowPlayingSkin.SPEAKER -> Box(modifier) {
+                VinylDisc(
+                    artwork = artwork,
+                    trackKey = trackKey,
+                    style = vinylStyle,
+                    palette = palette,
+                    spin = isPlaying && !reduced,
+                    shown = shown,
+                    seeking = { seeking },
+                    modifier = Modifier.fillMaxSize(),
+                    speaker = true,
+                    speakerTone = { palette },
                 )
-                drawCircle(Color(0xFF090A0D), radius, center)
-                drawCircle(Color(0xFF777D84).copy(alpha = 0.55f), radius, center, style = Stroke(stroke * 1.6f))
-                drawCircle(Color(0xFF25282D), coneRadius, center)
-                drawCircle(Color(0xFF90969C).copy(alpha = 0.5f), coneRadius, center, style = Stroke(stroke * 1.2f))
-                drawCircle(Color(0xFF121417), radius * 0.18f, center)
+                VinylTonearm(
+                    shown = shown,
+                    onScrub = onScrub,
+                    onFinish = onFinish,
+                    onCancel = onCancel,
+                    onSeeking = { seeking = it },
+                    reduced = reduced,
+                    blurReduced = blurReduced,
+                    moving = { 0f },
+                    modifier = Modifier.fillMaxSize(),
+                    durationMs = durationMs,
+                    trackKey = trackKey,
+                    isPlaying = isPlaying,
+                    speaker = true,
+                )
             }
 
             NowPlayingSkin.STANDARD,

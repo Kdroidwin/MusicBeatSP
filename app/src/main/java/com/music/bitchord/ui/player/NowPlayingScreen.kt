@@ -391,28 +391,17 @@ private const val LARGER_AURIS_FULL_BLEED_ZOOM = 1.36f
 /** The subtle downward drift used by Auris' expanded artwork. */
 private const val AURIS_FULL_BLEED_DRIFT = 0.016f
 
-/** Shape and size of the sleeve artwork for each optional Now Playing skin. */
-private fun nowPlayingSkinArtworkBounds(skin: NowPlayingSkin): Modifier = when (skin) {
-    NowPlayingSkin.VINYL -> Modifier
-        .fillMaxSize(0.62f)
-        .aspectRatio(1f)
-        .clip(CircleShape)
-    NowPlayingSkin.POSTER -> Modifier
-        .fillMaxHeight(0.92f)
-        .aspectRatio(0.72f)
-        .clip(RoundedCornerShape(5.dp))
-    NowPlayingSkin.TAPE_DECK -> Modifier
-        .fillMaxWidth(0.58f)
-        .aspectRatio(1.55f)
-        .clip(RoundedCornerShape(5.dp))
-    NowPlayingSkin.SPEAKER -> Modifier
-        .fillMaxSize(0.54f)
-        .aspectRatio(1f)
-        .clip(CircleShape)
+/** These four layouts draw their own complete artwork stage, as in ReChord. */
+private fun NowPlayingSkin.usesReChordArtwork(): Boolean = when (this) {
+    NowPlayingSkin.VINYL,
+    NowPlayingSkin.POSTER,
+    NowPlayingSkin.TAPE_DECK,
+    NowPlayingSkin.SPEAKER,
+    -> true
     NowPlayingSkin.STANDARD,
     NowPlayingSkin.WALKMAN,
     NowPlayingSkin.RETRO,
-    -> Modifier.fillMaxSize()
+    -> false
 }
 
 /** BitChord's long dissolve, which avoids leaving a visible horizontal edge. */
@@ -1367,6 +1356,7 @@ fun NowPlayingScreen(
             ?: playerArtworkMode
     }
     val nowPlayingSkin by AppSettings.nowPlayingSkin.collectAsStateWithLifecycle()
+    val useReChordArtwork = nowPlayingSkin.usesReChordArtwork()
     val retroPlayerBackground by AppSettings.retroPlayerBackground.collectAsStateWithLifecycle()
     // Artwork geometry is its own setting. The retro layout changes the
     // controls and the backdrop treatment; it must not silently turn a chosen
@@ -2332,6 +2322,36 @@ fun NowPlayingScreen(
         artFailed = false
         artAttempt++
     }
+    val onArtworkState: (AsyncImagePainter.State) -> Unit = { state ->
+        artLoaded = state is AsyncImagePainter.State.Success
+        if (state is AsyncImagePainter.State.Success) {
+            val image = state.result.image
+            val blurCacheKey = requestedArtUrl
+            if (blurCacheKey != null && fullBleedArtworkBottomBlurStrengthDp > 0) {
+                cacheHeroBlurBitmap(blurCacheKey, image.toBitmap()) { bitmap ->
+                    if (currentRequestedArtUrl == blurCacheKey) {
+                        heroBlurImage = bitmap.asImageBitmap()
+                    }
+                }
+            }
+            val aspectRatio = image.width.toFloat() / image.height.coerceAtLeast(1)
+            if (aspectRatio.isFinite() && aspectRatio in 0.25f..4f) {
+                loadedArtworkAspectRatio = aspectRatio
+            }
+        }
+        // Only failures are latched; a Loading state must not cancel the retry.
+        if (state is AsyncImagePainter.State.Error) {
+            if (localPreviewArtUrl != null && !fullLocalArtworkAllowed) {
+                fullLocalArtworkAllowed = true
+                artFailed = false
+            } else if (!useRemoteArtworkFallback && remoteArtFallbackUrl != null) {
+                useRemoteArtworkFallback = true
+                artFailed = false
+            } else {
+                artFailed = true
+            }
+        }
+    }
     // Sticky by default, unlike [artLoaded]: the banner is the shape of the
     // player rather than a property of the track in it. Waiting on each new
     // cover would collapse the banner into a card and blow it back out on every
@@ -3196,7 +3216,7 @@ fun NowPlayingScreen(
                                 scaleX = scale
                                 scaleY = scale
                                 translationX = swipeSettle * (1f - p) * (1f - heroT)
-                                shadowElevation = if (artLoaded) {
+                                shadowElevation = if (!useReChordArtwork && artLoaded) {
                                     10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockFraction()
                                 } else 0f
                             }
@@ -3219,7 +3239,7 @@ fun NowPlayingScreen(
                             // underlay remains visible through the lower edge.
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!aurisHeroMode) {
+                        if (!aurisHeroMode && !useReChordArtwork) {
                             HeroArtworkBottomBlur(
                                 model = artRequest,
                                 cacheKey = requestedArtUrl,
@@ -3232,20 +3252,17 @@ fun NowPlayingScreen(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                        NowPlayingSkinArtwork(
-                            skin = nowPlayingSkin,
-                            isPlaying = isPlaying,
-                            modifier = Modifier.fillMaxSize(),
-                        )
                         Box(
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .then(nowPlayingSkinArtworkBounds(nowPlayingSkin))
+                                .fillMaxSize()
                                 .graphicsLayer {
                                     compositingStrategy = CompositingStrategy.Offscreen
                                 }
                                 .then(
-                                    if (aurisHeroMode) {
+                                    if (useReChordArtwork) {
+                                        Modifier
+                                    } else if (aurisHeroMode) {
                                         Modifier.aurisHeroArtworkBottomFade(
                                             heroArtworkZoom,
                                             contentBottom = { size ->
@@ -3274,6 +3291,23 @@ fun NowPlayingScreen(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
+                            if (useReChordArtwork) {
+                                NowPlayingSkinArtwork(
+                                    skin = nowPlayingSkin,
+                                    song = song,
+                                    artwork = artRequest,
+                                    trackKey = song.videoId,
+                                    palette = artworkPalette.accent,
+                                    shown = { shown },
+                                    durationMs = effectiveDurationMs,
+                                    isPlaying = isPlaying,
+                                    onScrub = onSeekFraction,
+                                    onFinish = {},
+                                    onCancel = {},
+                                    onArtworkState = onArtworkState,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
                             val artworkModifier = if (artworkDisplayZoom < 1f) {
                                 Modifier.fillMaxSize()
                             } else {
@@ -3329,6 +3363,7 @@ fun NowPlayingScreen(
                                 contentScale = artworkContentScale,
                                 alignment = artworkAlignment,
                                 modifier = artworkModifier,
+                                onState = onArtworkState,
                             )
                             if (aurisHeroMode) {
                                 HeroArtworkBottomBlur(
@@ -3342,6 +3377,7 @@ fun NowPlayingScreen(
                                     includeRightEdge = tabletFullscreenPlayer,
                                     modifier = Modifier.fillMaxSize(),
                                 )
+                            }
                             }
                         }
                     }
@@ -3571,25 +3607,40 @@ fun NowPlayingScreen(
                             // placeholder tile it has nothing to sit behind, so
                             // it just reads as a second, darker square ringing
                             // the first. Only cast it once there's actually art.
-                            .shadow(
-                                if (artLoaded) lerp(14.dp, 6.dp, p) else 0.dp,
-                                RoundedCornerShape(lerp(10.dp, 7.dp, p)),
-                            )
-                            .clip(RoundedCornerShape(lerp(10.dp, 7.dp, p)))
-                            .background(
-                                if (preserveSleeveArtworkShape) Color.Transparent
-                                else Color.Black.copy(alpha = 0.18f),
+                            .then(
+                                if (useReChordArtwork) Modifier else Modifier
+                                    .shadow(
+                                        if (artLoaded) lerp(14.dp, 6.dp, p) else 0.dp,
+                                        RoundedCornerShape(lerp(10.dp, 7.dp, p)),
+                                    )
+                                    .clip(RoundedCornerShape(lerp(10.dp, 7.dp, p)))
+                                    .background(
+                                        if (preserveSleeveArtworkShape) Color.Transparent
+                                        else Color.Black.copy(alpha = 0.18f),
+                                    ),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         val skinArtworkModifier = Modifier
                             .align(Alignment.Center)
-                            .then(nowPlayingSkinArtworkBounds(nowPlayingSkin))
-                        NowPlayingSkinArtwork(
-                            skin = nowPlayingSkin,
-                            isPlaying = isPlaying,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                            .fillMaxSize()
+                        if (useReChordArtwork) {
+                            NowPlayingSkinArtwork(
+                                skin = nowPlayingSkin,
+                                song = song,
+                                artwork = artRequest,
+                                trackKey = song.videoId,
+                                palette = artworkPalette.accent,
+                                shown = { shown },
+                                durationMs = effectiveDurationMs,
+                                isPlaying = isPlaying,
+                                onScrub = onSeekFraction,
+                                onFinish = {},
+                                onCancel = {},
+                                onArtworkState = onArtworkState,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
                         if (!artLoaded && !canvasRendered) {
                             Icon(
                                 imageVector = BitChordIcons.MusicNote,
@@ -3629,43 +3680,7 @@ fun NowPlayingScreen(
                             // Video thumbnails are 16:9; letterboxing them inside
                             // the square sleeve looks like a broken frame.
                             contentScale = sleeveContentScale,
-                            onState = { state ->
-                                artLoaded = state is AsyncImagePainter.State.Success
-                                if (state is AsyncImagePainter.State.Success) {
-                                    val image = state.result.image
-                                    val blurCacheKey = requestedArtUrl
-                                    if (blurCacheKey != null && fullBleedArtworkBottomBlurStrengthDp > 0) {
-                                        cacheHeroBlurBitmap(blurCacheKey, image.toBitmap()) { bitmap ->
-                                            if (currentRequestedArtUrl == blurCacheKey) {
-                                                heroBlurImage = bitmap.asImageBitmap()
-                                            }
-                                        }
-                                    }
-                                    val aspectRatio = image.width.toFloat() / image.height.coerceAtLeast(1)
-                                    if (aspectRatio.isFinite() && aspectRatio in 0.25f..4f) {
-                                        loadedArtworkAspectRatio = aspectRatio
-                                    }
-                                }
-                                // Only the failure is latched, and only upwards:
-                                // the retry that clears it is [artFailed]'s own
-                                // effect, and clearing it from a Loading state
-                                // here would cancel that effect's wait every time
-                                // the painter passed back through Loading.
-                                if (state is AsyncImagePainter.State.Error) {
-                                    if (localPreviewArtUrl != null && !fullLocalArtworkAllowed) {
-                                        // If the platform thumbnail is unavailable,
-                                        // still try the exact embedded cover before
-                                        // falling back to any remote metadata URL.
-                                        fullLocalArtworkAllowed = true
-                                        artFailed = false
-                                    } else if (!useRemoteArtworkFallback && remoteArtFallbackUrl != null) {
-                                        useRemoteArtworkFallback = true
-                                        artFailed = false
-                                    } else {
-                                        artFailed = true
-                                    }
-                                }
-                            },
+                            onState = onArtworkState,
                             // TextureView-backed canvas frames can arrive
                             // before Coil has decoded the sleeve. Alpha alone
                             // doesn't hide this layer for that window: a
@@ -3683,6 +3698,7 @@ fun NowPlayingScreen(
                             modifier = skinArtworkModifier
                                 .drawWithContent { if (artLoaded || !canvasRendered) drawContent() },
                         )
+                        }
 
                         if (song.isVideo && p < 0.5f && !queueOpen && !lyricsOpen) {
                             AndroidMusicVideo(song, Modifier.fillMaxSize(), priority = 2)
