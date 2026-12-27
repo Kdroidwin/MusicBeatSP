@@ -5545,6 +5545,8 @@ fun SettingsScreen(
     val listenBrainzEnabled by AppSettings.listenBrainzEnabled.collectAsStateWithLifecycle()
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
     val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
+    val discordToken by AppSettings.discordToken.collectAsStateWithLifecycle()
+    val discordUsername by AppSettings.discordUsername.collectAsStateWithLifecycle()
     val resonanceEnabled by AppSettings.resonanceEnabled.collectAsStateWithLifecycle()
     val resonanceServer by AppSettings.resonanceServer.collectAsStateWithLifecycle()
     val resonanceUsername by AppSettings.resonanceUsername.collectAsStateWithLifecycle()
@@ -5828,6 +5830,7 @@ fun SettingsScreen(
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     var showResonanceLoginDialog by remember { mutableStateOf(false) }
+    var showDiscordAccountDialog by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
     val settingsScope = rememberCoroutineScope()
     val startPlamoModelDownload: () -> Unit = {
@@ -6231,7 +6234,26 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.rich_presence_footer),
                 keywords = listOf("Discord", "rich presence", "RPC", "current track", "Discord", "プレゼンス", "再生中", "曲名"),
                 checked = discordRpcEnabled,
-                activate = { AppSettings.setDiscordRpcEnabled(!discordRpcEnabled) },
+                activate = {
+                    if (!discordRpcEnabled && discordToken.isBlank()) {
+                        showDiscordAccountDialog = true
+                    } else {
+                        AppSettings.setDiscordRpcEnabled(!discordRpcEnabled)
+                    }
+                },
+            ),
+            SettingsSearchEntry(
+                title = stringResource(R.string.discord_account),
+                subtitle = if (discordToken.isBlank()) {
+                    stringResource(R.string.tap_to_sign_in_discord)
+                } else if (discordUsername.isNotBlank()) {
+                    discordUsername
+                } else {
+                    stringResource(R.string.connected)
+                },
+                keywords = listOf("Discord", "account", "register", "sign in", "login", "token", "アカウント", "登録", "ログイン", "連携"),
+                valueLabel = stringResource(if (discordToken.isBlank()) R.string.not_connected else R.string.connected),
+                activate = { showDiscordAccountDialog = true },
             ),
             SettingsSearchEntry(
                 title = stringResource(R.string.lastfm_now_playing),
@@ -7380,10 +7402,30 @@ fun SettingsScreen(
                 trailing = {
                     Switch(
                         checked = discordRpcEnabled,
-                        onCheckedChange = AppSettings::setDiscordRpcEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && discordToken.isBlank()) showDiscordAccountDialog = true
+                            else AppSettings.setDiscordRpcEnabled(enabled)
+                        },
                     )
                 },
-                onClick = { AppSettings.setDiscordRpcEnabled(!discordRpcEnabled) },
+                onClick = {
+                    if (discordToken.isBlank()) showDiscordAccountDialog = true
+                    else AppSettings.setDiscordRpcEnabled(!discordRpcEnabled)
+                },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Person,
+                title = stringResource(R.string.discord_account),
+                subtitle = if (discordToken.isBlank()) {
+                    stringResource(R.string.tap_to_sign_in_discord)
+                } else if (discordUsername.isNotBlank()) {
+                    discordUsername
+                } else {
+                    stringResource(R.string.connected)
+                },
+                value = stringResource(if (discordToken.isBlank()) R.string.not_connected else R.string.connected),
+                onClick = { showDiscordAccountDialog = true },
             )
         }
 
@@ -12114,6 +12156,58 @@ fun SettingsScreen(
                         enabled = !resonanceLoading,
                         onClick = { showResonanceLoginDialog = false },
                     ) { Text(stringResource(R.string.cancel)) }
+                }
+            },
+        )
+    }
+
+    if (showDiscordAccountDialog) {
+        var tokenInput by remember(discordToken) { mutableStateOf(discordToken) }
+        AlertDialog(
+            onDismissRequest = { showDiscordAccountDialog = false },
+            title = { Text(stringResource(R.string.discord_account)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.discord_token_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        label = { Text(stringResource(R.string.discord_token)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = tokenInput.isNotBlank(),
+                    onClick = {
+                        AppSettings.setDiscordToken(tokenInput.trim())
+                        AppSettings.setDiscordRpcEnabled(true)
+                        showDiscordAccountDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (discordToken.isNotBlank()) {
+                        TextButton(onClick = {
+                            AppSettings.clearDiscordAccount()
+                            AppSettings.setDiscordRpcEnabled(false)
+                            showDiscordAccountDialog = false
+                        }) {
+                            Text(stringResource(R.string.disconnect))
+                        }
+                    }
+                    TextButton(onClick = { showDiscordAccountDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             },
         )
