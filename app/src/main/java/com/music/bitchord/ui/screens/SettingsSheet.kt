@@ -3407,6 +3407,7 @@ fun SettingsScreen(
 
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
     val downloadStorageMode by AppSettings.downloadStorageMode.collectAsStateWithLifecycle()
+    val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val downloadDestinationTreeUri by AppSettings.downloadDestinationTreeUri.collectAsStateWithLifecycle()
     val downloadDestinationFolderAvailable = remember(context, downloadDestinationTreeUri) {
         val selected = downloadDestinationTreeUri?.let { runCatching { Uri.parse(it) }.getOrNull() }
@@ -5286,6 +5287,13 @@ fun SettingsScreen(
         settingsSearchExtras.playerVolumeBarVerticalOffsetEntries +
         listOf(settingsSearchExtras.expandArtworkWhenVolumeBarHidden) +
         settingsSearchExtras.playlistDisplayEntries + listOf(
+        SettingsSearchEntry(
+            title = context.getString(R.string.download_wifi_only),
+            subtitle = "",
+            keywords = listOf("download", "Wi-Fi", "WiFi", "mobile data", "cellular", "ダウンロード", "モバイルデータ"),
+            checked = wifiOnlyDownloads,
+            activate = { AppSettings.setWifiOnlyDownloads(!wifiOnlyDownloads) },
+        ),
         SettingsSearchEntry(
             title = context.getString(R.string.download_storage_mode),
             subtitle = context.getString(R.string.download_storage_mode_subtitle),
@@ -10478,6 +10486,18 @@ fun SettingsScreen(
                 )
                 RowDivider()
             }
+            SettingsRow(
+                icon = Icons.Rounded.FileDownload,
+                title = stringResource(R.string.download_wifi_only),
+                trailing = {
+                    Switch(
+                        checked = wifiOnlyDownloads,
+                        onCheckedChange = AppSettings::setWifiOnlyDownloads,
+                    )
+                },
+                onClick = { AppSettings.setWifiOnlyDownloads(!wifiOnlyDownloads) },
+            )
+            RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.FileDownload,
                 title = stringResource(R.string.download_storage_mode),
