@@ -13,6 +13,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -290,6 +292,30 @@ private object LocalLibraryGenreCache {
         entries.put(sourceKey, groups.mapValues { (_, songs) -> songs.map(Song::videoId) })
     }
 }
+
+/** Keeps collection rows ready when their top-level tab is recreated. */
+private object LocalCollectionEntryCache {
+    private val artists = LruCache<String, List<ArtistEntry>>(6)
+    private val albums = LruCache<String, List<AlbumEntry>>(6)
+
+    fun artists(key: String): List<ArtistEntry>? = artists.get(key)
+    fun putArtists(key: String, value: List<ArtistEntry>) = artists.put(key, value)
+    fun albums(key: String): List<AlbumEntry>? = albums.get(key)
+    fun putAlbums(key: String, value: List<AlbumEntry>) = albums.put(key, value)
+}
+
+private fun localCollectionEntryCacheKey(kind: String, songs: List<Song>, vararg parts: Any?): String =
+    buildString {
+        append(kind)
+        append(':')
+        append(songs.size)
+        append(':')
+        append(songs.hashCode())
+        parts.forEach { part ->
+            append(':')
+            append(part)
+        }
+    }
 
 private fun shuffleAlbumGroupsKeepTrackOrder(songs: List<Song>): List<Song> {
     val indexed = songs.withIndex()
@@ -831,6 +857,100 @@ fun LocalMusicScreen(
     }
     val sortedSongs by produceState(songs, songs, sortOrder, playStatsSnapshot) {
         value = withContext(Dispatchers.Default) { songs.sortedForLibrary(sortOrder, playStatsSnapshot) }
+    }
+    // Prepare the adjacent collection tabs off the UI thread while the Songs
+    // tab is already open. Their produceState initial value can then come from
+    // this snapshot instead of briefly mounting an empty list on every visit.
+    LaunchedEffect(
+        initialTab,
+        songs,
+        sortedSongs,
+        collections,
+        sortOrder,
+        artistSort,
+        artistManualOrder,
+        albumSort,
+        albumManualOrder,
+        playStatsRevision,
+        playStatsSnapshot,
+        artistSlashSeparators,
+        artistSlashSeparatorExceptions,
+        isDownloads,
+    ) {
+        if (initialTab != LOCAL_TAB_SONGS) return@LaunchedEffect
+        val artistKey = localCollectionEntryCacheKey(
+            "artists:$isDownloads",
+            songs,
+            sortOrder,
+            artistSort,
+            artistManualOrder.hashCode(),
+            playStatsRevision,
+            playStatsSnapshot.hashCode(),
+            context.getString(R.string.unknown_artist),
+            artistSlashSeparators.hashCode(),
+            artistSlashSeparatorExceptions.hashCode(),
+        )
+        val albumArtistKey = localCollectionEntryCacheKey(
+            "album-artists:$isDownloads",
+            songs,
+            sortOrder,
+            artistSort,
+            albumArtistManualOrder.hashCode(),
+            playStatsRevision,
+            playStatsSnapshot.hashCode(),
+        )
+        val albumKey = localCollectionEntryCacheKey(
+            "albums:$isDownloads",
+            songs,
+            sortOrder,
+            System.identityHashCode(collections),
+            albumSort,
+            albumManualOrder.hashCode(),
+            playStatsRevision,
+            playStatsSnapshot.hashCode(),
+        )
+        withContext(Dispatchers.Default) {
+            if (LocalCollectionEntryCache.artists(artistKey) == null) {
+                val grouped = ArtistSplitter.groupSongsByArtist(
+                    sortedSongs,
+                    context.getString(R.string.unknown_artist),
+                    artistSlashSeparators,
+                )
+                LocalCollectionEntryCache.putArtists(
+                    artistKey,
+                    sortArtistEntries(grouped, artistSort, artistManualOrder, playStatsSnapshot),
+                )
+            }
+            if (LocalCollectionEntryCache.artists(albumArtistKey) == null) {
+                val grouped = sortedSongs
+                    .filter { !it.albumArtist.isNullOrBlank() }
+                    .groupBy { it.albumArtist!!.trim().lowercase(Locale.ROOT) }
+                    .map { (_, tracks) ->
+                        val displayName = tracks.first().albumArtist!!.trim()
+                        ArtistEntry(
+                            name = displayName,
+                            songs = tracks,
+                            thumbnailUrl = tracks.firstNotNullOfOrNull { it.thumbnailUrl },
+                            key = "album-artist:${displayName.lowercase(Locale.ROOT)}",
+                        )
+                    }
+                LocalCollectionEntryCache.putArtists(
+                    albumArtistKey,
+                    sortArtistEntries(grouped, artistSort, albumArtistManualOrder, playStatsSnapshot),
+                )
+            }
+            if (LocalCollectionEntryCache.albums(albumKey) == null) {
+                LocalCollectionEntryCache.putAlbums(
+                    albumKey,
+                    sortAlbumEntries(
+                        albumEntries(sortedSongs, collections),
+                        albumSort,
+                        albumManualOrder,
+                        playStatsSnapshot,
+                    ),
+                )
+            }
+        }
     }
     var smartPlaylistSongs by remember { mutableStateOf<Map<String, List<Song>>>(emptyMap()) }
     val smartPlaylistTrackCounts = remember(smartPlaylistSongs) {
@@ -1505,7 +1625,9 @@ fun LocalMusicScreen(
             AnimatedContent(
                 targetState = if (inDrillDown) "drill" else "tab:$selectedTab",
                 transitionSpec = {
-                    if (targetState == "drill") {
+                    if (initialState.startsWith("tab:") && targetState.startsWith("tab:")) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else if (targetState == "drill") {
                         (slideInHorizontally { it } + fadeIn()) togetherWith
                             (slideOutHorizontally { -it / 3 } + fadeOut())
                     } else {
@@ -1831,8 +1953,35 @@ fun LocalMusicScreen(
 
                 key == "tab:$LOCAL_TAB_ARTISTS" -> {
                     val unknownArtistStr = stringResource(R.string.unknown_artist)
+                    val artistCacheKey = remember(
+                        songs,
+                        sortOrder,
+                        artistSort,
+                        artistManualOrder,
+                        playStatsRevision,
+                        playStatsSnapshot,
+                        artistSlashSeparators,
+                        artistSlashSeparatorExceptions,
+                        isDownloads,
+                    ) {
+                        localCollectionEntryCacheKey(
+                            "artists:$isDownloads",
+                            songs,
+                            sortOrder,
+                            artistSort,
+                            artistManualOrder.hashCode(),
+                            playStatsRevision,
+                            playStatsSnapshot.hashCode(),
+                            unknownArtistStr,
+                            artistSlashSeparators.hashCode(),
+                            artistSlashSeparatorExceptions.hashCode(),
+                        )
+                    }
+                    val cachedArtists = remember(artistCacheKey) {
+                        LocalCollectionEntryCache.artists(artistCacheKey)
+                    }
                     val artists by produceState(
-                        initialValue = emptyList<ArtistEntry>(),
+                        initialValue = cachedArtists ?: emptyList(),
                         sortedSongs,
                         unknownArtistStr,
                         artistSort,
@@ -1840,8 +1989,13 @@ fun LocalMusicScreen(
                         playStatsSnapshot,
                         artistSlashSeparators,
                         artistSlashSeparatorExceptions,
+                        artistCacheKey,
                     ) {
-                        value = withContext(Dispatchers.Default) {
+                        if (cachedArtists != null) {
+                            value = cachedArtists
+                            return@produceState
+                        }
+                        val entries = withContext(Dispatchers.Default) {
                             val grouped = ArtistSplitter.groupSongsByArtist(
                                 sortedSongs,
                                 unknownArtistStr,
@@ -1849,6 +2003,8 @@ fun LocalMusicScreen(
                             )
                             sortArtistEntries(grouped, artistSort, artistManualOrder, playStatsSnapshot)
                         }
+                        value = entries
+                        LocalCollectionEntryCache.putArtists(artistCacheKey, entries)
                     }
                     val visibleArtists = remember(artists, quickSearchActive, quickSearchQuery, hideLocalQuickSearch) {
                         val query = quickSearchQuery.trim()
@@ -1902,8 +2058,41 @@ fun LocalMusicScreen(
                 }
 
                 key == "tab:$LOCAL_TAB_ALBUM_ARTISTS" -> {
-                    val albumArtists by produceState(emptyList<ArtistEntry>(), sortedSongs, artistSort, albumArtistManualOrder, playStatsSnapshot) {
-                        value = withContext(Dispatchers.Default) {
+                    val albumArtistCacheKey = remember(
+                        songs,
+                        sortOrder,
+                        artistSort,
+                        albumArtistManualOrder,
+                        playStatsRevision,
+                        playStatsSnapshot,
+                        isDownloads,
+                    ) {
+                        localCollectionEntryCacheKey(
+                            "album-artists:$isDownloads",
+                            songs,
+                            sortOrder,
+                            artistSort,
+                            albumArtistManualOrder.hashCode(),
+                            playStatsRevision,
+                            playStatsSnapshot.hashCode(),
+                        )
+                    }
+                    val cachedAlbumArtists = remember(albumArtistCacheKey) {
+                        LocalCollectionEntryCache.artists(albumArtistCacheKey)
+                    }
+                    val albumArtists by produceState(
+                        cachedAlbumArtists ?: emptyList(),
+                        sortedSongs,
+                        artistSort,
+                        albumArtistManualOrder,
+                        playStatsSnapshot,
+                        albumArtistCacheKey,
+                    ) {
+                        if (cachedAlbumArtists != null) {
+                            value = cachedAlbumArtists
+                            return@produceState
+                        }
+                        val entries = withContext(Dispatchers.Default) {
                             val grouped = sortedSongs
                                 .filter { !it.albumArtist.isNullOrBlank() }
                                 .groupBy { it.albumArtist!!.trim().lowercase(Locale.ROOT) }
@@ -1918,6 +2107,8 @@ fun LocalMusicScreen(
                                 }
                             sortArtistEntries(grouped, artistSort, albumArtistManualOrder, playStatsSnapshot)
                         }
+                        value = entries
+                        LocalCollectionEntryCache.putArtists(albumArtistCacheKey, entries)
                     }
                     val visibleAlbumArtists = remember(albumArtists, quickSearchActive, quickSearchQuery, hideLocalQuickSearch) {
                         val query = quickSearchQuery.trim()
@@ -1965,10 +2156,48 @@ fun LocalMusicScreen(
                 }
 
                 key == "tab:$LOCAL_TAB_ALBUMS" -> {
-                    val allAlbums by produceState(emptyList<AlbumEntry>(), sortedSongs, collections, albumSort, albumManualOrder, playStatsSnapshot) {
-                        value = withContext(Dispatchers.Default) {
+                    val albumCacheKey = remember(
+                        songs,
+                        sortOrder,
+                        collections,
+                        albumSort,
+                        albumManualOrder,
+                        playStatsRevision,
+                        playStatsSnapshot,
+                        isDownloads,
+                    ) {
+                        localCollectionEntryCacheKey(
+                            "albums:$isDownloads",
+                            songs,
+                            sortOrder,
+                            System.identityHashCode(collections),
+                            albumSort,
+                            albumManualOrder.hashCode(),
+                            playStatsRevision,
+                            playStatsSnapshot.hashCode(),
+                        )
+                    }
+                    val cachedAlbums = remember(albumCacheKey) {
+                        LocalCollectionEntryCache.albums(albumCacheKey)
+                    }
+                    val allAlbums by produceState(
+                        cachedAlbums ?: emptyList(),
+                        sortedSongs,
+                        collections,
+                        albumSort,
+                        albumManualOrder,
+                        playStatsSnapshot,
+                        albumCacheKey,
+                    ) {
+                        if (cachedAlbums != null) {
+                            value = cachedAlbums
+                            return@produceState
+                        }
+                        val entries = withContext(Dispatchers.Default) {
                             sortAlbumEntries(albumEntries(sortedSongs, collections), albumSort, albumManualOrder, playStatsSnapshot)
                         }
+                        value = entries
+                        LocalCollectionEntryCache.putAlbums(albumCacheKey, entries)
                     }
                     val albums = remember(allAlbums, quickSearchActive, quickSearchQuery, hideLocalQuickSearch) {
                         val query = quickSearchQuery.trim()
