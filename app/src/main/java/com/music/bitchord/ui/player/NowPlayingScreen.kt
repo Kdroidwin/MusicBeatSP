@@ -5804,6 +5804,7 @@ internal fun LyricsPanel(
     var browsing by remember { mutableStateOf(false) }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
+    val lyricsBlurStrength by AppSettings.lyricsBlurStrength.collectAsStateWithLifecycle()
     val hideLyricsGapNote by AppSettings.hideLyricsGapNote.collectAsStateWithLifecycle()
     val hideLyricsUnavailableLabel by AppSettings.hideLyricsUnavailableLabel.collectAsStateWithLifecycle()
     val karaokeCenterCancellationEnabled by AppSettings.karaokeCenterCancellationEnabled.collectAsStateWithLifecycle()
@@ -6027,7 +6028,9 @@ internal fun LyricsPanel(
             val blur by animateDpAsState(
                 targetValue = when {
                     !isSynced || reduceDynamicBlur || !lyricsBlur || browsing || isActive -> 0.dp
-                    else -> (distance * 1.6f).coerceAtMost(7f).dp
+                    else -> (distance * 1.6f * lyricsBlurStrength)
+                        .coerceAtMost(7f * lyricsBlurStrength)
+                        .dp
                 },
                 label = "lyricBlur",
             )

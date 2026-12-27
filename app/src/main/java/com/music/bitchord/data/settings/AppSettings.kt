@@ -1262,6 +1262,8 @@ object AppSettings {
 
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
+    /** Strength of the unfocused-lyrics blur. 1f preserves the existing appearance. */
+    val lyricsBlurStrength = MutableStateFlow(1f)
 
     /** When enabled, lyrics embedded in the audio tags take precedence over sidecar/downloaded LRC. */
     val preferEmbeddedLocalLyrics = MutableStateFlow(false)
@@ -2611,6 +2613,7 @@ object AppSettings {
             prefs.getInt(KEY_FOLDER_ARTWORK_FALLBACK_MODE, FolderArtworkFallbackMode.DISABLED.persistedValue),
         ) ?: FolderArtworkFallbackMode.DISABLED
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
+        lyricsBlurStrength.value = prefs.getFloat(KEY_LYRICS_BLUR_STRENGTH, 1f).coerceIn(0.25f, 2f)
         preferEmbeddedLocalLyrics.value = prefs.getBoolean(KEY_PREFER_EMBEDDED_LOCAL_LYRICS, false)
         removeNeteaseLyricCredits.value = prefs.getBoolean(KEY_REMOVE_NETEASE_LYRIC_CREDITS, true)
         keepJapaneseNeteaseLyricLines.value = prefs.getBoolean(KEY_KEEP_JAPANESE_NETEASE_LYRIC_LINES, true)
@@ -5125,6 +5128,12 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
     }
 
+    fun setLyricsBlurStrength(value: Float) {
+        val normalized = value.coerceIn(0.25f, 2f)
+        lyricsBlurStrength.value = normalized
+        prefs.edit().putFloat(KEY_LYRICS_BLUR_STRENGTH, normalized).apply()
+    }
+
     fun setPreferEmbeddedLocalLyrics(value: Boolean) {
         preferEmbeddedLocalLyrics.value = value
         prefs.edit().putBoolean(KEY_PREFER_EMBEDDED_LOCAL_LYRICS, value).apply()
@@ -7523,6 +7532,7 @@ object AppSettings {
     private const val KEY_PLAYLIST_REFRESH_INDICATOR_STYLE = "playlist_refresh_indicator_style"
     private const val KEY_FOLDER_ARTWORK_FALLBACK_MODE = "folder_artwork_fallback_mode"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
+    private const val KEY_LYRICS_BLUR_STRENGTH = "lyrics_blur_strength"
     private const val KEY_PREFER_EMBEDDED_LOCAL_LYRICS = "prefer_embedded_local_lyrics"
     private const val KEY_REMOVE_NETEASE_LYRIC_CREDITS = "remove_netease_lyric_credits"
     private const val KEY_KEEP_JAPANESE_NETEASE_LYRIC_LINES = "keep_japanese_netease_lyric_lines"

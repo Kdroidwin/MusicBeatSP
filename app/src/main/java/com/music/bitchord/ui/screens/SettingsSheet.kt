@@ -3593,6 +3593,7 @@ fun SettingsScreen(
     val widgetBackgroundOpacity by AppSettings.widgetBackgroundOpacity.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
+    val lyricsBlurStrength by AppSettings.lyricsBlurStrength.collectAsStateWithLifecycle()
     val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
     val lyricsTextAlignment by AppSettings.lyricsTextAlignment.collectAsStateWithLifecycle()
     val showLyricsFurigana by AppSettings.showLyricsFurigana.collectAsStateWithLifecycle()
@@ -4562,6 +4563,17 @@ fun SettingsScreen(
         SettingsSearchEntry(context.getString(R.string.lyrics_sync_five_second_seek), context.getString(R.string.lyrics_sync_five_second_seek_subtitle), listOf("lyrics", "歌詞", "同期", "5 seconds", "5秒", "skip", "スキップ"), lyricsSyncFiveSecondSeek) { AppSettings.setLyricsSyncFiveSecondSeek(!lyricsSyncFiveSecondSeek) },
         settingsSearchExtras.autoShowLyrics,
         SettingsSearchEntry(context.getString(R.string.blur_unfocused_lyrics), context.getString(R.string.blur_unfocused_lyrics_subtitle), listOf("lyrics", "歌詞", "blur", "ぼかし"), lyricsBlur) { AppSettings.setLyricsBlur(!lyricsBlur) },
+        SettingsSearchEntry(
+            title = context.getString(R.string.lyrics_blur_strength),
+            subtitle = context.getString(R.string.lyrics_blur_strength_subtitle),
+            keywords = listOf("lyrics", "歌詞", "blur", "ぼかし", "強さ"),
+            valueLabel = context.getString(R.string.lyrics_blur_strength_value, (lyricsBlurStrength * 100).roundToInt()),
+            sliderValue = lyricsBlurStrength,
+            sliderValueRange = 0.25f..2f,
+            sliderSteps = 6,
+            onSliderValueChange = AppSettings::setLyricsBlurStrength,
+            activate = {},
+        ),
         SettingsSearchEntry(context.getString(R.string.auto_embed_lyrics), context.getString(R.string.auto_embed_lyrics_subtitle), listOf("lyrics", "歌詞", "embed", "埋め込み"), autoEmbedLyrics) { AppSettings.setAutoEmbedLyrics(!autoEmbedLyrics) },
         SettingsSearchEntry(
             context.getString(R.string.lyrics_extensions_enabled),
@@ -9901,6 +9913,24 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
                 )
+                if (lyricsBlur) {
+                    SettingsRow(
+                        icon = Icons.Rounded.BlurOn,
+                        title = stringResource(R.string.lyrics_blur_strength),
+                        subtitle = stringResource(R.string.lyrics_blur_strength_subtitle),
+                        value = stringResource(
+                            R.string.lyrics_blur_strength_value,
+                            (lyricsBlurStrength * 100).roundToInt(),
+                        ),
+                    )
+                    Slider(
+                        value = lyricsBlurStrength,
+                        onValueChange = AppSettings::setLyricsBlurStrength,
+                        valueRange = 0.25f..2f,
+                        steps = 6,
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
                 RowDivider()
                 SettingsRow(
                     icon = Icons.Rounded.FileDownload,

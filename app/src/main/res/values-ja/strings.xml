@@ -2960,4 +2960,7 @@
     <string name="connect_download_pc_subtitle">GitHubで無料配布されています</string>
     <string name="connect_pc_section">接続中のPC</string>
     <string name="connect_no_online_pcs">現在接続中のペアリング済みPCはありません。</string>
+    <string name="lyrics_blur_strength">歌詞のぼかしの強さ</string>
+    <string name="lyrics_blur_strength_subtitle">現在行以外の歌詞をどれくらいぼかすか</string>
+    <string name="lyrics_blur_strength_value">%1$d%%</string>
 </resources>

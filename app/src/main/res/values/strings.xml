@@ -2987,4 +2987,7 @@
     <string name="connect_download_pc_subtitle">The desktop app, free on GitHub</string>
     <string name="connect_pc_section">Connected PCs</string>
     <string name="connect_no_online_pcs">No paired PC is connected right now.</string>
+    <string name="lyrics_blur_strength">Lyrics blur strength</string>
+    <string name="lyrics_blur_strength_subtitle">How much lines other than the current one are blurred</string>
+    <string name="lyrics_blur_strength_value">%1$d%%</string>
 </resources>
