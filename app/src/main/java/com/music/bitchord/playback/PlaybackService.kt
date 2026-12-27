@@ -934,14 +934,11 @@ class PlaybackService : MediaLibraryService() {
             } else {
                 updateCurrentLocalPlayStats(isPlaying = false, song = exoPlayer.currentMediaItem?.toSong())
             }
-            // Nothing to read ahead for while paused, and a pause is often
-            // the last thing that happens before the process goes idle.
-            if (isPlaying) {
-                prefetchAround(exoPlayer)
-            } else {
-                AudioCache.cancel()
-                PlaybackArtworkPrefetcher.cancel()
-            }
+            // Keep the next item warm while paused too. `prefetchAround`
+            // starts audio read-ahead only after this item is ready (or already
+            // audible), so preparing the next item cannot delay this one's
+            // first buffer.
+            prefetchAround(exoPlayer)
             if (isPlaying) lookForBetterCopy(exoPlayer)
             savePlaybackState(exoPlayer)
             // Not strictly needed for the glyph — onPlayWhenReadyChanged has
@@ -1248,6 +1245,11 @@ class PlaybackService : MediaLibraryService() {
                 }
                 return
             }
+            if (state == Player.STATE_READY && !exoPlayer.playWhenReady) {
+                // A queue can be prepared while paused, with no subsequent
+                // `isPlaying` transition to start the next-item warm-up.
+                prefetchAround(exoPlayer)
+            }
             // A wedged AudioTrack can alternate READY and BUFFERING despite
             // data already being decoded. Recover only after repeated,
             // position-stationary flips; never seek while crossfade audio is
@@ -1362,7 +1364,7 @@ class PlaybackService : MediaLibraryService() {
                 externalPreviewReturnState = null
             }
             speakers.onLocalQueueChanged()
-            if (exoPlayer.isPlaying) prefetchAround(exoPlayer)
+            prefetchAround(exoPlayer)
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
                 saveQueueSnapshot(exoPlayer)
                 mediaSession?.setCustomLayout(notificationButtons())
@@ -5192,9 +5194,15 @@ class PlaybackService : MediaLibraryService() {
         }
         PlaybackArtworkPrefetcher.prefetch(
             context = this,
-            nextSong = nextArtwork?.takeIf { player.isPlaying },
+            nextSong = nextArtwork,
         )
-        AudioCache.prefetchQueue(upcoming)
+        val currentTrackReadyForReadAhead = player.isPlaying ||
+            (!player.playWhenReady && player.playbackState == Player.STATE_READY)
+        if (currentTrackReadyForReadAhead) {
+            AudioCache.prefetchQueue(upcoming)
+        } else {
+            AudioCache.cancel()
+        }
     }
 
     /**

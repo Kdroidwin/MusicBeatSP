@@ -122,16 +122,6 @@ object AudioCache {
      */
     private const val RENDITION_KEYS_TTL_MS = 5_000L
 
-    /**
-     * Grace period before reading ahead. The seconds just after a track starts
-     * are when the player is filling its own buffer and the listener is waiting
-     * on sound; read-ahead competing for bandwidth there would trade the gap
-     * between songs for a gap at the start of one. It also collapses a burst of
-     * skips into a single fetch of wherever the listener lands, and leaves the
-     * player's opening burst holding the cache entry alone — see [fetchWhole].
-     */
-    private const val PREFETCH_DELAY_MS = 8_000L
-
     /** How long to leave the player alone with an entry before trying again. */
     private const val RETRY_DELAY_MS = 5_000L
 
@@ -157,6 +147,9 @@ object AudioCache {
      * extraction gate, which serialises what is left of that.
      */
     private const val QUEUE_LOOKAHEAD = 1
+
+    /** Only canonical YouTube ids can be resolved by this cache's stream path. */
+    private val youtubeVideoIdPattern = Regex("[A-Za-z0-9_-]{11}")
 
     /** Spacing between queued resolves, so warming the queue never competes with the track actually playing. */
     private const val QUEUE_RESOLVE_STAGGER_MS = 500L
@@ -496,7 +489,9 @@ object AudioCache {
         // read-ahead for those is a separate job, and their servers are
         // typically a good deal closer than googlevideo anyway.
         //
-        val videoIds = mediaIds.filter { SourceRegistry.parseTrackKey(it) == null }
+        val videoIds = mediaIds
+            .filter(youtubeVideoIdPattern::matches)
+            .filter { SourceRegistry.parseTrackKey(it) == null }
             // A track already on disk needs no reading ahead, and read-ahead
             // speaks only to googlevideo: warming one would spend mobile data
             // fetching a second copy of a file the listener deliberately saved,
@@ -564,7 +559,6 @@ object AudioCache {
                 val cacheBytes = (!substitutable || warmed != null) && !pinnedToYouTube
                 if (cacheBytes) {
                     launch(TrackLog.about(next)) {
-                        delay(PREFETCH_DELAY_MS)
                         fetch(next, 0, PRELOAD_BYTES)
                         fetchWhole(next)
                     }
@@ -576,7 +570,6 @@ object AudioCache {
                 // unwanted YouTube copy when a preferred source is available.
                 if (AppSettings.youtubeMusicNetworkAllowed) {
                     launch {
-                        delay(PREFETCH_DELAY_MS)
                         val idsToWarm = videoIds.take(QUEUE_LOOKAHEAD + 1)
                             .let { if (cacheBytes) it.drop(1) else it }
                         for (id in idsToWarm) {
@@ -613,11 +606,7 @@ object AudioCache {
      */
     data class Upcoming(val mediaId: String, val target: TrackMatcher.Target)
 
-    /**
-     * Nothing to read ahead for once playback stops. The queue is cleared with
-     * the job, so resuming starts the fetch again rather than being mistaken
-     * for one already in hand.
-     */
+    /** Cancels read-ahead after the queue changes or no current item is ready. */
     fun cancel() {
         pendingQueue = emptyList()
         job?.cancel()

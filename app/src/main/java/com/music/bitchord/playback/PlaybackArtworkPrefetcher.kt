@@ -15,13 +15,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Warms upcoming artwork without competing with the current track's first audio buffer. */
+/** Warms the next track's artwork as soon as the current queue item is known. */
 internal object PlaybackArtworkPrefetcher {
 
-    private const val PREFETCH_DELAY_MS = 1_500L
     private const val SAME_ARTWORK_COOLDOWN_MS = 30_000L
 
     private val lock = Any()
@@ -84,10 +82,6 @@ internal object PlaybackArtworkPrefetcher {
                 val completedUrls = mutableListOf<Candidate>()
                 try {
                     eligible.forEach { candidate ->
-                        // Local next-track covers can be warmed while the current
-                        // track is playing. Keep the delay for remote sources too,
-                        // where artwork work can compete with the audio stream.
-                        if (!candidate.localAudio) delay(PREFETCH_DELAY_MS)
                         if (AppSettings.offlineMode.value && candidate.url.isRemote()) return@forEach
 
                         val request = ImageRequest.Builder(appContext)
@@ -95,6 +89,7 @@ internal object PlaybackArtworkPrefetcher {
                             // Match NowPlayingScreen's request so its first draw can
                             // reuse this memory-cache entry instead of fetching again.
                             .size(PLAYER_ART_PX)
+                            .memoryCacheKey(candidate.url)
                             .build()
                         SingletonImageLoader.get(appContext).execute(request)
                         completedUrls += candidate
