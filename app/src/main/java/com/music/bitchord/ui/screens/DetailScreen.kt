@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -97,6 +99,9 @@ import com.music.bitchord.feature.artistimage.data.ArtistArtworkStore
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
 import com.music.bitchord.ui.components.SongRow
+import com.music.bitchord.ui.components.LocalAppBackdrop
+import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
+import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.ui.components.liquidGlass
 import com.music.bitchord.ui.theme.ArtworkPalette
@@ -257,6 +262,13 @@ fun DetailScreen(
     }
     val palette = rememberArtworkPalette(imageUrl = heroUrl)
     val wash = palette.wash
+    val drawHero: ContentDrawScope.() -> Unit = remember(wash) {
+        {
+            drawRect(wash)
+            drawContent()
+        }
+    }
+    val heroBackdrop = rememberLayerBackdrop(onDraw = drawHero)
     val albumItems = remember(page.sections) {
         page.sections.asSequence()
             .filter { shelf ->
@@ -278,13 +290,14 @@ fun DetailScreen(
             elevated = palette.elevated,
             artHeight = artHeight,
             listState = listState,
-            modifier = Modifier.matchParentSize(),
+            modifier = Modifier.matchParentSize().layerBackdrop(heroBackdrop),
         )
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding,
-        ) {
+        CompositionLocalProvider(LocalAppBackdrop provides heroBackdrop) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
             item(key = "artist-hero") {
                 ArtistHero(
                     title = page.title,
@@ -478,6 +491,7 @@ fun DetailScreen(
                 )
             }
         }
+            }
         }
     }
 }
