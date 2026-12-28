@@ -19,12 +19,13 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +56,7 @@ fun LocalFolderItem(
     var menuOpen by remember { mutableStateOf(false) }
     val displayName = folder.displayName
 
-    Surface(
+    Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = (depth.coerceAtMost(8) * 18).dp)
@@ -64,11 +65,23 @@ fun LocalFolderItem(
                 onClick = onClick,
                 onLongClick = { menuOpen = true },
             ),
-        color = if (folder.isBlacklisted) {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-        },
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp,
+            focusedElevation = 0.dp,
+            hoveredElevation = 0.dp,
+            draggedElevation = 0.dp,
+            disabledElevation = 0.dp,
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = if (folder.isBlacklisted) {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            } else {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+            },
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
     ) {
         Row(
             modifier = Modifier
