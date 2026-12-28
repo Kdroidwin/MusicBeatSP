@@ -92,13 +92,7 @@ object ExternalMedia {
                 if (AppSettings.offlineMode.value) throw IOException("Offline mode is enabled")
                 chain.proceed(chain.request())
             }
-            .dns(ProxyRouter.dns(Dns { hostname ->
-                val addresses = Dns.SYSTEM.lookup(hostname)
-                if (addresses.isEmpty() || addresses.any { !it.isPubliclyRoutable() }) {
-                    throw UnknownHostException("Artwork host does not resolve to public addresses")
-                }
-                addresses
-            }))
+            .dns(ProxyRouter.dns(PublicInternetDns))
             .addNetworkInterceptor(PublicInternetDns.publicConnectionInterceptor())
             .addNetworkInterceptor { chain ->
                 val url = chain.request().url

@@ -3,6 +3,7 @@ package com.music.bitchord.data
 import android.util.Log
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.net.PublicInternetDns
+import com.music.bitchord.data.net.SecureDns
 import com.music.bitchord.data.proxy.ProxyRouter
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
@@ -210,6 +211,7 @@ object Http {
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
         .proxySelector(ProxyRouter.selector)
         .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
+        .dns(ProxyRouter.dns(SecureDns))
         .addInterceptor(ProxyRouter.failClosedInterceptor)
         .addInterceptor { chain ->
             if (AppSettings.offlineMode.value) throw IOException("Offline mode is enabled")

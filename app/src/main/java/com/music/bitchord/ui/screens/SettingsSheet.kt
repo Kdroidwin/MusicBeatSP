@@ -210,6 +210,7 @@ import com.music.bitchord.data.settings.BluetoothButtonAction
 import com.music.bitchord.ui.player.AudioVisualizationPanel
 import com.music.bitchord.ui.player.AudioPipelineDialog
 import com.music.bitchord.ui.theme.ArtworkPalette
+import com.music.bitchord.data.net.SecureDnsMode
 import com.music.bitchord.data.settings.FolderArtworkFallbackMode
 import com.music.bitchord.data.settings.PlaylistRefreshIndicatorStyle
 import com.music.bitchord.data.settings.HomeTabTitleMode
@@ -3638,6 +3639,8 @@ fun SettingsScreen(
     val proxyProtocol by AppSettings.proxyProtocol.collectAsStateWithLifecycle()
     val proxyHost by AppSettings.proxyHost.collectAsStateWithLifecycle()
     val proxyPort by AppSettings.proxyPort.collectAsStateWithLifecycle()
+    val secureDnsMode by AppSettings.secureDnsMode.collectAsStateWithLifecycle()
+    val secureDnsCustomUrl by AppSettings.secureDnsCustomUrl.collectAsStateWithLifecycle()
     val youtubeMusicEnabled by AppSettings.youtubeMusicEnabled.collectAsStateWithLifecycle()
     val youtubeMusicSearchDefault by AppSettings.youtubeMusicSearchDefault.collectAsStateWithLifecycle()
     val includeYoutubeMusicVideosInSearch by AppSettings.includeYoutubeMusicVideosInSearch.collectAsStateWithLifecycle()
@@ -3862,6 +3865,7 @@ fun SettingsScreen(
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
     var selectedSettingsCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var showProxyEditor by rememberSaveable { mutableStateOf(false) }
+    var showSecureDnsSettings by rememberSaveable { mutableStateOf(false) }
     var showAudioFidelityDetails by rememberSaveable { mutableStateOf(false) }
     var showArtistSignatureEditor by rememberSaveable { mutableStateOf(false) }
     var showSpotifyCanvasEditor by rememberSaveable { mutableStateOf(false) }
@@ -4892,6 +4896,21 @@ fun SettingsScreen(
             subtitle = context.getString(R.string.audio_fidelity_subtitle),
             keywords = listOf("audio fidelity", "bit perfect", "output path", "sample rate", "audio quality", "オーディオ忠実度", "ビットパーフェクト", "出力経路", "サンプルレート", "音質"),
             activate = { showAudioFidelityDetails = true },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.secure_dns),
+            subtitle = context.getString(R.string.secure_dns_footer),
+            keywords = listOf("secure dns", "dns over https", "doh", "cloudflare", "google dns", "quad9", "adguard", "セキュアDNS", "DNS over HTTPS", "暗号化DNS"),
+            valueLabel = when (secureDnsMode) {
+                SecureDnsMode.OFF -> context.getString(R.string.secure_dns_off_label)
+                SecureDnsMode.CLOUDFLARE -> context.getString(R.string.secure_dns_cloudflare)
+                SecureDnsMode.GOOGLE -> context.getString(R.string.secure_dns_google)
+                SecureDnsMode.QUAD9 -> context.getString(R.string.secure_dns_quad9)
+                SecureDnsMode.ADGUARD -> context.getString(R.string.secure_dns_adguard)
+                SecureDnsMode.CUSTOM -> secureDnsCustomUrl.removePrefix("https://")
+                    .ifBlank { context.getString(R.string.secure_dns_custom) }
+            },
+            activate = { showSecureDnsSettings = true },
         ),
         SettingsSearchEntry(
             title = context.getString(R.string.audio_focus_level),
@@ -10958,6 +10977,21 @@ fun SettingsScreen(
             )
             RowDivider()
             SettingsRow(
+                icon = Icons.Rounded.Dns,
+                title = stringResource(R.string.secure_dns),
+                subtitle = when (secureDnsMode) {
+                    SecureDnsMode.OFF -> stringResource(R.string.secure_dns_off_label)
+                    SecureDnsMode.CLOUDFLARE -> stringResource(R.string.secure_dns_cloudflare)
+                    SecureDnsMode.GOOGLE -> stringResource(R.string.secure_dns_google)
+                    SecureDnsMode.QUAD9 -> stringResource(R.string.secure_dns_quad9)
+                    SecureDnsMode.ADGUARD -> stringResource(R.string.secure_dns_adguard)
+                    SecureDnsMode.CUSTOM -> secureDnsCustomUrl.removePrefix("https://")
+                        .ifBlank { stringResource(R.string.secure_dns_custom) }
+                },
+                onClick = { showSecureDnsSettings = true },
+            )
+            RowDivider()
+            SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
                 title = stringResource(R.string.show_nerd_stats),
                 subtitle = stringResource(R.string.show_nerd_stats_subtitle),
@@ -11682,6 +11716,9 @@ fun SettingsScreen(
         show = showProxyEditor,
         onDismiss = { showProxyEditor = false },
     )
+    if (showSecureDnsSettings) {
+        SecureDnsSettingsDialog(onDismiss = { showSecureDnsSettings = false })
+    }
     if (showAudioFidelityDetails) {
         val colors = MaterialTheme.colorScheme
         AudioPipelineDialog(

@@ -21,6 +21,8 @@ import com.music.bitchord.data.Http
 import com.music.bitchord.data.proxy.ProxyConfig
 import com.music.bitchord.data.proxy.ProxyProtocol
 import com.music.bitchord.data.proxy.ProxyRouter
+import com.music.bitchord.data.net.SecureDns
+import com.music.bitchord.data.net.SecureDnsMode
 import com.music.bitchord.data.innertube.YoutubeStreamBootstrap
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.feature.artistimage.model.ArtistSort
@@ -1373,6 +1375,9 @@ object AppSettings {
     val proxyPort = MutableStateFlow(0)
     val proxyUsername = MutableStateFlow("")
     val proxyPassword = MutableStateFlow("")
+    /** In-app DNS-over-HTTPS selection; OFF preserves Android's system resolver. */
+    val secureDnsMode = MutableStateFlow(SecureDnsMode.OFF)
+    val secureDnsCustomUrl = MutableStateFlow("")
     val proxyConfig: ProxyConfig
         get() = ProxyConfig(
             enabled = proxyEnabled.value,
@@ -2665,6 +2670,13 @@ object AppSettings {
         proxyUsername.value = prefs.getString(KEY_PROXY_USERNAME, "").orEmpty()
         proxyPassword.value = authStore.getProtectedValue(KEY_PROXY_PASSWORD).orEmpty()
         ProxyRouter.setGlobal(proxyConfig)
+        secureDnsMode.value = runCatching {
+            SecureDnsMode.fromStored(prefs.getString(KEY_SECURE_DNS_MODE, SecureDnsMode.OFF.name))
+        }.getOrDefault(SecureDnsMode.OFF)
+        secureDnsCustomUrl.value = SecureDns.normalizeCustomUrl(
+            prefs.getString(KEY_SECURE_DNS_CUSTOM_URL, "").orEmpty(),
+        ).orEmpty()
+        SecureDns.configure(secureDnsMode.value, secureDnsCustomUrl.value)
         radioAreaId.value = prefs.getString(KEY_RADIO_AREA_ID, "JP13")
             ?.takeIf { it.matches(Regex("JP\\d{1,2}")) }
             ?: "JP13"
@@ -5338,6 +5350,26 @@ object AppSettings {
         return true
     }
 
+    /** Applies DoH routing for subsequent requests and keeps the endpoint local to this device. */
+    fun setSecureDns(mode: SecureDnsMode, customUrl: String = secureDnsCustomUrl.value): Boolean {
+        if (!this::prefs.isInitialized) return false
+        val normalizedUrl = if (mode == SecureDnsMode.CUSTOM) {
+            SecureDns.normalizeCustomUrl(customUrl) ?: return false
+        } else {
+            customUrl.trim()
+        }
+        secureDnsMode.value = mode
+        secureDnsCustomUrl.value = normalizedUrl
+        prefs.edit()
+            .putString(KEY_SECURE_DNS_MODE, mode.name)
+            .putString(KEY_SECURE_DNS_CUSTOM_URL, normalizedUrl)
+            .apply()
+        SecureDns.configure(mode, normalizedUrl)
+        return true
+    }
+
+    fun setSecureDnsMode(mode: SecureDnsMode): Boolean = setSecureDns(mode)
+
     fun setRadioAreaId(value: String) {
         if (!value.matches(Regex("JP\\d{1,2}"))) return
         radioAreaId.value = value
@@ -7207,6 +7239,8 @@ object AppSettings {
         KEY_PROXY_HOST,
         KEY_PROXY_PORT,
         KEY_PROXY_USERNAME,
+        KEY_SECURE_DNS_MODE,
+        KEY_SECURE_DNS_CUSTOM_URL,
     )
 
     private val OBSOLETE_ONLINE_KEYS = setOf(
@@ -7573,6 +7607,8 @@ object AppSettings {
     private const val KEY_PROXY_PORT = "proxy_port"
     private const val KEY_PROXY_USERNAME = "proxy_username"
     private const val KEY_PROXY_PASSWORD = "proxy_password"
+    private const val KEY_SECURE_DNS_MODE = "secure_dns_mode"
+    private const val KEY_SECURE_DNS_CUSTOM_URL = "secure_dns_custom_url"
     private const val KEY_RADIO_AREA_ID = "radio_area_id"
     private const val KEY_RADIO_SERVICE = "radio_service"
     private const val KEY_RADIO_TAB_MIGRATED = "radio_tab_migrated"

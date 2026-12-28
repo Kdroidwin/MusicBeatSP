@@ -12,7 +12,10 @@ import java.net.UnknownHostException
 /** Prevents script-controlled HTTPS clients from reaching local or reserved network addresses. */
 object PublicInternetDns : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
-        val resolved = Dns.SYSTEM.lookup(hostname)
+        // SecureDns falls back to the device resolver when it is disabled or
+        // when a provider cannot answer. Keep the public-address boundary
+        // below either way; DoH is not permission to reach a private host.
+        val resolved = SecureDns.lookup(hostname)
         val public = resolved.filter(::isPublicAddress)
         if (public.isEmpty()) throw UnknownHostException("Host does not resolve to a public address")
         return public
@@ -35,7 +38,7 @@ object PublicInternetDns : Dns {
             // this case. Keep the extension/lyrics SSRF boundary by checking
             // the requested destination itself before letting the proxy route
             // carry it; a private proxy IP is allowed only when configured.
-            val destinationAddresses = runCatching { Dns.SYSTEM.lookup(request.url.host) }.getOrNull()
+            val destinationAddresses = runCatching { SecureDns.lookup(request.url.host) }.getOrNull()
             if (destinationAddresses.isNullOrEmpty() || destinationAddresses.any { !isPublicAddress(it) }) {
                 throw IOException("Connection to a private or reserved network address is blocked")
             }
