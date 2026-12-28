@@ -2940,7 +2940,7 @@
     <string name="secure_dns_custom_url_label">DNS-over-HTTPS URL</string>
     <string name="secure_dns_custom_url_placeholder">https://example.com/dns-query</string>
     <string name="secure_dns_custom_url_invalid">認証情報を含まない有効な https:// URL を入力してください</string>
-    <string name="secure_dns_footer">端末の設定を変えずに、アプリ内の公開 DNS 検索を HTTPS で暗号化します。ローカル名と LAN 名はシステム DNS を使い、既存の公開 IP 制限も維持します。</string>
+    <string name="secure_dns_footer">端末の設定は変更せず、公開DNS検索をHTTPSで暗号化します。ローカル/LAN名とDNS・プロキシの接続先を調べるための名前解決はシステムDNSを使います。DoHが使えない場合は暗号化されていないDNSへフォールバックせず、検索を失敗させます。</string>
     <string name="proxy_off">オフ・直接接続を使用中</string>
     <string name="proxy_not_configured">有効ですが、有効な接続先が設定されていません</string>
     <string name="proxy_enable">プロキシを使用する</string>

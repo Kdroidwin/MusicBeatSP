@@ -92,6 +92,7 @@ object Http {
         client.connectionPool.evictAll()
         untrustedClient.connectionPool.evictAll()
         lyricsClient.connectionPool.evictAll()
+        SecureDns.evictConnections()
     }
 
     /** Stops requests and streams tied to one configured remote-server origin. */

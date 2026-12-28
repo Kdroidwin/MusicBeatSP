@@ -4,8 +4,8 @@
  */
 package com.music.bitchord.data.net
 
-import android.util.Log
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.proxy.ProxyRouter
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.ConnectionPool
@@ -110,6 +110,10 @@ object SecureDns : Dns {
         resolver.configure(mode, customUrl)
     }
 
+    fun evictConnections() {
+        resolver.evictConnections()
+    }
+
     override fun lookup(hostname: String): List<InetAddress> = resolver.lookup(hostname)
 
     /**
@@ -170,7 +174,6 @@ internal class SecureDnsResolver(
         val mode: SecureDnsMode,
         val customUrl: String,
         val customHost: String?,
-        val redactedProvider: String,
         val delegate: Dns?,
     )
 
@@ -179,17 +182,24 @@ internal class SecureDnsResolver(
         mode = SecureDnsMode.OFF,
         customUrl = "",
         customHost = null,
-        redactedProvider = SecureDnsMode.OFF.name,
         delegate = null,
     )
 
-    private val bootstrapClient: OkHttpClient by lazy(bootstrapClientFactory)
+    private val bootstrapClientLazy = lazy(LazyThreadSafetyMode.SYNCHRONIZED, bootstrapClientFactory)
+    private val bootstrapClient: OkHttpClient
+        get() = bootstrapClientLazy.value
 
     val mode: SecureDnsMode
         get() = state.mode
 
     val customUrl: String
         get() = state.customUrl
+
+    fun evictConnections() {
+        if (bootstrapClientLazy.isInitialized()) {
+            bootstrapClient.connectionPool.evictAll()
+        }
+    }
 
     fun configure(mode: SecureDnsMode, customUrl: String = "") {
         val normalizedCustom = if (mode == SecureDnsMode.CUSTOM) {
@@ -207,17 +217,13 @@ internal class SecureDnsResolver(
 
     override fun lookup(hostname: String): List<InetAddress> {
         val current = state
-        val delegate = current.delegate ?: return systemDns.lookup(hostname)
+        if (current.mode == SecureDnsMode.OFF) return systemDns.lookup(hostname)
         if (SecureDns.shouldBypassDoH(hostname, current.customHost)) {
             return systemDns.lookup(hostname)
         }
-        return try {
-            delegate.lookup(hostname)
-        } catch (e: UnknownHostException) {
-            if (Thread.currentThread().isInterrupted) throw e
-            Log.w(TAG, "DoH lookup failed for provider=${current.redactedProvider}; falling back to system DNS")
-            systemDns.lookup(hostname)
-        }
+        val delegate = current.delegate
+            ?: throw UnknownHostException("Secure DNS provider is not configured")
+        return delegate.lookup(hostname)
     }
 
     private fun buildState(mode: SecureDnsMode, customUrl: String): ConfigState {
@@ -226,7 +232,6 @@ internal class SecureDnsResolver(
                 mode = mode,
                 customUrl = customUrl,
                 customHost = null,
-                redactedProvider = mode.name,
                 delegate = null,
             )
         }
@@ -240,13 +245,20 @@ internal class SecureDnsResolver(
                 mode = mode,
                 customUrl = customUrl,
                 customHost = null,
-                redactedProvider = mode.name,
                 delegate = null,
             )
         }
 
         val bootstrapHosts = mode.bootstrapIps.mapNotNull { ip ->
             runCatching { InetAddress.getByName(ip) }.getOrNull()
+        }
+        if (mode != SecureDnsMode.CUSTOM && bootstrapHosts.isEmpty()) {
+            return ConfigState(
+                mode = mode,
+                customUrl = customUrl,
+                customHost = null,
+                delegate = null,
+            )
         }
         val clientForEndpoint = if (bootstrapHosts.isNotEmpty()) {
             bootstrapClient.newBuilder()
@@ -256,17 +268,10 @@ internal class SecureDnsResolver(
             bootstrapClient
         }
 
-        val redactedProvider = if (mode == SecureDnsMode.CUSTOM) {
-            "CUSTOM(${resolvedUrl.host})"
-        } else {
-            mode.name
-        }
-
         return ConfigState(
             mode = mode,
             customUrl = customUrl,
             customHost = if (mode == SecureDnsMode.CUSTOM) resolvedUrl.host else null,
-            redactedProvider = redactedProvider,
             delegate = Rfc8484DohDns(
                 client = clientForEndpoint,
                 endpointUrl = resolvedUrl,
@@ -286,10 +291,13 @@ internal class SecureDnsResolver(
     }
 
     companion object {
-        private const val TAG = "SecureDns"
-
         private fun defaultBootstrapClient(): OkHttpClient = OkHttpClient.Builder()
             .dns(Dns.SYSTEM)
+            .proxySelector(ProxyRouter.selector)
+            .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
+            .addInterceptor(ProxyRouter.failClosedInterceptor)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)
             .callTimeout(8, TimeUnit.SECONDS)
@@ -339,14 +347,17 @@ internal class Rfc8484DohDns(
                 override fun onResponse(call: Call, response: Response) {
                     try {
                         response.use { resp ->
-                            if (resp.isSuccessful) {
+                            val contentType = resp.body.contentType()
+                            if (resp.isSuccessful && contentType?.type == "application" &&
+                                contentType.subtype == "dns-message"
+                            ) {
                                 val payload = readBoundedDohPayload(resp)
                                 if (payload != null) {
-                                    results.addAll(DnsWireCodec.decodeResponse(hostname, payload))
+                                    results.addAll(DnsWireCodec.decodeResponse(hostname, qtype, payload))
                                 }
                             }
                         }
-                    } catch (_: Throwable) {
+                    } catch (_: Exception) {
                         // Treat malformed or oversized DoH responses as empty for this RR type.
                     } finally {
                         latch.countDown()
@@ -387,12 +398,7 @@ internal class Rfc8484DohDns(
         return source.readByteArray()
     }
 
-    private fun isPublicAddress(addr: InetAddress): Boolean =
-        !addr.isAnyLocalAddress &&
-            !addr.isLoopbackAddress &&
-            !addr.isLinkLocalAddress &&
-            !addr.isSiteLocalAddress &&
-            !addr.isMulticastAddress
+    private fun isPublicAddress(addr: InetAddress): Boolean = PublicInternetDns.isPublicAddress(addr)
 
     companion object {
         const val TYPE_A = 1
@@ -411,7 +417,7 @@ internal object DnsWireCodec {
 
     fun encodeQuery(hostname: String, qtype: Int): ByteArray {
         val cleaned = hostname.trim().trimEnd('.')
-        require(cleaned.isNotEmpty()) { "Empty hostname" }
+        require(cleaned.isNotEmpty() && cleaned.length <= 253) { "Invalid hostname length" }
 
         val buf = Buffer()
         buf.writeShort(0) // ID = 0 (RFC 8484 §4.1)
@@ -424,6 +430,7 @@ internal object DnsWireCodec {
         cleaned.split('.').forEach { label ->
             val bytes = label.toByteArray(Charsets.UTF_8)
             require(bytes.isNotEmpty() && bytes.size <= MAX_LABEL_BYTES) { "Invalid DNS label: $label" }
+            require(bytes.all { (it.toInt() and 0x80) == 0 }) { "Hostname must be IDNA ASCII" }
             buf.writeByte(bytes.size)
             buf.write(bytes)
         }
@@ -433,68 +440,134 @@ internal object DnsWireCodec {
         return buf.readByteArray()
     }
 
-    fun decodeResponse(hostname: String, packet: ByteArray): List<InetAddress> {
+    private data class ParsedName(val name: String, val nextOffset: Int)
+
+    private data class AnswerRecord(
+        val owner: String,
+        val type: Int,
+        val address: InetAddress? = null,
+        val cname: String? = null,
+    )
+
+    fun decodeResponse(hostname: String, qtype: Int, packet: ByteArray): List<InetAddress> {
         if (packet.size < HEADER_SIZE) return emptyList()
+        if (readU16(packet, 0) != 0) return emptyList()
         val flags = readU16(packet, 2)
         val rcode = flags and 0x0F
-        if (rcode != 0) return emptyList()
+        val isResponse = (flags and 0x8000) != 0
+        val opcode = (flags shr 11) and 0x0F
+        val isTruncated = (flags and 0x0200) != 0
+        if (!isResponse || opcode != 0 || isTruncated || rcode != 0) return emptyList()
 
         val qdCount = readU16(packet, 4)
         val anCount = readU16(packet, 6)
-        if (anCount == 0) return emptyList()
+        if (qdCount != 1 || anCount == 0) return emptyList()
+        if (anCount > (packet.size - HEADER_SIZE) / MIN_ANSWER_BYTES) return emptyList()
 
-        var offset = HEADER_SIZE
-        repeat(qdCount) {
-            offset = skipName(packet, offset)
-            if (offset < 0 || offset + 4 > packet.size) return emptyList()
-            offset += 4 // QTYPE + QCLASS
-        }
+        val expectedName = normalizeName(hostname) ?: return emptyList()
+        val question = readName(packet, HEADER_SIZE) ?: return emptyList()
+        var offset = question.nextOffset
+        if (question.name != expectedName || offset < 0 || offset + 4 > packet.size) return emptyList()
+        if (readU16(packet, offset) != qtype || readU16(packet, offset + 2) != CLASS_IN) return emptyList()
+        offset += 4
 
-        val addresses = mutableListOf<InetAddress>()
+        val answers = ArrayList<AnswerRecord>(anCount)
         repeat(anCount) {
-            offset = skipName(packet, offset)
-            if (offset < 0 || offset + 10 > packet.size) return addresses
+            val owner = readName(packet, offset) ?: return emptyList()
+            offset = owner.nextOffset
+            if (offset < 0 || offset + 10 > packet.size) return emptyList()
             val type = readU16(packet, offset)
             val rrClass = readU16(packet, offset + 2)
             val rdLength = readU16(packet, offset + 8)
             offset += 10
-            if (offset + rdLength > packet.size) return addresses
+            if (rdLength > packet.size - offset) return emptyList()
+            val rdataEnd = offset + rdLength
 
             if (rrClass == CLASS_IN) {
-                when {
-                    type == Rfc8484DohDns.TYPE_A && rdLength == 4 -> {
-                        val addr = runCatching {
-                            InetAddress.getByAddress(hostname, packet.copyOfRange(offset, offset + 4))
-                        }.getOrNull()
-                        if (addr != null) addresses += addr
+                when (type) {
+                    Rfc8484DohDns.TYPE_A -> if (rdLength == 4) {
+                        val addr = InetAddress.getByAddress(hostname, packet.copyOfRange(offset, rdataEnd))
+                        answers += AnswerRecord(owner.name, type, address = addr)
                     }
-                    type == Rfc8484DohDns.TYPE_AAAA && rdLength == 16 -> {
-                        val addr = runCatching {
-                            InetAddress.getByAddress(hostname, packet.copyOfRange(offset, offset + 16))
-                        }.getOrNull()
-                        if (addr != null) addresses += addr
+                    Rfc8484DohDns.TYPE_AAAA -> if (rdLength == 16) {
+                        val addr = InetAddress.getByAddress(hostname, packet.copyOfRange(offset, rdataEnd))
+                        answers += AnswerRecord(owner.name, type, address = addr)
+                    }
+                    TYPE_CNAME -> {
+                        val cname = readName(packet, offset) ?: return emptyList()
+                        if (cname.nextOffset != rdataEnd) return emptyList()
+                        answers += AnswerRecord(owner.name, type, cname = cname.name)
                     }
                 }
             }
-            offset += rdLength
+            offset = rdataEnd
         }
-        return addresses
+
+        val reachableNames = mutableSetOf(expectedName)
+        repeat(MAX_CNAME_HOPS) {
+            val aliases = answers.asSequence()
+                .filter { it.type == TYPE_CNAME && it.owner in reachableNames }
+                .mapNotNull(AnswerRecord::cname)
+                .toList()
+            if (aliases.isEmpty()) return@repeat
+            reachableNames.addAll(aliases)
+        }
+        return answers.asSequence()
+            .filter { it.owner in reachableNames && it.type == qtype }
+            .mapNotNull(AnswerRecord::address)
+            .toList()
     }
 
-    private fun skipName(packet: ByteArray, start: Int): Int {
-        var offset = start
-        var steps = 0
-        while (offset < packet.size && steps < 128) {
-            val len = packet[offset].toInt() and 0xFF
-            if (len == 0) return offset + 1
-            if ((len and 0xC0) == 0xC0) {
-                return if (offset + 2 <= packet.size) offset + 2 else -1
-            }
-            offset += 1 + len
-            steps++
-        }
-        return -1
+    private fun normalizeName(hostname: String): String? {
+        val normalized = hostname.trim().trimEnd('.').lowercase(Locale.ROOT)
+        return normalized.takeIf { it.isNotEmpty() && it.length <= 253 }
     }
+
+    private fun readName(packet: ByteArray, start: Int): ParsedName? {
+        var offset = start
+        var nextOffset = -1
+        var pointerHops = 0
+        var expandedLength = 0
+        val visitedPointers = HashSet<Int>()
+        val labels = ArrayList<String>()
+        while (offset in packet.indices) {
+            val len = packet[offset].toInt() and 0xFF
+            when {
+                len == 0 -> {
+                    val name = labels.joinToString(".")
+                    return ParsedName(name, if (nextOffset >= 0) nextOffset else offset + 1)
+                }
+                (len and 0xC0) == 0xC0 -> {
+                    if (offset + 1 >= packet.size) return null
+                    val pointer = ((len and 0x3F) shl 8) or (packet[offset + 1].toInt() and 0xFF)
+                    if (pointer < HEADER_SIZE || pointer >= offset || pointer >= packet.size ||
+                        pointerHops >= MAX_NAME_POINTER_HOPS || !visitedPointers.add(pointer)
+                    ) {
+                        return null
+                    }
+                    if (nextOffset < 0) nextOffset = offset + 2
+                    offset = pointer
+                    pointerHops++
+                }
+                (len and 0xC0) != 0 || len > MAX_LABEL_BYTES || offset + 1 + len > packet.size -> return null
+                else -> {
+                    val labelBytes = packet.copyOfRange(offset + 1, offset + 1 + len)
+                    if (labelBytes.any { (it.toInt() and 0x80) != 0 }) return null
+                    val label = String(labelBytes, Charsets.US_ASCII).lowercase(Locale.ROOT)
+                    labels += label
+                    expandedLength += len + if (labels.size > 1) 1 else 0
+                    if (expandedLength > 253) return null
+                    offset += 1 + len
+                }
+            }
+        }
+        return null
+    }
+
+    private const val TYPE_CNAME = 5
+    private const val MIN_ANSWER_BYTES = 11
+    private const val MAX_CNAME_HOPS = 16
+    private const val MAX_NAME_POINTER_HOPS = 16
 
     private fun readU16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xFF) shl 8) or (bytes[offset + 1].toInt() and 0xFF)

@@ -12,9 +12,9 @@ import java.net.UnknownHostException
 /** Prevents script-controlled HTTPS clients from reaching local or reserved network addresses. */
 object PublicInternetDns : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
-        // SecureDns falls back to the device resolver when it is disabled or
-        // when a provider cannot answer. Keep the public-address boundary
-        // below either way; DoH is not permission to reach a private host.
+        // OFF and local-name lookups use the device resolver. Configured DoH
+        // failures stay closed, and this public-address boundary applies to
+        // either resolver so DoH cannot make a private host reachable.
         val resolved = SecureDns.lookup(hostname)
         val public = resolved.filter(::isPublicAddress)
         if (public.isEmpty()) throw UnknownHostException("Host does not resolve to a public address")
