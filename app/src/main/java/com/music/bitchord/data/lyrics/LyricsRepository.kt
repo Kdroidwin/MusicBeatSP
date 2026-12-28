@@ -226,6 +226,10 @@ object LyricsRepository {
             .replace(KUWO_TIMESTAMP_MARKUP, "")
             .replace(KUWO_LEADING_BARE_TIMESTAMP, "")
             .replace(KUWO_INVISIBLE_FORMATTING, "")
+            // Enhanced LRC inserts spaces between timed words. A credit such
+            // as 作词 can therefore arrive as 作 词 and must be rejoined before
+            // checking its label.
+            .replace(KUWO_WHITESPACE, "")
             .trim()
 
     private fun removeKugouMetadataLines(lines: List<LyricLine>, title: String, artist: String): List<LyricLine> {
@@ -293,6 +297,7 @@ object LyricsRepository {
         """^\s*(?:\d{1,3}:\d{2}(?:[.:]\d{1,3})?|\d{1,2}:\d{1,2}:\d{2}(?:[.:]\d{1,3})?)\s*""",
     )
     private val KUWO_INVISIBLE_FORMATTING = Regex("[\\u200B-\\u200D\\u2060\\uFEFF]")
+    private val KUWO_WHITESPACE = Regex("\\s+")
 
     private const val MAX_KUGOU_METADATA_HEADER_ROWS = 24
 
