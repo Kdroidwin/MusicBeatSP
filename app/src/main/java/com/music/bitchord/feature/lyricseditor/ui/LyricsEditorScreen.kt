@@ -70,7 +70,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -117,10 +116,8 @@ import com.music.bitchord.feature.lyrics.manager.LyricsExtensionManager
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.ui.components.IosMenuShape
-import com.music.bitchord.ui.components.iosMenuColors
+import com.music.bitchord.ui.components.IosMenuColors
 import com.music.bitchord.ui.components.iosMenuPanel
-import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
-import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.rememberPlayerBackdropColorScheme
 import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import com.music.bitchord.ui.player.PlayerBackgroundThemeBackdrop
@@ -259,11 +256,6 @@ private fun LyricsEditorScreenContent(
             )
         }
     }
-    val syncLineMenuPalette = rememberArtworkPalette(
-        imageUrl = rememberSongArtworkUrl(song, PLAYER_ART_PX)
-            .takeIf { selectedSyncLineIndex != null },
-        artPx = PLAYER_ART_PX,
-    )
     val isTimeSynced = remember(currentText) {
         currentText.contains(Regex("""\[\d{1,3}:\d{2}"""))
     }
@@ -880,54 +872,59 @@ private fun LyricsEditorScreenContent(
                                             )
                                         }
                                         if (selectedSyncLineIndex == line.index) {
-                                            CompositionLocalProvider(
-                                                LocalPlayerMenuPalette provides syncLineMenuPalette,
+                                            val menuFill = MaterialTheme.colorScheme.surfaceContainerHigh
+                                            val menuColors = IosMenuColors(
+                                                dark = menuFill.luminance() < 0.5f,
+                                                fill = menuFill,
+                                                rim = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                                label = MaterialTheme.colorScheme.onSurface,
+                                                secondaryLabel = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                separator = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                                pressed = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                                            )
+                                            DropdownMenu(
+                                                expanded = true,
+                                                onDismissRequest = { selectedSyncLineIndex = null },
+                                                modifier = Modifier.iosMenuPanel(
+                                                    colors = menuColors,
+                                                    translucent = false,
+                                                ),
+                                                shape = IosMenuShape,
+                                                containerColor = Color.Transparent,
+                                                tonalElevation = 0.dp,
                                             ) {
-                                                val menuColors = iosMenuColors()
-                                                DropdownMenu(
-                                                    expanded = true,
-                                                    onDismissRequest = { selectedSyncLineIndex = null },
-                                                    modifier = Modifier.iosMenuPanel(
-                                                        colors = menuColors,
-                                                        translucent = false,
-                                                    ),
-                                                    shape = IosMenuShape,
-                                                    containerColor = Color.Transparent,
-                                                    tonalElevation = 0.dp,
-                                                ) {
-                                                    if (SYNC_STAMP.containsMatchIn(line.raw)) {
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(R.string.lyrics_sync_edit_line_timestamp), color = menuColors.label) },
-                                                            leadingIcon = {
-                                                                Icon(Icons.Rounded.Edit, contentDescription = null, tint = menuColors.secondaryLabel)
-                                                            },
-                                                            onClick = {
-                                                                timestampInput = parseLrcTime(line.timestamp)
-                                                                    ?.let(::formatLrcTime)
-                                                                    ?.let { "[$it]" }
-                                                                    ?: "[00:00.00]"
-                                                                editingSyncLineIndex = line.index
-                                                                selectedSyncLineIndex = null
-                                                            },
-                                                        )
-                                                    }
+                                                if (SYNC_STAMP.containsMatchIn(line.raw)) {
                                                     DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.lyrics_sync_delete_line), color = menuColors.label) },
+                                                        text = { Text(stringResource(R.string.lyrics_sync_edit_line_timestamp), color = menuColors.label) },
                                                         leadingIcon = {
-                                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = menuColors.secondaryLabel)
+                                                            Icon(Icons.Rounded.Edit, contentDescription = null, tint = menuColors.secondaryLabel)
                                                         },
                                                         onClick = {
+                                                            timestampInput = parseLrcTime(line.timestamp)
+                                                                ?.let(::formatLrcTime)
+                                                                ?.let { "[$it]" }
+                                                                ?: "[00:00.00]"
+                                                            editingSyncLineIndex = line.index
                                                             selectedSyncLineIndex = null
-                                                            val updatedLines = textFieldValue.text.split('\n').toMutableList()
-                                                            if (line.index in updatedLines.indices) {
-                                                                updatedLines.removeAt(line.index)
-                                                                val updatedText = updatedLines.joinToString("\n")
-                                                                textFieldValue = TextFieldValue(updatedText, TextRange(updatedText.length))
-                                                                viewModel.updateText(updatedText)
-                                                            }
                                                         },
                                                     )
                                                 }
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.lyrics_sync_delete_line), color = menuColors.label) },
+                                                    leadingIcon = {
+                                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = menuColors.secondaryLabel)
+                                                    },
+                                                    onClick = {
+                                                        selectedSyncLineIndex = null
+                                                        val updatedLines = textFieldValue.text.split('\n').toMutableList()
+                                                        if (line.index in updatedLines.indices) {
+                                                            updatedLines.removeAt(line.index)
+                                                            val updatedText = updatedLines.joinToString("\n")
+                                                            textFieldValue = TextFieldValue(updatedText, TextRange(updatedText.length))
+                                                            viewModel.updateText(updatedText)
+                                                        }
+                                                    },
+                                                )
                                             }
                                         }
                                     }
