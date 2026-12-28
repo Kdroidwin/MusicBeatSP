@@ -3955,6 +3955,41 @@ fun SettingsScreen(
         customFontPicker.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/octet-stream", "*/*"))
     }
     val settingsSearchExtras = object {
+        // Keep these state-heavy entries in the extras object. The main
+        // settings-search builder captures many Compose states; moving a few
+        // entries here keeps its generated DEX constructor below the
+        // invoke-range 255-word limit on ART.
+        val outputPrecision = SettingsSearchEntry(
+            title = context.getString(R.string.output_precision),
+            subtitle = "${outputStatus.sink} · ${outputStatus.deviceName} · ${AudioOutputStatus.encodingLabel(outputStatus)}",
+            keywords = listOf("PCM", "output format", "bit depth", "sample format", "audio output", "出力形式", "ビット深度", "PCM出力"),
+            valueLabel = outputPcmMode.label,
+            activate = {
+                val modes = OutputPcmMode.entries
+                AppSettings.setOutputPcmMode(modes[(modes.indexOf(outputPcmMode) + 1) % modes.size])
+            },
+        )
+        val audioFidelity = SettingsSearchEntry(
+            title = context.getString(R.string.audio_fidelity),
+            subtitle = context.getString(R.string.audio_fidelity_subtitle),
+            keywords = listOf("audio fidelity", "bit perfect", "output path", "sample rate", "audio quality", "オーディオ忠実度", "ビットパーフェクト", "出力経路", "サンプルレート", "音質"),
+            activate = { showAudioFidelityDetails = true },
+        )
+        val secureDns = SettingsSearchEntry(
+            title = context.getString(R.string.secure_dns),
+            subtitle = context.getString(R.string.secure_dns_footer),
+            keywords = listOf("secure dns", "dns over https", "doh", "cloudflare", "google dns", "quad9", "adguard", "セキュアDNS", "DNS over HTTPS", "暗号化DNS"),
+            valueLabel = when (secureDnsMode) {
+                SecureDnsMode.OFF -> context.getString(R.string.secure_dns_off_label)
+                SecureDnsMode.CLOUDFLARE -> context.getString(R.string.secure_dns_cloudflare)
+                SecureDnsMode.GOOGLE -> context.getString(R.string.secure_dns_google)
+                SecureDnsMode.QUAD9 -> context.getString(R.string.secure_dns_quad9)
+                SecureDnsMode.ADGUARD -> context.getString(R.string.secure_dns_adguard)
+                SecureDnsMode.CUSTOM -> secureDnsCustomUrl.removePrefix("https://")
+                    .ifBlank { context.getString(R.string.secure_dns_custom) }
+            },
+            activate = { showSecureDnsSettings = true },
+        )
         val hideQueueManagerTitle = hideQueueManagerTitleSearchEntry(hideQueueManagerTitle)
         val playerDetailsMenuGlass = playerDetailsMenuGlassSearchEntry()
         val hideStatusBarInLibraryPlaylists = hideStatusBarInLibraryPlaylistsSearchEntry(hideStatusBarInLibraryPlaylists)
@@ -4881,37 +4916,9 @@ fun SettingsScreen(
             keywords = listOf("pc", "computer", "desktop", "connect", "remote playback", "パソコン", "PC", "接続", "リモート再生"),
             activate = onOpenConnect,
         ),
-        SettingsSearchEntry(
-            title = context.getString(R.string.output_precision),
-            subtitle = "${outputStatus.sink} · ${outputStatus.deviceName} · ${AudioOutputStatus.encodingLabel(outputStatus)}",
-            keywords = listOf("PCM", "output format", "bit depth", "sample format", "audio output", "出力形式", "ビット深度", "PCM出力"),
-            valueLabel = outputPcmMode.label,
-            activate = {
-                val modes = OutputPcmMode.entries
-                AppSettings.setOutputPcmMode(modes[(modes.indexOf(outputPcmMode) + 1) % modes.size])
-            },
-        ),
-        SettingsSearchEntry(
-            title = context.getString(R.string.audio_fidelity),
-            subtitle = context.getString(R.string.audio_fidelity_subtitle),
-            keywords = listOf("audio fidelity", "bit perfect", "output path", "sample rate", "audio quality", "オーディオ忠実度", "ビットパーフェクト", "出力経路", "サンプルレート", "音質"),
-            activate = { showAudioFidelityDetails = true },
-        ),
-        SettingsSearchEntry(
-            title = context.getString(R.string.secure_dns),
-            subtitle = context.getString(R.string.secure_dns_footer),
-            keywords = listOf("secure dns", "dns over https", "doh", "cloudflare", "google dns", "quad9", "adguard", "セキュアDNS", "DNS over HTTPS", "暗号化DNS"),
-            valueLabel = when (secureDnsMode) {
-                SecureDnsMode.OFF -> context.getString(R.string.secure_dns_off_label)
-                SecureDnsMode.CLOUDFLARE -> context.getString(R.string.secure_dns_cloudflare)
-                SecureDnsMode.GOOGLE -> context.getString(R.string.secure_dns_google)
-                SecureDnsMode.QUAD9 -> context.getString(R.string.secure_dns_quad9)
-                SecureDnsMode.ADGUARD -> context.getString(R.string.secure_dns_adguard)
-                SecureDnsMode.CUSTOM -> secureDnsCustomUrl.removePrefix("https://")
-                    .ifBlank { context.getString(R.string.secure_dns_custom) }
-            },
-            activate = { showSecureDnsSettings = true },
-        ),
+        settingsSearchExtras.outputPrecision,
+        settingsSearchExtras.audioFidelity,
+        settingsSearchExtras.secureDns,
         SettingsSearchEntry(
             title = context.getString(R.string.audio_focus_level),
             subtitle = context.getString(R.string.audio_focus_level_subtitle),
