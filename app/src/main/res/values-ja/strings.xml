@@ -2485,9 +2485,12 @@
     <string name="lyrics_search_match_percent">一致度 %1$d%%</string>
     <string name="lyrics_searching_providers">歌詞ソースを検索しています…</string>
     <string name="lyrics_search_results_hint">結果をタップするとエディターに読み込みます</string>
+    <string name="lyrics_search_filter_character_synced">1文字ごとの同期歌詞だけを表示</string>
     <string name="lyrics_search_aggregate_hint">有効な歌詞ソースを確認しています</string>
     <string name="lyrics_search_no_matches">一致する歌詞が見つかりません</string>
     <string name="lyrics_search_no_matches_hint">曲名、アーティスト名、選択中のソースを変更してお試しください。</string>
+    <string name="lyrics_search_no_character_synced_results">1文字ごとの同期歌詞はありません</string>
+    <string name="lyrics_search_no_character_synced_results_hint">絞り込みをオフにするとすべての検索結果を表示します。</string>
     <string name="lyrics_search_providers">歌詞ソースを検索</string>
     <string name="lyrics_auto_download_best_match">最も一致する歌詞を自動ダウンロード</string>
     <string name="lyrics_search_research">再検索</string>

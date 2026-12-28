@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SearchOff
@@ -44,6 +45,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -87,6 +89,10 @@ fun LyricsSearchResultsSheet(
     onResearchClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var characterSyncedOnly by remember { mutableStateOf(false) }
+    val visibleResults = remember(results, characterSyncedOnly) {
+        if (characterSyncedOnly) results.filter { it.isCharacterSynced } else results
+    }
     var allowHandleDismiss by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
@@ -181,13 +187,13 @@ fun LyricsSearchResultsSheet(
                                 letterSpacing = (-0.3).sp,
                             ),
                         )
-                        if (!isSearching && results.isNotEmpty()) {
+                        if (!isSearching && visibleResults.isNotEmpty()) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.lyrics_search_matches_count, results.size),
+                                    text = stringResource(R.string.lyrics_search_matches_count, visibleResults.size),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
@@ -211,6 +217,30 @@ fun LyricsSearchResultsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    FilledTonalIconButton(
+                        onClick = { characterSyncedOnly = !characterSyncedOnly },
+                        enabled = !isSearching && results.isNotEmpty(),
+                        modifier = Modifier.size(38.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (characterSyncedOnly) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            contentColor = if (characterSyncedOnly) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FilterAlt,
+                            contentDescription = stringResource(R.string.lyrics_search_filter_character_synced),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
                     // Re-search IconButton
                     FilledTonalIconButton(
                         onClick = onResearchClick,
@@ -306,7 +336,7 @@ fun LyricsSearchResultsSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                } else if (results.isEmpty()) {
+                } else if (visibleResults.isEmpty()) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -328,11 +358,23 @@ fun LyricsSearchResultsSheet(
                         }
 
                         Text(
-                            text = stringResource(R.string.lyrics_search_no_matches),
+                            text = stringResource(
+                                if (characterSyncedOnly && results.isNotEmpty()) {
+                                    R.string.lyrics_search_no_character_synced_results
+                                } else {
+                                    R.string.lyrics_search_no_matches
+                                },
+                            ),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         )
                         Text(
-                            text = stringResource(R.string.lyrics_search_no_matches_hint),
+                            text = stringResource(
+                                if (characterSyncedOnly && results.isNotEmpty()) {
+                                    R.string.lyrics_search_no_character_synced_results_hint
+                                } else {
+                                    R.string.lyrics_search_no_matches_hint
+                                },
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -376,7 +418,7 @@ fun LyricsSearchResultsSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(vertical = 4.dp),
                     ) {
-                        itemsIndexed(results, key = { index, item -> "${index}:${item.provider}:${item.id}" }) { _, item ->
+                        itemsIndexed(visibleResults, key = { index, item -> "${index}:${item.provider}:${item.id}" }) { _, item ->
                             ModernSearchResultCard(
                                 item = item,
                                 onClick = { onResultSelected(item) },
