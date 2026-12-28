@@ -341,6 +341,17 @@ object LocalLyricsManager {
                     }
                 } else {
                     jobs += async {
+                        fun displayLyrics(raw: String?): String? = raw
+                            ?.takeIf { it.length <= MAX_SEARCH_LYRICS_CHARS }
+                            ?.let { lyrics ->
+                                LyricsRepository.applySourceDisplayOptionsToText(
+                                    source = source,
+                                    lyrics = lyrics,
+                                    title = safeTitle,
+                                    artist = safeArtist,
+                                )
+                            }
+
                         if (source.id in LIRIQO_SOURCE_IDS) {
                             val candidates = runCatching {
                                 com.music.bitchord.data.lyrics.LiriQoLyrics.search(
@@ -352,8 +363,8 @@ object LocalLyricsManager {
                                 )
                             }.getOrDefault(emptyList())
                             val parsedCandidates = candidates.take(MAX_SEARCH_RESULTS_PER_PROVIDER).mapNotNull { candidate ->
-                                val synced = candidate.syncedLyrics?.takeIf { it.length <= MAX_SEARCH_LYRICS_CHARS }
-                                val plain = candidate.plainLyrics?.takeIf { it.length <= MAX_SEARCH_LYRICS_CHARS }
+                                val synced = displayLyrics(candidate.syncedLyrics)
+                                val plain = displayLyrics(candidate.plainLyrics)
                                 if (synced.isNullOrBlank() && plain.isNullOrBlank()) return@mapNotNull null
                                 val item = LyricsSearchResultItem(
                                     id = candidate.id.take(MAX_SEARCH_METADATA_CHARS),
@@ -398,20 +409,6 @@ object LocalLyricsManager {
                                 val bestRaw = candidate.bestRaw
                                 if (bestRaw.isNullOrBlank()) return@mapNotNull null
                                 if (bestRaw.length > MAX_SEARCH_LYRICS_CHARS) return@mapNotNull null
-                                fun displayLyrics(raw: String?): String? = raw
-                                    ?.takeIf { it.length <= MAX_SEARCH_LYRICS_CHARS }
-                                    ?.let { lyrics ->
-                                        if (source.id == "kugou") {
-                                            LyricsRepository.applySourceDisplayOptionsToText(
-                                                source = source,
-                                                lyrics = lyrics,
-                                                title = safeTitle,
-                                                artist = safeArtist,
-                                            )
-                                        } else {
-                                            lyrics
-                                        }
-                                    }
                                 val syncedLyrics = displayLyrics(candidate.syncedLyrics)
                                 val plainLyrics = displayLyrics(candidate.plainLyrics)
                                 if (syncedLyrics.isNullOrBlank() && plainLyrics.isNullOrBlank()) {
