@@ -181,29 +181,17 @@ object LyricsRepository {
 
     /** Kuwo can append timestamped simplified-Chinese credit rows after the actual lyrics. */
     private fun removeKuwoTrailingTimestamp(lines: List<LyricLine>): List<LyricLine> {
-        var index = lines.lastIndex
-        var removedAny = false
-        while (index >= 0) {
-            val line = lines[index]
-            val rawText = line.text.ifBlank { line.words.joinToString("") { it.text } }
-            val text = normalizeKuwoTrailingCreditText(rawText)
-            if (text.isBlank()) {
-                index--
-                continue
-            }
-            if (KUWO_TRAILING_METADATA_LABEL.matches(text)) {
-                removedAny = true
-                index--
-                continue
-            }
-            break
+        val rows = lines.map { line ->
+            line.text.ifBlank { line.words.joinToString("") { it.text } }
         }
-        return if (removedAny) lines.take(index + 1) else lines
+        val start = trailingKuwoMetadataStartIndex(rows) ?: return lines
+        return lines.take(start)
     }
 
     private fun trailingKuwoMetadataStartIndex(rows: List<String>): Int? {
         var index = rows.lastIndex
         var firstCreditIndex: Int? = null
+        var foundUnlabeledChineseCredit = false
         while (index >= 0) {
             val text = normalizeKuwoTrailingCreditText(rows[index])
             if (text.isBlank()) {
@@ -215,9 +203,47 @@ object LyricsRepository {
                 index--
                 continue
             }
+            if (isUnlabeledChineseKuwoCredit(text)) {
+                firstCreditIndex = index
+                foundUnlabeledChineseCredit = true
+                index--
+                continue
+            }
             break
         }
+        if (foundUnlabeledChineseCredit) {
+            val lyricsBeforeCredit = rows.take(firstCreditIndex ?: return null)
+            if (lyricsBeforeCredit.none { containsJapaneseKana(normalizeKuwoTrailingCreditText(it)) }) {
+                return null
+            }
+        }
         return firstCreditIndex
+    }
+
+    /**
+     * Some Kuwo responses append an untitled Chinese phrase instead of a
+     * conventional "作词: ..." label. Only remove that form when the preceding
+     * lyrics contain Japanese kana, which avoids treating an ordinary Chinese
+     * song's final lyric as metadata.
+     */
+    private fun isUnlabeledChineseKuwoCredit(text: String): Boolean {
+        val hasHan = text.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
+        val hasKanaOrHangul = text.any { char ->
+            Character.UnicodeScript.of(char.code) in setOf(
+                Character.UnicodeScript.HIRAGANA,
+                Character.UnicodeScript.KATAKANA,
+                Character.UnicodeScript.HANGUL,
+            )
+        }
+        val hasChineseSpecificCharacter = text.any { it in KUWO_CHINESE_SPECIFIC_CHARACTERS }
+        return hasHan && !hasKanaOrHangul && hasChineseSpecificCharacter
+    }
+
+    private fun containsJapaneseKana(text: String): Boolean = text.any { char ->
+        Character.UnicodeScript.of(char.code) in setOf(
+            Character.UnicodeScript.HIRAGANA,
+            Character.UnicodeScript.KATAKANA,
+        )
     }
 
     /** Remove Kuwo's timing syntax before checking its final metadata row. */
@@ -298,6 +324,7 @@ object LyricsRepository {
     )
     private val KUWO_INVISIBLE_FORMATTING = Regex("[\\u200B-\\u200D\\u2060\\uFEFF]")
     private val KUWO_WHITESPACE = Regex("\\s+")
+    private const val KUWO_CHINESE_SPECIFIC_CHARACTERS = "的这们么为与从来对发说没个该时点还会让着爱见过里开进处业随"
 
     private const val MAX_KUGOU_METADATA_HEADER_ROWS = 24
 
