@@ -169,8 +169,8 @@ object LyricsRepository {
             }
             "liriqo_kuwo", "kuwo" -> {
                 if (settings.removeKuwoTrailingTimestamp.value) {
-                    trailingKuwoMetadataRowIndex(rows)?.let { index ->
-                        rows = rows.filterIndexed { rowIndex, _ -> rowIndex != index }
+                    trailingKuwoMetadataStartIndex(rows)?.let { index ->
+                        rows = rows.take(index)
                     }
                 }
             }
@@ -179,27 +179,54 @@ object LyricsRepository {
         return rows.joinToString("\n")
     }
 
-    /** Kuwo can append one timestamped simplified-Chinese credit after the actual lyrics. */
+    /** Kuwo can append timestamped simplified-Chinese credit rows after the actual lyrics. */
     private fun removeKuwoTrailingTimestamp(lines: List<LyricLine>): List<LyricLine> {
-        val index = lines.indexOfLast { line ->
-            line.text.isNotBlank() || line.words.any { word -> word.text.isNotBlank() }
+        var index = lines.lastIndex
+        var removedAny = false
+        while (index >= 0) {
+            val line = lines[index]
+            val rawText = line.text.ifBlank { line.words.joinToString("") { it.text } }
+            val text = normalizeKuwoTrailingCreditText(rawText)
+            if (text.isBlank()) {
+                index--
+                continue
+            }
+            if (KUWO_TRAILING_METADATA_LABEL.matches(text)) {
+                removedAny = true
+                index--
+                continue
+            }
+            break
         }
-        if (index < 0) return lines
-        val line = lines[index]
-        val text = line.text.ifBlank { line.words.joinToString("") { it.text } }.trim()
-        return if (KUWO_TRAILING_METADATA_LABEL.matches(text)) {
-            lines.filterIndexed { lineIndex, _ -> lineIndex != index }
-        } else {
-            lines
-        }
+        return if (removedAny) lines.take(index + 1) else lines
     }
 
-    private fun trailingKuwoMetadataRowIndex(rows: List<String>): Int? {
-        val index = rows.indexOfLast(String::isNotBlank)
-        if (index < 0) return null
-        val text = stripKugouTimestamps(rows[index]).trim()
-        return index.takeIf { KUWO_TRAILING_METADATA_LABEL.matches(text) }
+    private fun trailingKuwoMetadataStartIndex(rows: List<String>): Int? {
+        var index = rows.lastIndex
+        var firstCreditIndex: Int? = null
+        while (index >= 0) {
+            val text = normalizeKuwoTrailingCreditText(rows[index])
+            if (text.isBlank()) {
+                index--
+                continue
+            }
+            if (KUWO_TRAILING_METADATA_LABEL.matches(text)) {
+                firstCreditIndex = index
+                index--
+                continue
+            }
+            break
+        }
+        return firstCreditIndex
     }
+
+    /** Remove Kuwo's timing syntax before checking its final metadata row. */
+    private fun normalizeKuwoTrailingCreditText(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFKC)
+            .replace(KUWO_TIMESTAMP_MARKUP, "")
+            .replace(KUWO_LEADING_BARE_TIMESTAMP, "")
+            .replace(KUWO_INVISIBLE_FORMATTING, "")
+            .trim()
 
     private fun removeKugouMetadataLines(lines: List<LyricLine>, title: String, artist: String): List<LyricLine> {
         val removed = kugouMetadataRowsToRemove(lines.map(LyricLine::text), title, artist)
@@ -259,6 +286,13 @@ object LyricsRepository {
         """^\s*(?:作词(?:者)?|作曲(?:者)?|编曲(?:者)?|填词|谱曲|词曲|歌词|演唱(?:者)?|歌手(?:名)?|歌曲名|歌名|制作(?:人)?|监制|编审|混音|录音|母带|和声|出品|词|曲)\s*[:：=＝]\s*\S.*$""",
         RegexOption.IGNORE_CASE,
     )
+    private val KUWO_TIMESTAMP_MARKUP = Regex(
+        """(?:\[\s*(?:\d{1,2}:)?\d{1,3}:\d{2}(?:[.:]\d{1,3})?\s*]|<\s*(?:\d{1,2}:)?\d{1,3}:\d{2}(?:[.:]\d{1,3})?\s*>|\[\s*\d{1,8}\s*,\s*\d{1,8}\s*]|\(\s*\d{1,8}\s*,\s*\d{1,8}(?:\s*,\s*\d{1,8})?\s*\))""",
+    )
+    private val KUWO_LEADING_BARE_TIMESTAMP = Regex(
+        """^\s*(?:(?:\d{1,2}:)?\d{1,3}:\d{2}(?:[.:]\d{1,3})?)\s*""",
+    )
+    private val KUWO_INVISIBLE_FORMATTING = Regex("[\\u200B-\\u200D\\u2060\\uFEFF]")
 
     private const val MAX_KUGOU_METADATA_HEADER_ROWS = 24
 
