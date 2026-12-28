@@ -1929,6 +1929,15 @@
     <string name="lyrics_debug_logs">歌詞デバッグログ</string>
     <string name="lyrics_debug_logs_subtitle">歌詞画面にAPIリクエストとスクレイピング状況を表示します</string>
     <string name="output_precision">出力精度</string>
+    <string name="audio_fidelity">オーディオ忠実度</string>
+    <string name="audio_fidelity_subtitle">測定した PCM の入力・出力と、確認済みの伝送状態を表示します。アプリより後段の処理は確認できない場合があります。</string>
+    <string name="audio_fidelity_idle">再生すると現在の出力経路を表示します</string>
+    <string name="audio_fidelity_unverified">Android 出力・未検証</string>
+    <string name="audio_fidelity_bit_perfect">ビットパーフェクト</string>
+    <string name="audio_fidelity_dac_conversion">DACに合わせて変換</string>
+    <string name="audio_fidelity_modified">出力で変更あり</string>
+    <string name="audio_fidelity_source">入力</string>
+    <string name="audio_fidelity_output">出力</string>
     <string name="bit_perfect_playback">ビットパーフェクト再生</string>
     <string name="bit_perfect_playback_subtitle">USBまたは内蔵DAC向けの未加工出力を選びます。音声エフェクトや端末の音量調整が無効になる場合があります。</string>
     <string name="bit_perfect_mode_off_subtitle">Androidのミキサーとアプリの音声エフェクトを通して再生します。</string>

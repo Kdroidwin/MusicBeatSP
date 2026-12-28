@@ -2057,6 +2057,15 @@
     <string name="lyrics_debug_logs">Lyrics Debug Logs</string>
     <string name="lyrics_debug_logs_subtitle">Show live API queries and scraper activity in the lyrics panel</string>
     <string name="output_precision">Output precision</string>
+    <string name="audio_fidelity">Audio fidelity</string>
+    <string name="audio_fidelity_subtitle">Shows measured PCM input and output plus verified transport status. Processing after the app may not be observable.</string>
+    <string name="audio_fidelity_idle">Play audio to see the active output path</string>
+    <string name="audio_fidelity_unverified">Android output · not verified</string>
+    <string name="audio_fidelity_bit_perfect">Bit-Perfect</string>
+    <string name="audio_fidelity_dac_conversion">DAC conversion</string>
+    <string name="audio_fidelity_modified">Output modified</string>
+    <string name="audio_fidelity_source">source</string>
+    <string name="audio_fidelity_output">output</string>
     <string name="bit_perfect_playback">Bit-perfect playback</string>
     <string name="bit_perfect_playback_subtitle">Choose an unprocessed output route for USB or built-in DACs. Audio effects and phone volume may be bypassed.</string>
     <string name="bit_perfect_mode_off_subtitle">Audio uses Android\'s mixer and the app\'s audio effects.</string>

@@ -208,6 +208,8 @@ import com.music.bitchord.data.settings.DownloadStorageMode
 import com.music.bitchord.data.settings.HeadphoneBurnInSource
 import com.music.bitchord.data.settings.BluetoothButtonAction
 import com.music.bitchord.ui.player.AudioVisualizationPanel
+import com.music.bitchord.ui.player.AudioPipelineDialog
+import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.data.settings.FolderArtworkFallbackMode
 import com.music.bitchord.data.settings.PlaylistRefreshIndicatorStyle
 import com.music.bitchord.data.settings.HomeTabTitleMode
@@ -3860,6 +3862,7 @@ fun SettingsScreen(
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
     var selectedSettingsCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var showProxyEditor by rememberSaveable { mutableStateOf(false) }
+    var showAudioFidelityDetails by rememberSaveable { mutableStateOf(false) }
     var showArtistSignatureEditor by rememberSaveable { mutableStateOf(false) }
     var showSpotifyCanvasEditor by rememberSaveable { mutableStateOf(false) }
     var showLauncherIconPicker by rememberSaveable { mutableStateOf(false) }
@@ -4883,6 +4886,12 @@ fun SettingsScreen(
                 val modes = OutputPcmMode.entries
                 AppSettings.setOutputPcmMode(modes[(modes.indexOf(outputPcmMode) + 1) % modes.size])
             },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.audio_fidelity),
+            subtitle = context.getString(R.string.audio_fidelity_subtitle),
+            keywords = listOf("audio fidelity", "bit perfect", "output path", "sample rate", "audio quality", "オーディオ忠実度", "ビットパーフェクト", "出力経路", "サンプルレート", "音質"),
+            activate = { showAudioFidelityDetails = true },
         ),
         SettingsSearchEntry(
             title = context.getString(R.string.audio_focus_level),
@@ -6499,6 +6508,10 @@ fun SettingsScreen(
                 selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
                 onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
                 modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+            RowDivider()
+            AudioFidelitySettingsCard(
+                onClick = { showAudioFidelityDetails = true },
             )
             RowDivider()
             SettingsRow(
@@ -11669,6 +11682,23 @@ fun SettingsScreen(
         show = showProxyEditor,
         onDismiss = { showProxyEditor = false },
     )
+    if (showAudioFidelityDetails) {
+        val colors = MaterialTheme.colorScheme
+        AudioPipelineDialog(
+            artworkPalette = ArtworkPalette(
+                background = colors.surfaceContainerHigh,
+                wash = colors.surfaceContainer,
+                elevated = colors.surfaceContainerLow,
+                accent = colors.primary,
+                onBackground = colors.onSurface,
+                onBackgroundVariant = colors.onSurfaceVariant,
+                divider = colors.outlineVariant,
+            ),
+            artworkUrl = null,
+            useArtworkColor = false,
+            onDismiss = { showAudioFidelityDetails = false },
+        )
+    }
     SpotifyCanvasSetupDialog(
         show = showSpotifyCanvasEditor,
         onDismiss = { showSpotifyCanvasEditor = false },
