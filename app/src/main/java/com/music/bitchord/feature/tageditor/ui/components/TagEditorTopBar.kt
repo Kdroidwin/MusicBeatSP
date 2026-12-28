@@ -16,17 +16,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
+import com.music.bitchord.ui.components.IosMenuShape
+import com.music.bitchord.ui.components.iosMenuColors
+import com.music.bitchord.ui.components.iosMenuPanel
+import com.music.bitchord.ui.player.LocalPlayerMenuBackdropState
 import com.music.bitchord.ui.theme.ArtworkPalette
+import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,7 +49,15 @@ fun TagEditorTopBar(
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val menuPalette = playerMenuPalette.takeIf { usePlayerDesign }
 
+    CompositionLocalProvider(
+        LocalPlayerMenuPalette provides menuPalette,
+        // This menu should use the tag editor's artwork palette, even when it
+        // was opened from the player, whose live backdrop belongs to another
+        // popup surface.
+        LocalPlayerMenuBackdropState provides null,
+    ) {
     TopAppBar(
         title = {
             Text(
@@ -61,6 +76,7 @@ fun TagEditorTopBar(
         },
         actions = {
             Box {
+                val playerMenuColors = if (usePlayerDesign) iosMenuColors() else null
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
@@ -72,16 +88,25 @@ fun TagEditorTopBar(
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
-                    containerColor = if (usePlayerDesign) {
-                        playerMenuPalette?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh
+                    containerColor = playerMenuColors?.let { Color.Transparent } ?: MenuDefaults.containerColor,
+                    shape = if (playerMenuColors != null) IosMenuShape else RoundedCornerShape(48.dp),
+                    modifier = if (playerMenuColors != null) {
+                        Modifier.iosMenuPanel(
+                            colors = playerMenuColors,
+                            translucent = false,
+                        )
                     } else {
-                        MenuDefaults.containerColor
+                        Modifier.clip(RoundedCornerShape(48.dp))
                     },
-                    modifier = Modifier.clip(RoundedCornerShape(48.dp)),
                 ) {
                     if (onSearchMusicBrainz != null) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.musicbrainz_search_action)) },
+                            text = {
+                                Text(
+                                    stringResource(R.string.musicbrainz_search_action),
+                                    color = playerMenuColors?.label ?: MaterialTheme.colorScheme.onSurface,
+                                )
+                            },
                             onClick = {
                                 menuOpen = false
                                 onSearchMusicBrainz()
@@ -90,7 +115,12 @@ fun TagEditorTopBar(
                     }
                     if (onShowHistory != null) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.tag_editor_history)) },
+                            text = {
+                                Text(
+                                    stringResource(R.string.tag_editor_history),
+                                    color = playerMenuColors?.label ?: MaterialTheme.colorScheme.onSurface,
+                                )
+                            },
                             onClick = {
                                 menuOpen = false
                                 onShowHistory()
@@ -99,7 +129,12 @@ fun TagEditorTopBar(
                     }
                     if (onSwapTitleAndComment != null) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.tag_editor_swap_title_comment)) },
+                            text = {
+                                Text(
+                                    stringResource(R.string.tag_editor_swap_title_comment),
+                                    color = playerMenuColors?.label ?: MaterialTheme.colorScheme.onSurface,
+                                )
+                            },
                             onClick = {
                                 menuOpen = false
                                 onSwapTitleAndComment()
@@ -107,14 +142,24 @@ fun TagEditorTopBar(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tag_editor_search_online_image)) },
+                        text = {
+                            Text(
+                                stringResource(R.string.tag_editor_search_online_image),
+                                color = playerMenuColors?.label ?: MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
                         onClick = {
                             menuOpen = false
                             onSearchOnlineImage()
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tag_editor_restore_original_tags)) },
+                        text = {
+                            Text(
+                                stringResource(R.string.tag_editor_restore_original_tags),
+                                color = playerMenuColors?.label ?: MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
                         onClick = {
                             menuOpen = false
                             onResetTags()
@@ -132,4 +177,5 @@ fun TagEditorTopBar(
         ),
         modifier = modifier,
     )
+    }
 }
