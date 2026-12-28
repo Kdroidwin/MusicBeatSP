@@ -28,10 +28,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.components.IosMenuShape
 import com.music.bitchord.ui.components.iosMenuColors
 import com.music.bitchord.ui.components.iosMenuPanel
 import com.music.bitchord.ui.player.LocalPlayerMenuBackdropState
+import com.music.bitchord.ui.player.PlayerMenuBackdropState
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
 
@@ -46,6 +48,7 @@ fun TagEditorTopBar(
     onResetTags: () -> Unit,
     usePlayerDesign: Boolean = false,
     playerMenuPalette: ArtworkPalette? = null,
+    backdropSong: Song? = null,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -53,10 +56,15 @@ fun TagEditorTopBar(
 
     CompositionLocalProvider(
         LocalPlayerMenuPalette provides menuPalette,
-        // This menu should use the tag editor's artwork palette, even when it
-        // was opened from the player, whose live backdrop belongs to another
-        // popup surface.
-        LocalPlayerMenuBackdropState provides null,
+        // Use this editor's song backdrop instead of inheriting the player
+        // backdrop: the editor may be opened for a different track.
+        LocalPlayerMenuBackdropState provides (
+            if (usePlayerDesign) {
+                backdropSong?.let { PlayerMenuBackdropState(it, emptyList()) }
+            } else {
+                null
+            }
+        ),
     ) {
     TopAppBar(
         title = {

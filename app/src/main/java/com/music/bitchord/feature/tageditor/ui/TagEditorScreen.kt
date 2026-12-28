@@ -299,6 +299,7 @@ private fun TagEditorScreenContent(
                 onBackClick = onNavigateBack,
                 usePlayerDesign = usePlayerDesign,
                 playerMenuPalette = playerMenuPalette,
+                backdropSong = song,
                 onSearchOnlineImage = {
                     openWebSearch("${tags.artist} ${tags.album.ifEmpty { tags.title }} album cover")
                 },
