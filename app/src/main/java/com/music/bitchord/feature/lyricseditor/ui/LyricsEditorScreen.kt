@@ -19,7 +19,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Forward5
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Pause
@@ -51,6 +55,8 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -64,6 +70,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -109,6 +116,11 @@ import com.music.bitchord.feature.lyricseditor.ui.viewmodel.LyricsEditorViewMode
 import com.music.bitchord.feature.lyrics.manager.LyricsExtensionManager
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.theme.SystemBarIcons
+import com.music.bitchord.ui.components.IosMenuShape
+import com.music.bitchord.ui.components.iosMenuColors
+import com.music.bitchord.ui.components.iosMenuPanel
+import com.music.bitchord.ui.theme.LocalPlayerMenuPalette
+import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.rememberPlayerBackdropColorScheme
 import com.music.bitchord.ui.theme.rememberSongArtworkUrl
 import com.music.bitchord.ui.player.PlayerBackgroundThemeBackdrop
@@ -166,6 +178,7 @@ fun LyricsEditorScreen(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun LyricsEditorScreenContent(
     song: Song,
     onBackClick: () -> Unit,
@@ -216,6 +229,8 @@ private fun LyricsEditorScreenContent(
     }
     var showShiftTimestampsDialog by remember { mutableStateOf(false) }
     var showSetFirstTimestampDialog by remember { mutableStateOf(false) }
+    var selectedSyncLineIndex by remember { mutableStateOf<Int?>(null) }
+    var editingSyncLineIndex by remember { mutableStateOf<Int?>(null) }
     var proposedOrthography by remember { mutableStateOf<String?>(null) }
     var isCorrectingOrthography by remember { mutableStateOf(false) }
     val lyricsEditorScope = rememberCoroutineScope()
@@ -244,6 +259,11 @@ private fun LyricsEditorScreenContent(
             )
         }
     }
+    val syncLineMenuPalette = rememberArtworkPalette(
+        imageUrl = rememberSongArtworkUrl(song, PLAYER_ART_PX)
+            .takeIf { selectedSyncLineIndex != null },
+        artPx = PLAYER_ART_PX,
+    )
     val isTimeSynced = remember(currentText) {
         currentText.contains(Regex("""\[\d{1,3}:\d{2}"""))
     }
@@ -806,16 +826,22 @@ private fun LyricsEditorScreenContent(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable(enabled = !line.isMetadata && !isSaving) {
-                                                val stamped = stampLrcLine(line.raw, playbackPositionMs)
-                                                val updatedLines = textFieldValue.text.split('\n').toMutableList()
-                                                if (line.index in updatedLines.indices) {
-                                                    updatedLines[line.index] = stamped
-                                                    val updatedText = updatedLines.joinToString("\n")
-                                                    textFieldValue = TextFieldValue(updatedText, TextRange(updatedText.length))
-                                                    viewModel.updateText(updatedText)
-                                                }
-                                            }
+                                            .combinedClickable(
+                                                enabled = !isSaving,
+                                                onClick = {
+                                                    if (!line.isMetadata) {
+                                                        val stamped = stampLrcLine(line.raw, playbackPositionMs)
+                                                        val updatedLines = textFieldValue.text.split('\n').toMutableList()
+                                                        if (line.index in updatedLines.indices) {
+                                                            updatedLines[line.index] = stamped
+                                                            val updatedText = updatedLines.joinToString("\n")
+                                                            textFieldValue = TextFieldValue(updatedText, TextRange(updatedText.length))
+                                                            viewModel.updateText(updatedText)
+                                                        }
+                                                    }
+                                                },
+                                                onLongClick = { selectedSyncLineIndex = line.index },
+                                            )
                                             .padding(horizontal = 14.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -852,6 +878,57 @@ private fun LyricsEditorScreenContent(
                                                 contentDescription = stringResource(R.string.lyrics_sync_preview_line),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
+                                        }
+                                        if (selectedSyncLineIndex == line.index) {
+                                            CompositionLocalProvider(
+                                                LocalPlayerMenuPalette provides syncLineMenuPalette,
+                                            ) {
+                                                val menuColors = iosMenuColors()
+                                                DropdownMenu(
+                                                    expanded = true,
+                                                    onDismissRequest = { selectedSyncLineIndex = null },
+                                                    modifier = Modifier.iosMenuPanel(
+                                                        colors = menuColors,
+                                                        translucent = false,
+                                                    ),
+                                                    shape = IosMenuShape,
+                                                    containerColor = Color.Transparent,
+                                                    tonalElevation = 0.dp,
+                                                ) {
+                                                    if (SYNC_STAMP.containsMatchIn(line.raw)) {
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(R.string.lyrics_sync_edit_line_timestamp), color = menuColors.label) },
+                                                            leadingIcon = {
+                                                                Icon(Icons.Rounded.Edit, contentDescription = null, tint = menuColors.secondaryLabel)
+                                                            },
+                                                            onClick = {
+                                                                timestampInput = parseLrcTime(line.timestamp)
+                                                                    ?.let(::formatLrcTime)
+                                                                    ?.let { "[$it]" }
+                                                                    ?: "[00:00.00]"
+                                                                editingSyncLineIndex = line.index
+                                                                selectedSyncLineIndex = null
+                                                            },
+                                                        )
+                                                    }
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(R.string.lyrics_sync_delete_line), color = menuColors.label) },
+                                                        leadingIcon = {
+                                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = menuColors.secondaryLabel)
+                                                        },
+                                                        onClick = {
+                                                            selectedSyncLineIndex = null
+                                                            val updatedLines = textFieldValue.text.split('\n').toMutableList()
+                                                            if (line.index in updatedLines.indices) {
+                                                                updatedLines.removeAt(line.index)
+                                                                val updatedText = updatedLines.joinToString("\n")
+                                                                textFieldValue = TextFieldValue(updatedText, TextRange(updatedText.length))
+                                                                viewModel.updateText(updatedText)
+                                                            }
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f))
@@ -1014,6 +1091,47 @@ private fun LyricsEditorScreenContent(
             },
             dismissButton = {
                 TextButton(onClick = { showSetFirstTimestampDialog = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    editingSyncLineIndex?.let { lineIndex ->
+        AlertDialog(
+            onDismissRequest = { editingSyncLineIndex = null },
+            title = { Text(stringResource(R.string.lyrics_sync_timestamp_dialog_title)) },
+            text = {
+                OutlinedTextField(
+                    value = timestampInput,
+                    onValueChange = { timestampInput = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.lyrics_timestamp_format)) },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val positionMs = LyricsTimestampEditor.parseInput(timestampInput)
+                    val currentLines = textFieldValue.text.split('\n').toMutableList()
+                    val updatedLine = currentLines.getOrNull(lineIndex)?.let { raw ->
+                        positionMs?.let { replaceLrcLineTimestamp(raw, it) }
+                    }
+                    if (positionMs == null) {
+                        Toast.makeText(context, R.string.lyrics_timestamp_format_error, Toast.LENGTH_SHORT).show()
+                    } else if (updatedLine == null) {
+                        Toast.makeText(context, R.string.lyrics_no_timestamps_found, Toast.LENGTH_SHORT).show()
+                        editingSyncLineIndex = null
+                    } else {
+                        currentLines[lineIndex] = updatedLine
+                        val updatedText = currentLines.joinToString("\n")
+                        textFieldValue = TextFieldValue(updatedText, TextRange(updatedText.length))
+                        viewModel.updateText(updatedText)
+                        editingSyncLineIndex = null
+                    }
+                }) { Text(stringResource(R.string.lyrics_timestamp_apply)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingSyncLineIndex = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
             },
         )
     }
@@ -1344,4 +1462,9 @@ private fun parseLrcTime(timestamp: String): Long? {
 private fun stampLrcLine(raw: String, positionMs: Long): String {
     val body = raw.replace(SYNC_PREFIX, "").trimStart()
     return "[${formatLrcTime(positionMs)}]$body"
+}
+
+private fun replaceLrcLineTimestamp(raw: String, positionMs: Long): String? {
+    val timestamp = SYNC_STAMP.find(raw) ?: return null
+    return raw.replaceRange(timestamp.range, "[${formatLrcTime(positionMs)}]")
 }

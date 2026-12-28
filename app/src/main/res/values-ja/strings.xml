@@ -1680,6 +1680,9 @@
     <string name="artist_slash_exceptions_add">追加</string>
     <string name="lyrics_sync_save">同期歌詞を保存</string>
     <string name="lyrics_sync_preview_line">この歌詞行の位置へ移動</string>
+    <string name="lyrics_sync_edit_line_timestamp">タイムスタンプを編集</string>
+    <string name="lyrics_sync_delete_line">行を削除</string>
+    <string name="lyrics_sync_timestamp_dialog_title">歌詞のタイムスタンプを編集</string>
     <string name="lyrics_sync_previous">前の曲</string>
     <string name="lyrics_sync_next">次の曲</string>
     <string name="remove_netease_lyric_credits">NetEaseの歌詞からクレジット行を削除</string>
