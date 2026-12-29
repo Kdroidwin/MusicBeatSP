@@ -1545,8 +1545,8 @@
     <string name="preload_album_art_failed_generic">端末内の曲を確認できませんでした。音声アクセスを確認して再試行してください。</string>
     <string name="preload_album_art_partial_failure">一部の曲のアートを読み込めませんでした。対象ファイルへのアクセスを確認してください。</string>
     <string name="preload_album_art_working">読み込み中…</string>
-    <string name="hide_player_artist">プレーヤーでアーティスト名を隠す</string>
-    <string name="hide_player_artist_subtitle">曲名は残して、アーティスト名だけを隠します</string>
+    <string name="hide_player_artist">曲名の下にアーティスト名を表示</string>
+    <string name="hide_player_artist_subtitle">プレイヤー画面の曲名の下にあるアーティスト名を表示または非表示にします。</string>
     <string name="hide_unknown_player_artist">不明なアーティストを隠す</string>
     <string name="hide_unknown_player_artist_subtitle">アーティスト名がUnknown Artistの場合、自動的に行を隠します</string>
     <string name="hide_unknown_mini_player_artist">ミニプレイヤーで不明なアーティストを隠す</string>

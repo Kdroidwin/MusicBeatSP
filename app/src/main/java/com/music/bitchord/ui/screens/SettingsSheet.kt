@@ -4349,7 +4349,7 @@ fun SettingsScreen(
         settingsSearchExtras.hideRadioTopLabels,
         SettingsSearchEntry(context.getString(R.string.show_navigation_bar), context.getString(R.string.show_navigation_bar_search_help), listOf("navigation bar", "ナビゲーションバー", "戻る", "home"), showNavigationBar) { AppSettings.setShowNavigationBar(!showNavigationBar) },
         SettingsSearchEntry(context.getString(R.string.music_only_device_mode), context.getString(R.string.music_only_device_mode_subtitle), listOf("music only", "screen pinning", "lock screen", "home", "音楽専用", "画面固定", "ロック画面", "ホーム"), musicOnlyDeviceMode) { AppSettings.setMusicOnlyDeviceMode(!musicOnlyDeviceMode) },
-        SettingsSearchEntry(context.getString(R.string.hide_player_artist), context.getString(R.string.hide_player_artist_subtitle), listOf("artist", "アーティスト", "player"), hidePlayerArtist) { AppSettings.setHidePlayerArtist(!hidePlayerArtist) },
+        SettingsSearchEntry(context.getString(R.string.hide_player_artist), context.getString(R.string.hide_player_artist_subtitle), listOf("artist", "アーティスト", "player", "title", "曲名", "表示"), !hidePlayerArtist) { AppSettings.setHidePlayerArtist(!hidePlayerArtist) },
         SettingsSearchEntry(context.getString(R.string.player_lyrics_strip), context.getString(R.string.player_lyrics_strip_subtitle), listOf("lyrics", "歌詞", "strip", "player"), showPlayerLyricsStrip) { AppSettings.setShowPlayerLyricsStrip(!showPlayerLyricsStrip) },
         SettingsSearchEntry(context.getString(R.string.hide_player_lyrics_strip_chevron), context.getString(R.string.hide_player_lyrics_strip_chevron_subtitle), listOf("lyrics", "歌詞", "seek bar", "chevron", "arrow", "矢印", "右向き", "シークバー"), hidePlayerLyricsStripChevron) { AppSettings.setHidePlayerLyricsStripChevron(!hidePlayerLyricsStripChevron) },
         SettingsSearchEntry(
@@ -7697,8 +7697,8 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.hide_player_artist_subtitle),
                 trailing = {
                     Switch(
-                        checked = hidePlayerArtist,
-                        onCheckedChange = AppSettings::setHidePlayerArtist,
+                        checked = !hidePlayerArtist,
+                        onCheckedChange = { show -> AppSettings.setHidePlayerArtist(!show) },
                     )
                 },
                 onClick = { AppSettings.setHidePlayerArtist(!hidePlayerArtist) },

@@ -1680,8 +1680,8 @@
     <string name="preload_album_art_failed_generic">The local music scan failed. Check audio access and try again.</string>
     <string name="preload_album_art_partial_failure">Some track artwork could not be loaded. Check access to those files.</string>
     <string name="preload_album_art_working">Loading…</string>
-    <string name="hide_player_artist">Hide artist on player</string>
-    <string name="hide_player_artist_subtitle">Keep the track title and hide only the artist line</string>
+    <string name="hide_player_artist">Show artist under title on player</string>
+    <string name="hide_player_artist_subtitle">Show or hide the artist line below the track title</string>
     <string name="hide_unknown_player_artist">Hide unknown artist</string>
     <string name="hide_unknown_player_artist_subtitle">Automatically hide the artist line when its name is Unknown Artist</string>
     <string name="hide_unknown_mini_player_artist">Hide unknown artist in mini player</string>
