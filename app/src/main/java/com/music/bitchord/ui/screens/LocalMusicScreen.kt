@@ -880,7 +880,7 @@ fun LocalMusicScreen(
         if (initialTab != LOCAL_TAB_SONGS) return@LaunchedEffect
         val artistKey = localCollectionEntryCacheKey(
             "artists:$isDownloads",
-            songs,
+            sortedSongs,
             sortOrder,
             artistSort,
             artistManualOrder.hashCode(),
@@ -892,7 +892,7 @@ fun LocalMusicScreen(
         )
         val albumArtistKey = localCollectionEntryCacheKey(
             "album-artists:$isDownloads",
-            songs,
+            sortedSongs,
             sortOrder,
             artistSort,
             albumArtistManualOrder.hashCode(),
@@ -901,7 +901,7 @@ fun LocalMusicScreen(
         )
         val albumKey = localCollectionEntryCacheKey(
             "albums:$isDownloads",
-            songs,
+            sortedSongs,
             sortOrder,
             System.identityHashCode(collections),
             albumSort,
@@ -1954,7 +1954,7 @@ fun LocalMusicScreen(
                 key == "tab:$LOCAL_TAB_ARTISTS" -> {
                     val unknownArtistStr = stringResource(R.string.unknown_artist)
                     val artistCacheKey = remember(
-                        songs,
+                        sortedSongs,
                         sortOrder,
                         artistSort,
                         artistManualOrder,
@@ -1966,7 +1966,7 @@ fun LocalMusicScreen(
                     ) {
                         localCollectionEntryCacheKey(
                             "artists:$isDownloads",
-                            songs,
+                            sortedSongs,
                             sortOrder,
                             artistSort,
                             artistManualOrder.hashCode(),
@@ -2059,7 +2059,7 @@ fun LocalMusicScreen(
 
                 key == "tab:$LOCAL_TAB_ALBUM_ARTISTS" -> {
                     val albumArtistCacheKey = remember(
-                        songs,
+                        sortedSongs,
                         sortOrder,
                         artistSort,
                         albumArtistManualOrder,
@@ -2069,7 +2069,7 @@ fun LocalMusicScreen(
                     ) {
                         localCollectionEntryCacheKey(
                             "album-artists:$isDownloads",
-                            songs,
+                            sortedSongs,
                             sortOrder,
                             artistSort,
                             albumArtistManualOrder.hashCode(),
@@ -2157,7 +2157,7 @@ fun LocalMusicScreen(
 
                 key == "tab:$LOCAL_TAB_ALBUMS" -> {
                     val albumCacheKey = remember(
-                        songs,
+                        sortedSongs,
                         sortOrder,
                         collections,
                         albumSort,
@@ -2168,7 +2168,7 @@ fun LocalMusicScreen(
                     ) {
                         localCollectionEntryCacheKey(
                             "albums:$isDownloads",
-                            songs,
+                            sortedSongs,
                             sortOrder,
                             System.identityHashCode(collections),
                             albumSort,
