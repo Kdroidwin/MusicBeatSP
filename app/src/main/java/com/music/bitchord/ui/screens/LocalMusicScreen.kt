@@ -3233,6 +3233,16 @@ private fun isHttpArtworkUrl(value: String): Boolean =
     value.startsWith("http://", ignoreCase = true) ||
         value.startsWith("https://", ignoreCase = true)
 
+/** Keep track-level localUri/localPath artwork handling when a collection uses a song cover. */
+private fun ArtistEntry.artworkFallbackAt(px: Int, allowOnlineArtwork: Boolean): String? {
+    val songArtwork = songs.asSequence()
+        .mapNotNull { it.artworkAt(px) }
+        .firstOrNull { allowOnlineArtwork || !isHttpArtworkUrl(it) }
+    if (songArtwork != null) return songArtwork
+    return thumbnailUrl?.artworkAt(px)
+        ?.takeIf { allowOnlineArtwork || !isHttpArtworkUrl(it) }
+}
+
 @Composable
 private fun ArtistsTab(
     artists: List<ArtistEntry>,
@@ -3258,17 +3268,13 @@ private fun ArtistsTab(
         artists.map { entry ->
             val isLocalOnlyArtist = !allowRemoteArtwork ||
                 entry.name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) in localOnlyArtistNames
-            val localArtworkFallback = if (isLocalOnlyArtist) {
-                entry.songs.firstNotNullOfOrNull { song ->
-                    song.thumbnailUrl?.takeUnless(::isHttpArtworkUrl)
-                }
-            } else {
-                null
-            }
+            val fallbackArtwork = entry.artworkFallbackAt(
+                px = artistArtworkSizePx,
+                allowOnlineArtwork = !isLocalOnlyArtist,
+            )
             ArtistImage(
                 name = entry.name,
-                fallbackUrl = (if (isLocalOnlyArtist) localArtworkFallback else entry.thumbnailUrl)
-                    ?.artworkAt(artistArtworkSizePx),
+                fallbackUrl = fallbackArtwork,
                 isLarge = false,
                 allowOnlineLookup = allowRemoteArtwork && !isLocalOnlyArtist,
                 customArtworkUrl = ArtistArtworkStore.imageUriForLibraryArtist(entry.name, artistArtworkUris),
@@ -3349,13 +3355,10 @@ private fun ArtistsTab(
                 items(artists, key = { it.key }) { entry ->
                     val isLocalOnlyArtist = !allowRemoteArtwork ||
                         entry.name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) in localOnlyArtistNames
-                    val localArtworkFallback = if (isLocalOnlyArtist) {
-                        entry.songs.firstNotNullOfOrNull { song ->
-                            song.thumbnailUrl?.takeUnless(::isHttpArtworkUrl)
-                        }
-                    } else {
-                        null
-                    }
+                    val fallbackArtwork = entry.artworkFallbackAt(
+                        px = artistArtworkSizePx,
+                        allowOnlineArtwork = !isLocalOnlyArtist,
+                    )
                     ManualOrderItem(
                         itemKey = entry.key,
                         enabled = manualReorder,
@@ -3370,7 +3373,7 @@ private fun ArtistsTab(
                         ArtistGridCard(
                             name = entry.name,
                             songCount = entry.songs.size,
-                            thumbnailUrl = if (isLocalOnlyArtist) localArtworkFallback else entry.thumbnailUrl,
+                            thumbnailUrl = fallbackArtwork,
                             customArtworkUrl = ArtistArtworkStore.imageUriForLibraryArtist(entry.name, artistArtworkUris),
                             allowRemoteArtwork = allowRemoteArtwork && !isLocalOnlyArtist,
                             onClick = { onArtistClick(entry.name, entry.songs) },
@@ -3441,13 +3444,10 @@ private fun ArtistsTab(
                 items(artists, key = { it.key }) { entry ->
                     val isLocalOnlyArtist = !allowRemoteArtwork ||
                         entry.name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) in localOnlyArtistNames
-                    val localArtworkFallback = if (isLocalOnlyArtist) {
-                        entry.songs.firstNotNullOfOrNull { song ->
-                            song.thumbnailUrl?.takeUnless(::isHttpArtworkUrl)
-                        }
-                    } else {
-                        null
-                    }
+                    val fallbackArtwork = entry.artworkFallbackAt(
+                        px = artistArtworkSizePx,
+                        allowOnlineArtwork = !isLocalOnlyArtist,
+                    )
                     ManualOrderItem(
                         itemKey = entry.key,
                         enabled = manualReorder,
@@ -3463,7 +3463,7 @@ private fun ArtistsTab(
                             ArtistRow(
                                 name = entry.name,
                                 songCount = entry.songs.size,
-                                thumbnailUrl = if (isLocalOnlyArtist) localArtworkFallback else entry.thumbnailUrl,
+                                thumbnailUrl = fallbackArtwork,
                                 customArtworkUrl = ArtistArtworkStore.imageUriForLibraryArtist(entry.name, artistArtworkUris),
                                 allowRemoteArtwork = allowRemoteArtwork && !isLocalOnlyArtist,
                                 onClick = { onArtistClick(entry.name, entry.songs) },
@@ -3915,7 +3915,11 @@ private fun albumEntries(
             AlbumEntry(
                 title = name,
                 artist = group.firstOrNull()?.artist.orEmpty(),
-                thumbnailUrl = group.firstNotNullOfOrNull { it.thumbnailUrl },
+                // Preserve each track's local URI/path so the local artwork
+                // fetcher can extract embedded covers and apply the folder-art
+                // policy. The bare thumbnailUrl can point at a stale MediaStore
+                // proxy and skips that source selection.
+                thumbnailUrl = group.firstNotNullOfOrNull { it.artworkAt(ROW_ART_PX) },
                 playlist = false,
                 songs = group.sortedByAlbumTrackOrder(),
                 asked = false,
