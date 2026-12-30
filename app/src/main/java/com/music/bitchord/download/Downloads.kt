@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.innertube.StreamResolver
 import androidx.core.content.ContextCompat
@@ -75,12 +76,17 @@ object Downloads {
     private const val COPY_BUFFER_BYTES = 128 * 1024
     private const val KEY_SAVED_METADATA = "downloaded_tracks_metadata"
     private const val KEY_SAVED_COLLECTIONS = "downloaded_collections"
+    private const val KEY_FOLDER_EXPORTS = "downloaded_folder_exports"
 
     private lateinit var prefs: SharedPreferences
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), String.serializer())
     private val metadataSerializer = MapSerializer(String.serializer(), SavedSongMetadata.serializer())
     private val collectionSerializer = MapSerializer(String.serializer(), SavedCollection.serializer())
+    private val folderExportsSerializer = MapSerializer(
+        String.serializer(),
+        MapSerializer(String.serializer(), String.serializer()),
+    )
 
     private val _active = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val active: StateFlow<Map<String, DownloadState>> = _active.asStateFlow()
@@ -101,6 +107,7 @@ object Downloads {
      */
     private val _requested = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
     val requested: StateFlow<Map<String, Set<String>>> = _requested.asStateFlow()
+    private val _folderExports = MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
 
     /** Record that [videoIds] were asked for as [browseId]'s own release. */
     fun markRequested(browseId: String, videoIds: Collection<String>) {
@@ -162,6 +169,9 @@ object Downloads {
         }.getOrDefault(emptyMap())
         _collections.value = runCatching {
             json.decodeFromString(collectionSerializer, prefs.getString(KEY_SAVED_COLLECTIONS, null) ?: "{}")
+        }.getOrDefault(emptyMap())
+        _folderExports.value = runCatching {
+            json.decodeFromString(folderExportsSerializer, prefs.getString(KEY_FOLDER_EXPORTS, null) ?: "{}")
         }.getOrDefault(emptyMap())
     }
 
@@ -367,6 +377,39 @@ object Downloads {
         if (!isMissingLocalFile(recorded)) return recorded
         Log.d(TAG, "$videoId was downloaded but the file is gone; forgetting it")
         forget(videoId)
+        return null
+    }
+
+    /** True when this track has a recorded copy in the chosen SAF folder. */
+    fun isSavedInTree(videoId: String, treeUri: Uri): Boolean {
+        val key = treeKey(treeUri)
+        if (_folderExports.value[videoId]?.containsKey(key) == true) return true
+        val saved = _saved.value[videoId]?.toUri() ?: return false
+        return runCatching {
+            DocumentsContract.isTreeUri(saved) &&
+                saved.authority == treeUri.authority &&
+                DocumentsContract.getTreeDocumentId(saved) == DocumentsContract.getTreeDocumentId(treeUri)
+        }.getOrDefault(false)
+    }
+
+    private fun treeKey(uri: Uri): String = runCatching {
+        "${uri.authority}:${DocumentsContract.getTreeDocumentId(uri)}"
+    }.getOrElse { uri.normalizeScheme().toString() }
+
+    private suspend fun existingFolderExport(context: Context, videoId: String, treeUri: Uri): Uri? {
+        val key = treeKey(treeUri)
+        val recorded = _folderExports.value[videoId]?.get(key)?.toUri()
+            ?: _saved.value[videoId]?.toUri()?.takeIf { isSavedInTree(videoId, treeUri) }
+            ?: return null
+        if (DownloadStore.exists(context, recorded)) return recorded
+        record(
+            saved = { it },
+            meta = { it },
+            folderExports = { all ->
+                val perSong = all[videoId].orEmpty() - key
+                if (perSong.isEmpty()) all - videoId else all + (videoId to perSong)
+            },
+        )
         return null
     }
 
@@ -579,7 +622,14 @@ object Downloads {
      * still know it is already on the device. A stale id costs nothing: the
      * verification in [savedUri] prunes whichever one stops resolving.
      */
-    private fun remember(asked: Song, fetched: Song, uri: Uri, downloadFormat: String? = null) {
+    private fun remember(
+        context: Context,
+        asked: Song,
+        fetched: Song,
+        uri: Uri,
+        downloadFormat: String? = null,
+        folderTreeUri: Uri? = null,
+    ) {
         val ids = setOf(asked.videoId, fetched.videoId)
         // HLS packages cannot carry MP4 tags. Point the app's own metadata at
         // the cover saved beside their playlist so Downloads remains fully
@@ -614,10 +664,26 @@ object Downloads {
             uri = uri.toString(),
             downloadFormat = downloadFormat,
         )
+        val savedUri = uri.toString()
+        val metadata = mapOf(asked.videoId to metaAsked, fetched.videoId to metaFetched)
+        val folderKey = folderTreeUri?.let(::treeKey)
+        val primaryUris = ids.associateWith { id ->
+            val current = _saved.value[id]
+            if (folderKey != null && current != null && DownloadStore.exists(context, current.toUri())) current
+            else savedUri
+        }
         record(
-            saved = { it + ids.associateWith { id -> uri.toString() } },
-            meta = {
-                it + mapOf(asked.videoId to metaAsked, fetched.videoId to metaFetched)
+            saved = { it + primaryUris },
+            meta = { previous ->
+                ids.fold(previous) { acc, id ->
+                    if (primaryUris[id] == savedUri) acc + (id to metadata.getValue(id)) else acc
+                }
+            },
+            folderExports = { all ->
+                if (folderKey == null) all else ids.fold(all) { acc, id ->
+                    val perSong = acc[id].orEmpty() + (folderKey to savedUri)
+                    acc + (id to perSong)
+                }
             },
         )
     }
@@ -633,6 +699,7 @@ object Downloads {
     private fun record(
         saved: (Map<String, String>) -> Map<String, String>,
         meta: (Map<String, SavedSongMetadata>) -> Map<String, SavedSongMetadata>,
+        folderExports: (Map<String, Map<String, String>>) -> Map<String, Map<String, String>> = { it },
     ) {
         synchronized(recordLock) {
             // Both maps describe the same completed file. Compute them while
@@ -641,12 +708,15 @@ object Downloads {
             // favorite pointing at a file that the delete/play index forgot).
             val savedMap = saved(_saved.value)
             val metaMap = meta(_savedMetadata.value)
+            val folderMap = folderExports(_folderExports.value)
             _saved.value = savedMap
             _savedMetadata.value = metaMap
+            _folderExports.value = folderMap
             if (!::prefs.isInitialized) return
             prefs.edit()
                 .putString(KEY_SAVED, json.encodeToString(serializer, savedMap))
                 .putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, metaMap))
+                .putString(KEY_FOLDER_EXPORTS, json.encodeToString(folderExportsSerializer, folderMap))
                 .apply()
         }
     }
@@ -818,6 +888,11 @@ object Downloads {
         // matching is a manual playback action and must not silently change a
         // download or its filename.
         val track = song
+        if (destinationTreeUri != null) {
+            existingFolderExport(context, song.videoId, destinationTreeUri)?.let { uri ->
+                return@withContext Prepared(song.videoId, track, route = null, alreadyAt = uri)
+            }
+        }
         if (track.isRssAudio) {
             val streamUrl = track.radioStreamUrl?.takeIf(String::isNotBlank)
                 ?: error("This podcast episode has no downloadable audio URL")
@@ -888,7 +963,12 @@ object Downloads {
             val hls = sourceStream.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
             val packaged = dash || hls
             if (packaged && destinationTreeUri != null) {
-                error("This source provides a streaming playlist, not a standalone audio file for the selected folder")
+                return@withContext Prepared(
+                    song.videoId,
+                    track,
+                    route = mergedPackageRoute(context, song.videoId, sourceStream, dash),
+                    alreadyAt = null,
+                )
             }
             val storable = if (packaged) null else DownloadStore.storable(sourceStream.format.codec)
                 ?: error("This source returned an unsupported audio format")
@@ -928,7 +1008,8 @@ object Downloads {
             }
         }
 
-        val route = if (forceHighestYoutubeOpus) highestYoutubeOpusRoute(track) else routeFor(track, quality, destinationTreeUri)
+        val route = if (forceHighestYoutubeOpus) highestYoutubeOpusRoute(track)
+        else routeFor(context, track, quality, destinationTreeUri)
         Log.d(TAG, "downloading ${song.videoId} as .${route.extension} (${route.describe}, ${quality.label})")
         Prepared(song.videoId, track, route = route, alreadyAt = null)
     }
@@ -998,7 +1079,7 @@ object Downloads {
         // Already there from a previous run the record lost track of — adopt it
         // rather than writing a second copy beside it.
         plan.alreadyAt?.let { uri ->
-            remember(song, track, uri)
+            remember(context, song, track, uri, folderTreeUri = destinationTreeUri)
             DownloadSession.done(id)
             clear(id)
             return
@@ -1034,7 +1115,7 @@ object Downloads {
                 val alreadyThere = if (destinationTreeUri == null) DownloadStore.existing(context, name) else null
                 if (alreadyThere != null) {
                     Log.d(TAG, "$name is already in Music; adopting it")
-                    remember(song, track, alreadyThere)
+                    remember(context, song, track, alreadyThere, folderTreeUri = destinationTreeUri)
                     DownloadSession.done(id)
                     clear(id)
                     return@coroutineScope
@@ -1068,7 +1149,7 @@ object Downloads {
                             artwork = artwork?.await(),
                         )
                     }
-                    remember(song, track, savedUri, route.downloadFormat)
+                    remember(context, song, track, savedUri, route.downloadFormat, destinationTreeUri)
                     DownloadSession.done(id)
                     clear(id)
                     Log.d(TAG, "saved offline ${if (manifest.dash) "DASH" else "HLS"} package for $name")
@@ -1128,7 +1209,7 @@ object Downloads {
                     }
                     val savedUri = finalDestination.commit()
                     pending = null
-                    remember(song, track, savedUri, route.downloadFormat)
+                    remember(context, song, track, savedUri, route.downloadFormat, destinationTreeUri)
                     DownloadSession.done(id)
                     clear(id)
                     Log.d(TAG, "saved $name")
@@ -1224,7 +1305,12 @@ object Downloads {
      *   than to the middle of this one. [Downloader.fetch] resolves again after
      *   a mid-download refusal and has to ask for the same rung it started on.
      */
-    private suspend fun routeFor(track: Song, quality: DownloadQuality, destinationTreeUri: Uri? = null): Route {
+    private suspend fun routeFor(
+        context: Context,
+        track: Song,
+        quality: DownloadQuality,
+        destinationTreeUri: Uri? = null,
+    ): Route {
         fromSources(track, quality)?.let { (stream, storable) ->
             // A manifest is an index, not audio. Whichever kind it is, fetching
             // it as a file writes the index into something named `.flac` —
@@ -1235,16 +1321,19 @@ object Downloads {
             val dash = OfflineDash.handles(stream.url)
             val hls = stream.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
             val packaged = hls || dash
-            // A package is only useful inside BitChord. When the user
-            // explicitly exports files for another player, decline it here and
-            // let the ordinary portable-file fallback resolve instead.
-            if (packaged && (AppSettings.exportDownloads.value || destinationTreeUri != null)) return@let
+            if (packaged && destinationTreeUri != null) {
+                return mergedPackageRoute(context, track.videoId, stream, dash)
+            }
+            // An internal package stays app-managed when the normal destination
+            // is selected. A folder export gets a remuxed single audio file.
+            if (packaged && AppSettings.exportDownloads.value) return@let
+            if (!packaged && storable == null) return@let
             return Route(
                 // DASH is saved *as* HLS — see [OfflineDash] for why — so both
                 // kinds land as the same package and are named for what was
                 // written rather than for what was fetched.
-                extension = if (packaged) "m3u8" else storable.extension,
-                mimeType = if (packaged) "application/vnd.apple.mpegurl" else storable.mimeType,
+                extension = if (packaged) "m3u8" else requireNotNull(storable).extension,
+                mimeType = if (packaged) "application/vnd.apple.mpegurl" else requireNotNull(storable).mimeType,
                 describe = stream.format.summary,
                 downloadFormat = stream.format.downloadBadge(),
                 taggable = true,
@@ -1277,6 +1366,36 @@ object Downloads {
                 Downloader.fetchYouTube(
                     url = youtube.url,
                     headers = StreamResolver.mediaHeadersFor(youtube.url),
+                    sink = sink,
+                    onProgress = onProgress,
+                )
+            },
+        )
+    }
+
+    private fun mergedPackageRoute(
+        context: Context,
+        id: String,
+        stream: SourceStream,
+        dash: Boolean,
+    ): Route {
+        val target = DownloadStore.storable(stream.format.codec)
+            ?: error("This streaming source uses an audio format that can't be exported as a file")
+        return Route(
+            extension = target.extension,
+            mimeType = target.mimeType,
+            describe = stream.format.summary,
+            downloadFormat = stream.format.downloadBadge(),
+            taggable = true,
+            stageUserSelectedFolder = true,
+            write = { sink, onProgress ->
+                PackageMerger.write(
+                    context = context,
+                    id = id,
+                    url = stream.url,
+                    headers = stream.headers,
+                    dash = dash,
+                    extension = target.extension,
                     sink = sink,
                     onProgress = onProgress,
                 )
@@ -1340,7 +1459,7 @@ object Downloads {
     private suspend fun fromSources(
         track: Song,
         quality: DownloadQuality,
-    ): Pair<SourceStream, DownloadStore.Storable>? {
+    ): Pair<SourceStream, DownloadStore.Storable?>? {
         // Wrapped so the two ways this can come back empty stay apart in the
         // log. `withTimeoutOrNull` collapses them into one null, and the
         // difference is the whole diagnosis: "no enabled source holds this
@@ -1373,7 +1492,9 @@ object Downloads {
         }
 
         val storable = DownloadStore.storable(stream.format.codec)
-        if (storable == null) {
+        val isManifest = OfflineDash.handles(stream.url) ||
+            stream.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
+        if (storable == null && !isManifest) {
             Log.d(TAG, "nothing to file a '${stream.format.codec}' as; taking YouTube for ${track.videoId}")
             return null
         }

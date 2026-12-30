@@ -72,13 +72,14 @@ internal object OfflineDash {
         onProgress: (Long, Long) -> Unit,
         lyrics: LyricsTag.Embeddable?,
         artwork: MediaTagger.Artwork?,
+        outputDirectory: File? = null,
     ): Uri = withContext(Dispatchers.IO) {
         // The same directory the HLS packages live in, and the same layout, so
         // that everything which reads one reads both. The name is historical
         // and is left alone on purpose: it is a path already stored in the
         // download records of every device that has one.
-        val root = File(File(context.filesDir, "offline-hls"), id.hashCode().toUInt().toString(16))
-        root.deleteRecursively()
+        val root = outputDirectory ?: File(File(context.filesDir, "offline-hls"), id.hashCode().toUInt().toString(16))
+        if (outputDirectory == null) root.deleteRecursively()
         if (!root.mkdirs()) error("Could not create offline package")
         try {
             fun request(target: String) = Request.Builder().url(target).apply {

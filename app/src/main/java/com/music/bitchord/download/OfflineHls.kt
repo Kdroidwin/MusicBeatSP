@@ -26,23 +26,58 @@ internal object OfflineHls {
         onProgress: (Long, Long) -> Unit,
         lyrics: LyricsTag.Embeddable?,
         artwork: MediaTagger.Artwork?,
+        outputDirectory: File? = null,
     ): Uri = withContext(Dispatchers.IO) {
-        val root = File(File(context.filesDir, "offline-hls"), id.hashCode().toUInt().toString(16))
-        root.deleteRecursively()
+        val root = outputDirectory ?: File(File(context.filesDir, "offline-hls"), id.hashCode().toUInt().toString(16))
+        if (outputDirectory == null) root.deleteRecursively()
         if (!root.mkdirs()) error("Could not create offline HLS package")
         try {
             fun request(target: String) = Request.Builder().url(target).apply {
                 headers.forEach { (name, value) -> header(name, value) }
             }.build()
-            val playlist = Http.client.newCall(request(url)).execute().use { response ->
-                if (!response.isSuccessful) error("HLS playlist failed (HTTP ${response.code})")
-                Http.readBoundedUtf8(response.body, 4 * 1024 * 1024) ?: error("Empty HLS playlist")
+            var mediaUrl = url.toHttpUrlOrNull() ?: error("Invalid HLS URL")
+            var playlist = ""
+            var nesting = 0
+            while (nesting++ < 5) {
+                playlist = Http.client.newCall(request(mediaUrl.toString())).execute().use { response ->
+                    if (!response.isSuccessful) error("HLS playlist failed (HTTP ${response.code})")
+                    Http.readBoundedUtf8(response.body, 4 * 1024 * 1024) ?: error("Empty HLS playlist")
+                }
+                if (!playlist.startsWith("#EXTM3U")) error("Invalid HLS playlist")
+                if (!playlist.contains("#EXT-X-STREAM-INF:")) break
+
+                val audioRenditions = playlist.lineSequence()
+                    .filter { it.startsWith("#EXT-X-MEDIA:") && it.contains("TYPE=AUDIO") }
+                    .mapNotNull { line ->
+                        val reference = Regex("""URI=\"([^\"]+)\"""").find(line)?.groupValues?.get(1)
+                        reference?.let { line to it }
+                    }
+                    .toList()
+                val audio = audioRenditions.firstOrNull { it.first.contains("DEFAULT=YES") }
+                    ?: audioRenditions.firstOrNull()
+                val reference = audio?.second ?: playlist.lineSequence()
+                    .mapNotNull { it.trim().takeIf(String::isNotEmpty) }
+                    .windowed(2)
+                    .mapNotNull { pair ->
+                        val tag = pair[0]
+                        val target = pair[1]
+                        if (!tag.startsWith("#EXT-X-STREAM-INF:")) null
+                        else {
+                            val bandwidth = Regex("""BANDWIDTH=(\d+)""").find(tag)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                            val audioOnlyBias = if (tag.contains("RESOLUTION=")) 0L else Long.MAX_VALUE / 2
+                            Triple(target, bandwidth + audioOnlyBias, tag)
+                        }
+                    }
+                    .maxByOrNull { it.second }
+                    ?.first
+                    ?: error("HLS master playlist has no audio stream")
+                mediaUrl = mediaUrl.resolve(reference) ?: error("Invalid HLS media playlist URL")
             }
-            if (!playlist.startsWith("#EXTM3U")) error("Invalid HLS playlist")
+            if (playlist.contains("#EXT-X-STREAM-INF:")) error("HLS master playlist nesting is too deep")
             if (playlist.contains("#EXT-X-KEY:") && !playlist.contains("METHOD=NONE")) {
                 error("Encrypted HLS cannot be saved")
             }
-            val base = url.toHttpUrlOrNull() ?: error("Invalid HLS URL")
+            val base = mediaUrl
             val references = playlist.lineSequence().map(String::trim).filter {
                 it.isNotEmpty() && !it.startsWith('#')
             }.toMutableList()

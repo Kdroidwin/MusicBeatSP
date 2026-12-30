@@ -2513,7 +2513,7 @@ private fun BitChordApp(
         // without a cover, and re-downloading adopts the untagged copy rather
         // than replacing it.
         val songs = requested
-            .filter { it.videoId !in saved }
+            .filter { destinationTreeUri != null || it.videoId !in saved }
             .map { song ->
                 val cover = from?.thumbnailUrl
                 if (song.thumbnailUrl.isNullOrBlank() && !cover.isNullOrBlank()) {
