@@ -230,6 +230,9 @@ enum class SeekButtonMode {
     LONG_TRACKS_ONLY,
 }
 
+/** Action for a single tap on the main player artwork. */
+enum class ArtworkTapAction { LYRICS, PLAY_PAUSE, NONE }
+
 /** Optional actions placed in the two short-seek positions beside previous/next. */
 enum class TransportSideAction {
     NONE,
@@ -1349,8 +1352,8 @@ object AppSettings {
 
     val lyricsTextAlignment = MutableStateFlow(LyricsTextAlignment.CENTER)
 
-    /** Whether a tap on the player artwork opens the full lyrics panel. */
-    val artworkTapOpensLyrics = MutableStateFlow(false)
+    /** Single-tap action; double-tap seeking remains independently configurable. */
+    val artworkTapAction = MutableStateFlow(ArtworkTapAction.LYRICS)
 
     /** Replaces track navigation with ±5-second seeking in the lyrics sync editor. */
     val lyricsSyncFiveSecondSeek = MutableStateFlow(true)
@@ -2653,7 +2656,11 @@ object AppSettings {
                     ?: LyricsTextAlignment.CENTER.name,
             )
         }.getOrDefault(LyricsTextAlignment.CENTER)
-        artworkTapOpensLyrics.value = prefs.getBoolean(KEY_ARTWORK_TAP_OPENS_LYRICS, false)
+        artworkTapAction.value = prefs.getString(KEY_ARTWORK_TAP_ACTION, null)
+            ?.let { runCatching { ArtworkTapAction.valueOf(it) }.getOrNull() }
+            ?: if (prefs.contains(KEY_ARTWORK_TAP_OPENS_LYRICS) &&
+                !prefs.getBoolean(KEY_ARTWORK_TAP_OPENS_LYRICS, true)
+            ) ArtworkTapAction.NONE else ArtworkTapAction.LYRICS
         lyricsSyncFiveSecondSeek.value = prefs.getBoolean(KEY_LYRICS_SYNC_FIVE_SECOND_SEEK, true)
         lyricsReplaceArtworkOnly.value = prefs.getBoolean(KEY_LYRICS_REPLACE_ARTWORK_ONLY, false)
         hidePlayerHeaderDuringLyrics.value = prefs.getBoolean(KEY_HIDE_PLAYER_HEADER_DURING_LYRICS, false)
@@ -5283,9 +5290,9 @@ object AppSettings {
         prefs.edit().putString(KEY_LYRICS_TEXT_ALIGNMENT, value.name).apply()
     }
 
-    fun setArtworkTapOpensLyrics(value: Boolean) {
-        artworkTapOpensLyrics.value = value
-        prefs.edit().putBoolean(KEY_ARTWORK_TAP_OPENS_LYRICS, value).apply()
+    fun setArtworkTapAction(value: ArtworkTapAction) {
+        artworkTapAction.value = value
+        prefs.edit().putString(KEY_ARTWORK_TAP_ACTION, value.name).apply()
     }
 
     fun setLyricsSyncFiveSecondSeek(value: Boolean) {
@@ -7595,6 +7602,7 @@ object AppSettings {
     private const val KEY_LYRICS_FONT_SCALE = "lyrics_font_scale"
     private const val KEY_LYRICS_TEXT_ALIGNMENT = "lyrics_text_alignment"
     private const val KEY_ARTWORK_TAP_OPENS_LYRICS = "artwork_tap_opens_lyrics"
+    private const val KEY_ARTWORK_TAP_ACTION = "artwork_tap_action"
     private const val KEY_LYRICS_SYNC_FIVE_SECOND_SEEK = "lyrics_sync_five_second_seek"
     private const val KEY_LYRICS_REPLACE_ARTWORK_ONLY = "lyrics_replace_artwork_only"
     private const val KEY_HIDE_PLAYER_HEADER_DURING_LYRICS = "hide_player_header_during_lyrics"

@@ -1066,8 +1066,11 @@
     <string name="player_lyrics_strip_subtitle">歌詞機能を無効にせず、プレーヤーの一行歌詞だけを表示・非表示にします</string>
     <string name="hide_player_lyrics_strip_chevron">歌詞欄の右矢印を非表示</string>
     <string name="hide_player_lyrics_strip_chevron_subtitle">矢印だけを隠します。歌詞欄をタップして歌詞画面を開く動作は変わりません。デフォルトでON。</string>
-    <string name="artwork_tap_opens_lyrics">アルバムアートをタップして歌詞を表示</string>
-    <string name="artwork_tap_opens_lyrics_subtitle">プレーヤーのアートワークを一度タップすると歌詞画面を開きます</string>
+    <string name="artwork_tap_action">アルバムアートのタップ操作</string>
+    <string name="artwork_tap_action_subtitle">プレイヤーのアートを1回タップしたときの操作を選びます。</string>
+    <string name="artwork_tap_action_lyrics">歌詞を表示</string>
+    <string name="artwork_tap_action_play_pause">再生／一時停止</string>
+    <string name="artwork_tap_action_none">何もしない</string>
     <string name="lyrics_replace_artwork_only">プレーヤー内に歌詞を表示</string>
     <string name="lyrics_replace_artwork_only_subtitle">アート領域を広い歌詞表示に切り替え、再生操作を残します。ジャケットと曲情報は上部の小さな行にまとめます。初期設定はオフです。</string>
     <string name="hide_player_header_during_lyrics">歌詞表示中に上部の曲情報を隠す</string>

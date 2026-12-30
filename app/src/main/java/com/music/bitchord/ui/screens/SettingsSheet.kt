@@ -202,6 +202,7 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.scrobbling.ResonanceManager
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.ArtworkTapAction
 import com.music.bitchord.data.settings.QueueArtworkMode
 import com.music.bitchord.data.settings.SponsorBlockCategory
 import com.music.bitchord.data.settings.DownloadStorageMode
@@ -291,6 +292,13 @@ private fun formatCrossfadeSeconds(durationMs: Int): String {
     if (hundredths == 0) return wholeSeconds.toString()
     return "$wholeSeconds.${hundredths.toString().padStart(2, '0')}".trimEnd('0').trimEnd('.')
 }
+
+private val ArtworkTapAction.labelRes: Int
+    get() = when (this) {
+        ArtworkTapAction.LYRICS -> R.string.artwork_tap_action_lyrics
+        ArtworkTapAction.PLAY_PAUSE -> R.string.artwork_tap_action_play_pause
+        ArtworkTapAction.NONE -> R.string.artwork_tap_action_none
+    }
 
 private data class SettingsSearchEntry(
     val title: String,
@@ -3628,7 +3636,7 @@ fun SettingsScreen(
     val showLyricsNextControl by AppSettings.showLyricsNextControl.collectAsStateWithLifecycle()
     val lyricsTransportControlSize by AppSettings.lyricsTransportControlSize.collectAsStateWithLifecycle()
     val lyricsTransportControlsCentered by AppSettings.lyricsTransportControlsCentered.collectAsStateWithLifecycle()
-    val artworkTapOpensLyrics by AppSettings.artworkTapOpensLyrics.collectAsStateWithLifecycle()
+    val artworkTapAction by AppSettings.artworkTapAction.collectAsStateWithLifecycle()
     val lyricsReplaceArtworkOnly by AppSettings.lyricsReplaceArtworkOnly.collectAsStateWithLifecycle()
     val lyricsSyncFiveSecondSeek by AppSettings.lyricsSyncFiveSecondSeek.collectAsStateWithLifecycle()
     val hidePlayerHeaderDuringLyrics by AppSettings.hidePlayerHeaderDuringLyrics.collectAsStateWithLifecycle()
@@ -3873,6 +3881,7 @@ fun SettingsScreen(
     val showThemePicker = rememberSaveable { mutableStateOf(false) }
     var showMediaControlActionPicker by rememberSaveable { mutableStateOf(false) }
     var showPlayerArtworkModePicker by rememberSaveable { mutableStateOf(false) }
+    var showArtworkTapActionPicker by rememberSaveable { mutableStateOf(false) }
     var showRetroPlayerBackgroundPicker by rememberSaveable { mutableStateOf(false) }
     var playerInkDialogGroupKey by rememberSaveable { mutableStateOf<String?>(null) }
     var playerInkAutomaticSelected by rememberSaveable { mutableStateOf(true) }
@@ -5011,11 +5020,11 @@ fun SettingsScreen(
 
     fun buildPreviouslyUnindexedPlayerAndLyricsSearchEntries(): List<SettingsSearchEntry> = listOf(
         SettingsSearchEntry(
-            title = context.getString(R.string.artwork_tap_opens_lyrics),
-            subtitle = context.getString(R.string.artwork_tap_opens_lyrics_subtitle),
-            keywords = listOf("player", "artwork", "tap", "lyrics", "プレイヤー", "アートワーク", "タップ", "歌詞"),
-            checked = artworkTapOpensLyrics,
-            activate = { AppSettings.setArtworkTapOpensLyrics(!artworkTapOpensLyrics) },
+            title = context.getString(R.string.artwork_tap_action),
+            subtitle = context.getString(R.string.artwork_tap_action_subtitle),
+            keywords = listOf("player", "artwork", "tap", "lyrics", "play", "pause", "プレイヤー", "アルバムアート", "タップ", "歌詞", "再生", "停止"),
+            valueLabel = context.getString(artworkTapAction.labelRes),
+            activate = { showArtworkTapActionPicker = true },
         ),
         SettingsSearchEntry(
             title = context.getString(R.string.lyrics_font_size),
@@ -9733,19 +9742,10 @@ fun SettingsScreen(
             RowDivider()
             SettingsRow(
                 icon = Icons.AutoMirrored.Rounded.Notes,
-                title = stringResource(R.string.artwork_tap_opens_lyrics),
-                subtitle = stringResource(R.string.artwork_tap_opens_lyrics_subtitle),
-                trailing = {
-                    Switch(
-                        checked = artworkTapOpensLyrics,
-                        onCheckedChange = AppSettings::setArtworkTapOpensLyrics,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
-                },
-                onClick = { AppSettings.setArtworkTapOpensLyrics(!artworkTapOpensLyrics) },
+                title = stringResource(R.string.artwork_tap_action),
+                subtitle = stringResource(R.string.artwork_tap_action_subtitle),
+                value = stringResource(artworkTapAction.labelRes),
+                onClick = { showArtworkTapActionPicker = true },
             )
             RowDivider()
             SettingsRow(
@@ -11398,6 +11398,37 @@ fun SettingsScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showHomeTabTitleModeDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
+
+        if (showArtworkTapActionPicker) {
+            AlertDialog(
+                onDismissRequest = { showArtworkTapActionPicker = false },
+                title = { Text(stringResource(R.string.artwork_tap_action)) },
+                text = {
+                    Column {
+                        ArtworkTapAction.entries.forEach { action ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    AppSettings.setArtworkTapAction(action)
+                                    showArtworkTapActionPicker = false
+                                }.padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = artworkTapAction == action, onClick = {
+                                    AppSettings.setArtworkTapAction(action)
+                                    showArtworkTapActionPicker = false
+                                })
+                                Text(stringResource(action.labelRes), modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showArtworkTapActionPicker = false }) {
                         Text(stringResource(R.string.cancel))
                     }
                 },

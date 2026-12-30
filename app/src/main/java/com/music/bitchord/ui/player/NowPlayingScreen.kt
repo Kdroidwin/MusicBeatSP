@@ -329,6 +329,7 @@ import com.music.bitchord.ui.components.ArtworkRevealContentScale
 import com.music.bitchord.ui.components.LyricsLogConsole
 import com.music.bitchord.ui.player.components.DoubleTapSeekArea
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.ArtworkTapAction
 import com.music.bitchord.data.settings.ArtworkDisplayCrop
 import com.music.bitchord.data.settings.QueueArtworkMode
 import com.music.bitchord.ui.theme.CustomFont
@@ -1565,7 +1566,7 @@ fun NowPlayingScreen(
     val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
     val keepScreenOnDuringLyrics by AppSettings.keepScreenOnDuringLyrics.collectAsStateWithLifecycle()
     val showTrackDurationInsteadOfRemaining by AppSettings.showTrackDurationInsteadOfRemaining.collectAsStateWithLifecycle()
-    val artworkTapOpensLyrics by AppSettings.artworkTapOpensLyrics.collectAsStateWithLifecycle()
+    val artworkTapAction by AppSettings.artworkTapAction.collectAsStateWithLifecycle()
     val lyricsReplaceArtworkOnly by AppSettings.lyricsReplaceArtworkOnly.collectAsStateWithLifecycle()
     val hidePlayerHeaderDuringLyrics by AppSettings.hidePlayerHeaderDuringLyrics.collectAsStateWithLifecycle()
     val reducePlayerAnimations by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -3550,9 +3551,13 @@ fun NowPlayingScreen(
                     DoubleTapSeekArea(
                         enabled = artworkGesturesEnabled && doubleTapToSeek && !queueOpen && !lyricsOpen && p < 0.5f,
                         seekIntervalSeconds = seekIntervalSeconds,
-                        onSingleTap = if (artworkGesturesEnabled && artworkTapOpensLyrics && !queueOpen && !lyricsOpen && p < 0.5f) {
+                        onSingleTap = if (artworkGesturesEnabled && artworkTapAction != ArtworkTapAction.NONE && !queueOpen && !lyricsOpen && p < 0.5f) {
                             {
-                                openLyricsPanel()
+                                when (artworkTapAction) {
+                                    ArtworkTapAction.LYRICS -> openLyricsPanel()
+                                    ArtworkTapAction.PLAY_PAUSE -> onPlayPause()
+                                    ArtworkTapAction.NONE -> Unit
+                                }
                             }
                         } else {
                             null

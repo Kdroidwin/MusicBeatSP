@@ -1203,8 +1203,11 @@
     <string name="player_lyrics_strip_subtitle">Show or hide the player’s one-line lyric without disabling lyrics</string>
     <string name="hide_player_lyrics_strip_chevron">Hide the lyric strip arrow</string>
     <string name="hide_player_lyrics_strip_chevron_subtitle">Hide only the right arrow. Tapping the lyric still opens the lyrics screen. On by default.</string>
-    <string name="artwork_tap_opens_lyrics">Tap album art to show lyrics</string>
-    <string name="artwork_tap_opens_lyrics_subtitle">A single tap on the player artwork opens the lyrics panel</string>
+    <string name="artwork_tap_action">Album art tap action</string>
+    <string name="artwork_tap_action_subtitle">Choose what happens when you tap the player artwork once</string>
+    <string name="artwork_tap_action_lyrics">Show lyrics</string>
+    <string name="artwork_tap_action_play_pause">Play / pause</string>
+    <string name="artwork_tap_action_none">Do nothing</string>
     <string name="lyrics_replace_artwork_only">Show integrated lyrics in the player</string>
     <string name="lyrics_replace_artwork_only_subtitle">Show lyrics in the main artwork area, keep playback controls visible, and move the cover and song actions into the compact header. Off by default.</string>
     <string name="hide_player_header_during_lyrics">Hide song header during lyrics</string>
