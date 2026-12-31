@@ -410,6 +410,8 @@
     <string name="track_bookmark_empty">この曲にしおりはありません。</string>
     <string name="track_bookmark_saved">しおりを保存しました</string>
     <string name="track_bookmark_save_at">この位置を保存 · %1$s</string>
+    <string name="track_bookmark_title">しおりのタイトル</string>
+    <string name="track_bookmark_title_hint">タイトル（省略可）</string>
     <string name="track_bookmark_hidden">しおり一覧で非表示</string>
     <string name="track_bookmark_show">しおりを表示</string>
     <string name="track_bookmark_hide">しおりを非表示</string>

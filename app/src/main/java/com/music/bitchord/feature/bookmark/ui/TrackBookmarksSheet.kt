@@ -20,16 +20,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -96,6 +99,10 @@ fun TrackBookmarksSheet(
     val hidePlayerPopupHandles by AppSettings.hidePlayerPopupHandles.collectAsStateWithLifecycle()
     val positionMs = currentPosition.positionMs
     var bookmarks by remember(song.videoId, song.localUri, song.localPath) { mutableStateOf(emptyList<TrackBookmark>()) }
+    var showTitleEditor by remember { mutableStateOf(false) }
+    var titleDraft by remember { mutableStateOf("") }
+    var titleEditorBookmarkId by remember { mutableStateOf<String?>(null) }
+    var titleEditorPositionMs by remember { mutableStateOf(0L) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     LaunchedEffect(song) {
@@ -182,8 +189,10 @@ fun TrackBookmarksSheet(
                     .clickable(
                         enabled = isCurrentTrack,
                         onClick = {
-                            mutate { TrackBookmarkStore.add(context, song, positionMs) }
-                            Toast.makeText(context, R.string.track_bookmark_saved, Toast.LENGTH_SHORT).show()
+                            titleEditorBookmarkId = null
+                            titleEditorPositionMs = positionMs
+                            titleDraft = ""
+                            showTitleEditor = true
                         },
                     )
                     .padding(horizontal = 22.dp, vertical = 14.dp),
@@ -225,6 +234,12 @@ fun TrackBookmarksSheet(
                         onToggleHidden = {
                             mutate { TrackBookmarkStore.setHidden(context, song, bookmark.id, !bookmark.hidden) }
                         },
+                        onRename = {
+                            titleEditorBookmarkId = bookmark.id
+                            titleEditorPositionMs = bookmark.positionMs
+                            titleDraft = bookmark.title.orEmpty()
+                            showTitleEditor = true
+                        },
                         onDelete = { mutate { TrackBookmarkStore.remove(context, song, bookmark.id) } },
                     )
                     if (index != bookmarks.lastIndex) {
@@ -244,6 +259,49 @@ fun TrackBookmarksSheet(
             }
             Spacer(Modifier.height(4.dp))
             }
+            if (showTitleEditor) {
+                val editingExisting = titleEditorBookmarkId != null
+                AlertDialog(
+                    onDismissRequest = { showTitleEditor = false },
+                    title = { Text(stringResource(R.string.track_bookmark_title), color = foreground) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!editingExisting) {
+                                Text(
+                                    formatPosition(titleEditorPositionMs),
+                                    color = secondary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                            OutlinedTextField(
+                                value = titleDraft,
+                                onValueChange = { titleDraft = it.take(120) },
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.track_bookmark_title_hint)) },
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val bookmarkId = titleEditorBookmarkId
+                                if (bookmarkId == null) {
+                                    mutate { TrackBookmarkStore.add(context, song, titleEditorPositionMs, titleDraft) }
+                                    Toast.makeText(context, R.string.track_bookmark_saved, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    mutate { TrackBookmarkStore.rename(context, song, bookmarkId, titleDraft) }
+                                }
+                                showTitleEditor = false
+                            },
+                        ) { Text(stringResource(R.string.save), color = accent) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showTitleEditor = false }) {
+                            Text(stringResource(R.string.cancel), color = secondary)
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -260,6 +318,7 @@ private fun BookmarkRow(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onToggleHidden: () -> Unit,
+    onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val tint = if (bookmark.hidden) secondary.copy(alpha = 0.55f) else foreground
@@ -268,7 +327,16 @@ private fun BookmarkRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(formatPosition(bookmark.positionMs), style = MaterialTheme.typography.titleMedium, color = tint)
+            Text(
+                bookmark.title ?: formatPosition(bookmark.positionMs),
+                style = MaterialTheme.typography.titleMedium,
+                color = tint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (bookmark.title != null) {
+                Text(formatPosition(bookmark.positionMs), style = MaterialTheme.typography.bodySmall, color = secondary)
+            }
             if (bookmark.hidden) Text(
                 stringResource(R.string.track_bookmark_hidden),
                 style = MaterialTheme.typography.labelSmall,
@@ -287,6 +355,9 @@ private fun BookmarkRow(
                 contentDescription = stringResource(if (bookmark.hidden) R.string.track_bookmark_show else R.string.track_bookmark_hide),
                 tint = tint,
             )
+        }
+        IconButton(onClick = onRename) {
+            Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.track_bookmark_title), tint = tint)
         }
         IconButton(onClick = onDelete) {
             Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete), tint = accent)

@@ -455,6 +455,8 @@
     <string name="track_bookmark_empty">No bookmarks for this track yet.</string>
     <string name="track_bookmark_saved">Bookmark saved</string>
     <string name="track_bookmark_save_at">Save this position · %1$s</string>
+    <string name="track_bookmark_title">Bookmark title</string>
+    <string name="track_bookmark_title_hint">Optional title</string>
     <string name="track_bookmark_hidden">Hidden from the bookmark list</string>
     <string name="track_bookmark_show">Show bookmark</string>
     <string name="track_bookmark_hide">Hide bookmark</string>

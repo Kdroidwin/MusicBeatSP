@@ -15,6 +15,7 @@ data class TrackBookmark(
     val createdAtMs: Long,
     val hidden: Boolean = false,
     val order: Int = 0,
+    val title: String? = null,
 )
 
 /** App-private, bounded per-track bookmarks. */
@@ -40,6 +41,7 @@ object TrackBookmarkStore {
                     createdAtMs = created,
                     hidden = row.optBoolean("hidden", false),
                     order = row.optInt("order", Int.MAX_VALUE),
+                    title = row.optString("title").takeIf(String::isNotBlank)?.take(MAX_TITLE_LENGTH),
                 )
             }
             .sortedWith(compareBy<TrackBookmark> { it.order }.thenBy { it.createdAtMs }.thenBy { it.id })
@@ -71,6 +73,9 @@ object TrackBookmarkStore {
                 .put("createdAtMs", created)
                 .put("hidden", row.optBoolean("hidden", false))
                 .put("order", row.optInt("order", Int.MAX_VALUE).coerceIn(0, MAX_BACKUP_ROWS))
+                .also { clean ->
+                    row.optString("title").takeIf(String::isNotBlank)?.take(MAX_TITLE_LENGTH)?.let { clean.put("title", it) }
+                }
             val rowsForTrack = grouped.getOrPut(key) { mutableListOf() }
             rowsForTrack += clean
             if (rowsForTrack.size > MAX_PER_TRACK) rowsForTrack.removeAt(0)
@@ -84,13 +89,17 @@ object TrackBookmarkStore {
     }
 
     @Synchronized
-    fun add(context: Context, song: Song, positionMs: Long): List<TrackBookmark> {
+    fun add(context: Context, song: Song, positionMs: Long, title: String? = null): List<TrackBookmark> {
         val safePosition = positionMs.coerceAtLeast(0L)
         val key = keyFor(song)
         val rows = read(context)
         val current = get(context, song)
+        val cleanTitle = title?.trim()?.take(MAX_TITLE_LENGTH)?.takeIf(String::isNotBlank)
         // Repeated taps at the same playhead should not create an unmanageable stack.
-        if (current.lastOrNull()?.let { kotlin.math.abs(it.positionMs - safePosition) < 1_000L } == true) return current
+        current.lastOrNull()?.takeIf { kotlin.math.abs(it.positionMs - safePosition) < 1_000L }?.let { existing ->
+            if (cleanTitle != null) return rename(context, song, existing.id, cleanTitle)
+            return current
+        }
         rows.put(
             JSONObject()
                 .put("key", key)
@@ -98,7 +107,8 @@ object TrackBookmarkStore {
                 .put("positionMs", safePosition)
                 .put("createdAtMs", System.currentTimeMillis())
                 .put("order", current.size)
-                .put("hidden", false),
+                .put("hidden", false)
+                .apply { cleanTitle?.let { put("title", it) } },
         )
         trim(rows, key)
         write(context, rows)
@@ -108,6 +118,13 @@ object TrackBookmarkStore {
     @Synchronized
     fun setHidden(context: Context, song: Song, id: String, hidden: Boolean): List<TrackBookmark> = update(context, song, id) {
         it.put("hidden", hidden)
+    }
+
+    @Synchronized
+    fun rename(context: Context, song: Song, id: String, title: String?): List<TrackBookmark> = update(context, song, id) {
+        title?.trim()?.take(MAX_TITLE_LENGTH)?.takeIf(String::isNotBlank)?.let { clean ->
+            it.put("title", clean)
+        } ?: it.remove("title")
     }
 
     @Synchronized
@@ -178,6 +195,7 @@ object TrackBookmarkStore {
 
     private val KEY_PATTERN = Regex("[0-9a-f]{64}")
     private const val MAX_BACKUP_ROWS = 100_000
+    private const val MAX_TITLE_LENGTH = 120
 
     private fun read(context: Context): JSONArray = runCatching {
         val file = File(context.applicationContext.filesDir, FILE_NAME)
