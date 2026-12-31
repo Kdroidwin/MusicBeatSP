@@ -1610,6 +1610,8 @@ object AppSettings {
     val lyricsGlobeAutoSearch = MutableStateFlow(true)
     /** Uses the current song's player backdrop and player palette throughout the lyrics editor. */
     val lyricsEditorUsesPlayerDesign = MutableStateFlow(true)
+    /** Adds a model-based, one-character CTC result after regular lyric search results. */
+    val ctcCharacterSearchEnabled = MutableStateFlow(false)
 
     /** The databases [syncedLyrics] may ask. Empty is the same as off. Populated dynamically from extensions. */
     val lyricsSources = MutableStateFlow<Set<LyricsSource>>(emptySet())
@@ -2822,6 +2824,7 @@ object AppSettings {
         lyricsGlobeOpensSearch.value = prefs.getBoolean(KEY_LYRICS_GLOBE_OPENS_SEARCH, false)
         lyricsGlobeAutoSearch.value = prefs.getBoolean(KEY_LYRICS_GLOBE_AUTO_SEARCH, true)
         lyricsEditorUsesPlayerDesign.value = prefs.getBoolean(KEY_LYRICS_EDITOR_ARTWORK_COLOR, true)
+        ctcCharacterSearchEnabled.value = prefs.getBoolean(KEY_CTC_CHARACTER_SEARCH_ENABLED, false)
         showLyricsFurigana.value = prefs.getBoolean(KEY_SHOW_LYRICS_FURIGANA, false)
         smoothCharacterLyrics.value = prefs.getBoolean(KEY_SMOOTH_CHARACTER_LYRICS, true)
         autoFitOneLineLyrics.value = prefs.getBoolean(KEY_AUTO_FIT_ONE_LINE_LYRICS, false)
@@ -5731,6 +5734,11 @@ object AppSettings {
         prefs.edit().putString(KEY_LYRICS_SOURCES, value.joinToString(",") { it.id }).apply()
     }
 
+    fun setCtcCharacterSearchEnabled(value: Boolean) {
+        ctcCharacterSearchEnabled.value = value
+        prefs.edit().putBoolean(KEY_CTC_CHARACTER_SEARCH_ENABLED, value).apply()
+    }
+
     /** Stores an optional provider key encrypted; failure never falls back to plain preferences. */
     fun setPaxSenixApiKey(value: String): Boolean {
         val normalized = com.music.bitchord.data.lyrics.normalizePaxSenixApiKey(value)
@@ -5922,6 +5930,7 @@ object AppSettings {
         setLyricsSources(all.toSet())
         setLyricsSourceOrder(all)
         setPrioritizeSyllableSync(false)
+        setCtcCharacterSearchEnabled(false)
         setShowLyricsLogs(false)
     }
 
@@ -7720,6 +7729,7 @@ object AppSettings {
     private const val KEY_AUTO_FIT_ONE_LINE_LYRICS = "auto_fit_one_line_lyrics"
     private const val KEY_COMPACT_LYRICS_SEARCH_SOURCES = "compact_lyrics_search_sources"
     private const val KEY_LYRICS_SOURCES = "lyrics_sources"
+    private const val KEY_CTC_CHARACTER_SEARCH_ENABLED = "ctc_character_search_enabled"
     private const val KEY_LYRICS_SOURCE_ORDER = "lyrics_source_order"
     private const val KEY_NETEASE_LYRICS_SOURCE_MIGRATED = "netease_lyrics_source_migrated"
     private const val KEY_PETIT_LYRICS_SOURCE_MIGRATED = "petit_lyrics_source_migrated"

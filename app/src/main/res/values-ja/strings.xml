@@ -2501,6 +2501,10 @@
     <string name="lyrics_search_strictness">厳密さ</string>
     <string name="lyrics_search_match_percent">一致度 %1$d%%</string>
     <string name="lyrics_searching_providers">歌詞ソースを検索しています…</string>
+    <string name="lyrics_search_adding_results">通常の結果を表示中です。1文字同期結果をバックグラウンドで追加しています…</string>
+    <string name="lyrics_ctc_character_search">CTCモデル · 1文字同期</string>
+    <string name="lyrics_ctc_character_search_subtitle">見つかった歌詞を端末内の音源とCTCモデルで同期し、通常の検索結果の後に追加します。初期設定はオフです。有効化すると約1.26 GBのモデルを取得する場合があります。</string>
+    <string name="lyrics_ctc_character_search_failed">CTCの1文字同期結果を生成できませんでした。</string>
     <string name="lyrics_search_results_hint">結果をタップするとエディターに読み込みます</string>
     <string name="lyrics_search_filter_character_synced">1文字ごとの同期歌詞だけを表示</string>
     <string name="lyrics_search_aggregate_hint">有効な歌詞ソースを確認しています</string>

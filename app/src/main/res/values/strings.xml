@@ -2532,6 +2532,10 @@
     <string name="lyrics_search_strictness">Strictness</string>
     <string name="lyrics_search_match_percent">%1$d%% match</string>
     <string name="lyrics_searching_providers">Searching providers…</string>
+    <string name="lyrics_search_adding_results">Regular results are shown; character-sync results are being added in the background…</string>
+    <string name="lyrics_ctc_character_search">CTC model · 1-character sync</string>
+    <string name="lyrics_ctc_character_search_subtitle">Align a found lyric to local audio with the CTC model and add it after regular results. Off by default; enabling may download the 1.26 GB model.</string>
+    <string name="lyrics_ctc_character_search_failed">The CTC one-character result could not be generated.</string>
     <string name="lyrics_search_results_hint">Tap a result to load it into the editor</string>
     <string name="lyrics_search_filter_character_synced">Show only per-character synchronized lyrics</string>
     <string name="lyrics_search_aggregate_hint">Checking enabled lyrics sources</string>

@@ -209,29 +209,130 @@ class LyricsEditorViewModel(app: Application) : AndroidViewModel(app) {
         lyricsSearchJob = viewModelScope.launch {
             try {
                 val durationMs = activeSong?.durationMillis() ?: 0L
+                val characterSyncProvider = providers.firstOrNull { it.id == CHARACTER_SYNC_PROVIDER_ID }
+                val regularProviders = providers.filterNot { it.id == CHARACTER_SYNC_PROVIDER_ID }.toSet()
+                val queryArtist = artist.takeIf { strictness.useArtist }.orEmpty()
+                val queryAlbum = album.takeIf { strictness.useAlbum }
+                val queryDurationMs = durationMs.takeIf { strictness.useDuration } ?: 0L
+                val ctcSong = activeSong?.takeIf { !it.localUri.isNullOrBlank() || !it.localPath.isNullOrBlank() }
+                val includeModelCtc = AppSettings.ctcCharacterSearchEnabled.value && ctcSong != null
+
+                fun score(items: List<LyricsSearchResultItem>): List<LyricsSearchResultItem> = items.map { item ->
+                    item.copy(
+                        matchScorePercent = item.matchScorePercent ?: LyricsMatchScorer.percent(
+                            queryTitle = title,
+                            queryArtist = queryArtist,
+                            queryAlbum = queryAlbum,
+                            queryDurationMs = queryDurationMs,
+                            result = item,
+                        ),
+                    )
+                }
+
                 val items = LocalLyricsManager.searchAllProviders(
                     title = title,
-                    artist = artist.takeIf { strictness.useArtist }.orEmpty(),
-                    album = album.takeIf { strictness.useAlbum },
-                    durationMs = durationMs.takeIf { strictness.useDuration } ?: 0L,
-                    providers = providers,
+                    artist = queryArtist,
+                    album = queryAlbum,
+                    durationMs = queryDurationMs,
+                    providers = regularProviders,
                 )
                 if (generation == lyricsSearchGeneration) {
-                    _searchResults.value = items.asSequence()
-                        .map { item ->
-                            item.copy(
-                                matchScorePercent = item.matchScorePercent ?: LyricsMatchScorer.percent(
-                                    queryTitle = title,
-                                    queryArtist = artist.takeIf { strictness.useArtist }.orEmpty(),
-                                    queryAlbum = album.takeIf { strictness.useAlbum },
-                                    queryDurationMs = durationMs.takeIf { strictness.useDuration } ?: 0L,
-                                    result = item,
-                                ),
-                            )
-                        }
+                    val lateResultSlots = (if (characterSyncProvider != null) 1 else 0) +
+                        (if (includeModelCtc) 1 else 0)
+                    _searchResults.value = score(items).asSequence()
                         .sortedByDescending { it.matchScorePercent ?: 0 }
-                        .take(MAX_LYRICS_SEARCH_RESULTS)
+                        .take((MAX_LYRICS_SEARCH_RESULTS - lateResultSlots).coerceAtLeast(0))
                         .toList()
+                }
+
+                // Character-sync generation can spend extra time finding its
+                // plain lyric source. Return normal search matches first and
+                // append this provider's result when that later search ends.
+                if (characterSyncProvider != null && generation == lyricsSearchGeneration) {
+                    val characterItems = try {
+                        LocalLyricsManager.searchAllProviders(
+                            title = title,
+                            artist = queryArtist,
+                            album = queryAlbum,
+                            durationMs = queryDurationMs,
+                            providers = setOf(characterSyncProvider),
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    if (generation == lyricsSearchGeneration && characterItems.isNotEmpty()) {
+                        _searchResults.value = (_searchResults.value + score(characterItems))
+                            .distinctBy { "${it.provider}:${it.id}" }
+                            .take(MAX_LYRICS_SEARCH_RESULTS)
+                    }
+                }
+
+                // Unlike Heuristic Sync, this uses the installed CTC model and
+                // the track's own audio. Keep it as a separate, opt-in stage:
+                // normal search results above are already visible while this
+                // potentially long model download/decode/alignment runs.
+                if (includeModelCtc && generation == lyricsSearchGeneration) {
+                    val song = ctcSong ?: return@launch
+                    val candidate = _searchResults.value
+                        .sortedByDescending { it.matchScorePercent ?: 0 }
+                        .firstNotNullOfOrNull { item ->
+                            val raw = item.plainLyrics?.takeIf(String::isNotBlank)
+                                ?: item.syncedLyrics?.takeIf(String::isNotBlank)
+                                ?: return@firstNotNullOfOrNull null
+                            val plain = LyricsTimestampRemoval.remove(raw).text.trim()
+                            if (plain.isBlank()) null else item to plain
+                        }
+                    val candidateLyrics = candidate ?: try {
+                        NativeLyricsProviders.fetchHeuristicSyncPlainLyrics(song.title, song.artist)
+                            ?.let { LyricsTimestampRemoval.remove(it).text.trim() }
+                            ?.takeIf(String::isNotBlank)
+                            ?.let { null to it }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (candidateLyrics != null) {
+                        val (sourceItem, plainLyrics) = candidateLyrics
+                        val aligned = try {
+                            CtcForcedLyricsAligner.generate(
+                                context = getApplication(),
+                                song = song,
+                                plainLyrics = plainLyrics,
+                                characterByCharacter = true,
+                                onProgress = { _, _ -> },
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            if (generation == lyricsSearchGeneration) {
+                                _toastMessage.emit(
+                                    error.message?.takeIf(String::isNotBlank)
+                                        ?: getApplication<Application>().getString(R.string.lyrics_ctc_character_search_failed),
+                                )
+                            }
+                            null
+                        }
+                        if (!aligned.isNullOrBlank() && generation == lyricsSearchGeneration) {
+                            val sourceId = sourceItem?.id ?: "fetched"
+                            val ctcResult = LyricsSearchResultItem(
+                                id = "ctc_model_${song.videoId}_$sourceId".take(200),
+                                title = sourceItem?.title?.ifBlank { song.title } ?: song.title,
+                                artist = sourceItem?.artist?.ifBlank { song.artist } ?: song.artist,
+                                album = sourceItem?.album ?: song.albumName,
+                                durationSeconds = (song.durationMillis() / 1_000L).toInt().coerceAtLeast(0),
+                                provider = getApplication<Application>().getString(R.string.lyrics_ctc_character_search),
+                                plainLyrics = plainLyrics,
+                                syncedLyrics = aligned,
+                                matchScorePercent = sourceItem?.matchScorePercent,
+                            )
+                            _searchResults.value = (_searchResults.value + ctcResult)
+                                .distinctBy { "${it.provider}:${it.id}" }
+                                .take(MAX_LYRICS_SEARCH_RESULTS)
+                        }
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -340,6 +441,9 @@ class LyricsEditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun applySearchResult(item: LyricsSearchResultItem) {
+        lyricsSearchJob?.cancel()
+        lyricsSearchJob = null
+        _isSearchingResults.value = false
         if (item.hasSynced && item.hasPlain) {
             _candidateResult.value = LocalLyricsManager.DownloadedLyricsResult(
                 plain = item.plainLyrics,
@@ -408,5 +512,6 @@ class LyricsEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val MAX_LYRICS_SEARCH_RESULTS = 300
+        const val CHARACTER_SYNC_PROVIDER_ID = "ctc_align_character"
     }
 }

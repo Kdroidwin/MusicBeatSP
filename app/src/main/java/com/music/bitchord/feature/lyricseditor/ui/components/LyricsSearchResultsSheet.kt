@@ -187,7 +187,7 @@ fun LyricsSearchResultsSheet(
                                 letterSpacing = (-0.3).sp,
                             ),
                         )
-                        if (!isSearching && visibleResults.isNotEmpty()) {
+                        if (visibleResults.isNotEmpty()) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
@@ -205,8 +205,11 @@ fun LyricsSearchResultsSheet(
                     }
                     Text(
                         text = stringResource(
-                            if (isSearching) R.string.lyrics_searching_providers
-                            else R.string.lyrics_search_results_hint,
+                            when {
+                                isSearching && results.isNotEmpty() -> R.string.lyrics_search_adding_results
+                                isSearching -> R.string.lyrics_searching_providers
+                                else -> R.string.lyrics_search_results_hint
+                            },
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -219,7 +222,7 @@ fun LyricsSearchResultsSheet(
                 ) {
                     FilledTonalIconButton(
                         onClick = { characterSyncedOnly = !characterSyncedOnly },
-                        enabled = !isSearching && results.isNotEmpty(),
+                        enabled = results.isNotEmpty(),
                         modifier = Modifier.size(38.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = if (characterSyncedOnly) {
@@ -316,7 +319,7 @@ fun LyricsSearchResultsSheet(
                     .heightIn(min = 180.dp, max = 460.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isSearching) {
+                if (isSearching && visibleResults.isEmpty()) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp),
