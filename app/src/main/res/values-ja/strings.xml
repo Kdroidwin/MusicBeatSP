@@ -2566,6 +2566,8 @@
     <string name="lyrics_not_found">オンラインで歌詞が見つかりませんでした</string>
     <string name="lyrics_synced_loaded_from">%1$sから同期歌詞を読み込みました</string>
     <string name="lyrics_plain_loaded_from">%1$sから通常の歌詞を読み込みました</string>
+    <string name="auto_select_synced_lyrics_search_result">歌詞検索結果で同期歌詞を自動選択</string>
+    <string name="auto_select_synced_lyrics_search_result_subtitle">同期歌詞と通常歌詞の両方がある検索結果では、選択画面を出さず同期歌詞を適用します。</string>
     <string name="lyrics_editor_workspace">歌詞編集</string>
     <string name="radio_service_rss">RSS</string>
     <string name="radio_service_youtube_podcasts">YouTube ポッドキャスト</string>

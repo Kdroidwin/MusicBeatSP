@@ -1604,6 +1604,8 @@ object AppSettings {
      * a switch, and [lyricsSources] narrows which of them get asked.
      */
     val syncedLyrics = MutableStateFlow(true)
+    /** Skips the plain/synced picker for search results and uses synced text when both are present. */
+    val autoSelectSyncedLyricsSearchResult = MutableStateFlow(false)
 
     /** Show the provider picker in the full-screen lyrics panel. */
     val showLyricsSourceSwitcher = MutableStateFlow(true)
@@ -2823,6 +2825,7 @@ object AppSettings {
         hideSeekButtonLabels.value = prefs.getBoolean(KEY_HIDE_SEEK_BUTTON_LABELS, false)
         legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
         syncedLyrics.value = prefs.getBoolean(KEY_SYNCED_LYRICS, true)
+        autoSelectSyncedLyricsSearchResult.value = prefs.getBoolean(KEY_AUTO_SELECT_SYNCED_LYRICS_SEARCH_RESULT, false)
         showLyricsSourceSwitcher.value = prefs.getBoolean(KEY_SHOW_LYRICS_SOURCE_SWITCHER, true)
         lyricsGlobeOpensSearch.value = prefs.getBoolean(KEY_LYRICS_GLOBE_OPENS_SEARCH, false)
         lyricsGlobeAutoSearch.value = prefs.getBoolean(KEY_LYRICS_GLOBE_AUTO_SEARCH, true)
@@ -5697,6 +5700,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SYNCED_LYRICS, value).apply()
     }
 
+    fun setAutoSelectSyncedLyricsSearchResult(value: Boolean) {
+        autoSelectSyncedLyricsSearchResult.value = value
+        prefs.edit().putBoolean(KEY_AUTO_SELECT_SYNCED_LYRICS_SEARCH_RESULT, value).apply()
+    }
+
     fun setShowLyricsSourceSwitcher(value: Boolean) {
         showLyricsSourceSwitcher.value = value
         prefs.edit().putBoolean(KEY_SHOW_LYRICS_SOURCE_SWITCHER, value).apply()
@@ -7729,6 +7737,7 @@ object AppSettings {
     private const val KEY_HIDE_SEEK_BUTTON_LABELS = "hide_seek_button_labels"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
+    private const val KEY_AUTO_SELECT_SYNCED_LYRICS_SEARCH_RESULT = "auto_select_synced_lyrics_search_result"
     private const val KEY_SHOW_LYRICS_SOURCE_SWITCHER = "show_lyrics_source_switcher"
     private const val KEY_LYRICS_GLOBE_OPENS_SEARCH = "lyrics_globe_opens_search"
     private const val KEY_LYRICS_GLOBE_AUTO_SEARCH = "lyrics_globe_auto_search"

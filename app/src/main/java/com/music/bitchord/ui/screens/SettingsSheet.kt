@@ -3685,6 +3685,7 @@ fun SettingsScreen(
     val keepArtworkFullSizeWhenPaused by AppSettings.keepArtworkFullSizeWhenPaused.collectAsStateWithLifecycle()
     val legacyMeshGradient by AppSettings.legacyMeshGradient.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
+    val autoSelectSyncedLyricsSearchResult by AppSettings.autoSelectSyncedLyricsSearchResult.collectAsStateWithLifecycle()
     val showLyricsSourceSwitcher by AppSettings.showLyricsSourceSwitcher.collectAsStateWithLifecycle()
     val lyricsGlobeOpensSearch by AppSettings.lyricsGlobeOpensSearch.collectAsStateWithLifecycle()
     val lyricsGlobeAutoSearch by AppSettings.lyricsGlobeAutoSearch.collectAsStateWithLifecycle()
@@ -4607,6 +4608,12 @@ fun SettingsScreen(
         SettingsSearchEntry(context.getString(R.string.preload_album_art), context.getString(R.string.preload_album_art_subtitle), listOf("artwork", "album art", "preload", "先読み", "アルバムアート"), preloadAlbumArtOnStartup) { AppSettings.setPreloadAlbumArtOnStartup(!preloadAlbumArtOnStartup) },
         SettingsSearchEntry(context.getString(R.string.persistent_local_artwork), context.getString(R.string.persistent_local_artwork_subtitle), listOf("artwork", "album art", "storage", "playlist", "full screen", "画像", "ストレージ", "プレイリスト", "全画面アート"), persistentLocalArtwork) { AppSettings.setPersistentLocalArtwork(!persistentLocalArtwork) },
         SettingsSearchEntry(context.getString(R.string.synced_lyrics), context.getString(R.string.synced_lyrics_subtitle), listOf("lyrics", "歌詞", "同期"), syncedLyrics) { AppSettings.setSyncedLyrics(!syncedLyrics) },
+        SettingsSearchEntry(
+            context.getString(R.string.auto_select_synced_lyrics_search_result),
+            context.getString(R.string.auto_select_synced_lyrics_search_result_subtitle),
+            listOf("lyrics", "search result", "synced", "plain", "歌詞", "検索結果", "同期歌詞", "通常歌詞"),
+            autoSelectSyncedLyricsSearchResult,
+        ) { AppSettings.setAutoSelectSyncedLyricsSearchResult(!autoSelectSyncedLyricsSearchResult) },
         SettingsSearchEntry(context.getString(R.string.show_lyrics_source_switcher), context.getString(R.string.show_lyrics_source_switcher_subtitle), listOf("lyrics", "source", "provider", "globe", "歌詞", "ソース", "地球儀"), showLyricsSourceSwitcher) { AppSettings.setShowLyricsSourceSwitcher(!showLyricsSourceSwitcher) },
         settingsSearchExtras.lyricsEditorArtworkColor,
         SettingsSearchEntry(context.getString(R.string.lyrics_globe_opens_search), context.getString(R.string.lyrics_globe_opens_search_subtitle), listOf("lyrics", "search", "globe", "source", "歌詞", "検索", "地球儀"), lyricsGlobeOpensSearch) { AppSettings.setLyricsGlobeOpensSearch(!lyricsGlobeOpensSearch) },
@@ -9583,6 +9590,21 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { AppSettings.setSyncedLyrics(!syncedLyrics) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Search,
+                title = stringResource(R.string.auto_select_synced_lyrics_search_result),
+                subtitle = stringResource(R.string.auto_select_synced_lyrics_search_result_subtitle),
+                trailing = {
+                    Switch(
+                        checked = autoSelectSyncedLyricsSearchResult,
+                        onCheckedChange = AppSettings::setAutoSelectSyncedLyricsSearchResult,
+                    )
+                },
+                onClick = {
+                    AppSettings.setAutoSelectSyncedLyricsSearchResult(!autoSelectSyncedLyricsSearchResult)
+                },
             )
             RowDivider()
             SettingsRow(

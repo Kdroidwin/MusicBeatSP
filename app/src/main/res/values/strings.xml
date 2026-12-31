@@ -2597,6 +2597,8 @@
     <string name="lyrics_not_found">No lyrics found online</string>
     <string name="lyrics_synced_loaded_from">Loaded synced lyrics from %1$s</string>
     <string name="lyrics_plain_loaded_from">Loaded plain lyrics from %1$s</string>
+    <string name="auto_select_synced_lyrics_search_result">Automatically use synced lyrics from search</string>
+    <string name="auto_select_synced_lyrics_search_result_subtitle">When a result has both synced and plain lyrics, apply the synced version without asking.</string>
     <string name="lyrics_editor_workspace">Lyrics workspace</string>
     <string name="radio_service_rss">RSS</string>
     <string name="radio_service_youtube_podcasts">YouTube Podcasts</string>

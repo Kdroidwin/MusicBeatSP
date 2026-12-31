@@ -445,10 +445,19 @@ class LyricsEditorViewModel(app: Application) : AndroidViewModel(app) {
         lyricsSearchJob = null
         _isSearchingResults.value = false
         if (item.hasSynced && item.hasPlain) {
-            _candidateResult.value = LocalLyricsManager.DownloadedLyricsResult(
+            val candidate = LocalLyricsManager.DownloadedLyricsResult(
                 plain = item.plainLyrics,
                 synced = item.syncedLyrics,
             )
+            if (AppSettings.autoSelectSyncedLyricsSearchResult.value) {
+                _candidateResult.value = candidate
+                applyCandidateSelection(LyricsSelectionMode.Synced)
+                viewModelScope.launch {
+                    _toastMessage.emit(getApplication<Application>().getString(R.string.lyrics_synced_loaded_from, item.provider))
+                }
+            } else {
+                _candidateResult.value = candidate
+            }
         } else if (item.hasSynced) {
             updateText(item.syncedLyrics!!)
             viewModelScope.launch {
