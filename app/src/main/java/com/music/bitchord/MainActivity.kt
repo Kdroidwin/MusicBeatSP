@@ -13,6 +13,7 @@ import android.os.Process
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.View
+import android.view.Window
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -895,6 +896,8 @@ private fun BitChordApp(
      * question this used to answer on its own: is the player covering the page?
      */
     var showNowPlaying by remember { mutableStateOf(false) }
+    var expandedPlayerCaptureView by remember { mutableStateOf<View?>(null) }
+    var expandedPlayerCaptureWindow by remember { mutableStateOf<Window?>(null) }
     var pendingArtworkPlayerOpenSong by remember { mutableStateOf<Song?>(null) }
     var artworkReadyPlayerOpenSong by remember { mutableStateOf<Song?>(null) }
     var revealStatusBarDuringPlayerClose by remember { mutableStateOf(false) }
@@ -3052,6 +3055,10 @@ private fun BitChordApp(
                 }
             },
             onDismissPlayer = { dismissNowPlaying() },
+            onPlayerCaptureTargetChanged = { view, captureWindow ->
+                expandedPlayerCaptureView = view
+                expandedPlayerCaptureWindow = captureWindow
+            },
             lyrics = lyrics,
             lyricsSource = lyricsSource,
             lyricsProviderStates = lyricsProviderStates,
@@ -5288,7 +5295,9 @@ private fun BitChordApp(
                                 songActions = null
                                 scope.launch {
                                     val shared = if (AppSettings.shareNowPlayingScreenshot.value) {
-                                        context.findActivity()?.let { shareNowPlayingScreenshot(it, song) } == true
+                                        context.findActivity()?.let {
+                                            shareNowPlayingScreenshot(it, song, expandedPlayerCaptureView, expandedPlayerCaptureWindow)
+                                        } == true
                                     } else {
                                         shareNowPlayingPoster(context, song)
                                     }
@@ -5417,7 +5426,9 @@ private fun BitChordApp(
                             songActions = null
                             scope.launch {
                                 val shared = if (AppSettings.shareNowPlayingScreenshot.value) {
-                                    context.findActivity()?.let { shareNowPlayingScreenshot(it, song) } == true
+                                    context.findActivity()?.let {
+                                        shareNowPlayingScreenshot(it, song, expandedPlayerCaptureView, expandedPlayerCaptureWindow)
+                                    } == true
                                 } else {
                                     shareNowPlayingPoster(context, song)
                                 }

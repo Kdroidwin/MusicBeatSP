@@ -23,6 +23,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.view.PixelCopy
 import android.view.View
+import android.view.Window
 import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
 import coil3.SingletonImageLoader
@@ -81,13 +82,18 @@ suspend fun shareNowPlayingPoster(context: Context, song: Song): Boolean = runCa
 }.getOrDefault(false)
 
 /** Shares the rendered app content without Android-owned status or navigation bars. */
-suspend fun shareNowPlayingScreenshot(activity: Activity, song: Song): Boolean = runCatching {
+suspend fun shareNowPlayingScreenshot(
+    activity: Activity,
+    song: Song,
+    playerView: View?,
+    playerWindow: Window?,
+): Boolean = runCatching {
     // The action dismisses its sheet first. Let Compose render the player again
     // so the shared image matches what the listener saw before tapping Share.
     delay(450)
-    val content = activity.findViewById<View>(android.R.id.content) ?: return@runCatching false
+    val content = playerView ?: activity.findViewById<View>(android.R.id.content) ?: return@runCatching false
     val screenshot = withContext(Dispatchers.Main.immediate) {
-        captureAppContent(activity, content)
+        captureAppContent(playerWindow ?: activity.window, content)
     } ?: return@runCatching false
     val sharedFile = try {
         withContext(Dispatchers.IO) {
@@ -118,7 +124,7 @@ suspend fun shareNowPlayingScreenshot(activity: Activity, song: Song): Boolean =
     true
 }.getOrDefault(false)
 
-private suspend fun captureAppContent(activity: Activity, content: View): Bitmap? {
+private suspend fun captureAppContent(window: Window, content: View): Bitmap? {
     val width = content.width
     val height = content.height
     if (width <= 0 || height <= 0) return null
@@ -129,7 +135,7 @@ private suspend fun captureAppContent(activity: Activity, content: View): Bitmap
         val result = withTimeoutOrNull(2_000L) {
             suspendCancellableCoroutine { continuation ->
                 PixelCopy.request(
-                    activity.window,
+                    window,
                     Rect(location[0], location[1], location[0] + width, location[1] + height),
                     bitmap,
                     { status -> if (continuation.isActive) continuation.resume(status) },

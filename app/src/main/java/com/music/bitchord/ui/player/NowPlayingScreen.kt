@@ -20,6 +20,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.LruCache
 import android.view.View
+import android.view.Window
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.compose.BackHandler
@@ -253,6 +254,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -1225,6 +1227,8 @@ fun NowPlayingScreen(
     openLyricsOnShow: Boolean = false,
     openQueueOnShow: Boolean = false,
     onExternalPanelRequestHandled: () -> Unit = {},
+    /** The Compose host that owns the expanded player window, for screen sharing. */
+    onPlayerCaptureTargetChanged: (View?, Window?) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val playerGesturesEnabled by AppSettings.playerGesturesEnabled.collectAsStateWithLifecycle()
@@ -1846,6 +1850,18 @@ fun NowPlayingScreen(
     // the view in sync when a new track closes the lyrics panel as well.
     val playerView = LocalView.current
     SideEffect { playerView.keepScreenOn = (lyricsOpen && keepScreenOnDuringLyrics) || keepScreenOn }
+    val currentCaptureTargetCallback by rememberUpdatedState(onPlayerCaptureTargetChanged)
+    DisposableEffect(playerView, docked) {
+        if (!docked) {
+            currentCaptureTargetCallback(
+                playerView,
+                (playerView.parent as? DialogWindowProvider)?.window,
+            )
+        }
+        onDispose {
+            if (!docked) currentCaptureTargetCallback(null, null)
+        }
+    }
     DisposableEffect(playerView, keepScreenOn) {
         onDispose { playerView.keepScreenOn = keepScreenOn }
     }
