@@ -33,6 +33,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.widget.MediaWidgetPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import kotlin.math.sqrt
 
 /** Present only while the user has enabled player-coloured action menus. */
@@ -115,7 +116,13 @@ fun rememberArtworkPalette(
     }
 
     // The two swatches everything else is derived from, or null until read.
-    var seed by remember(artworkCacheKey) { mutableStateOf(artworkCacheKey.takeIf { imageUrl != null }?.let(seedCache::get)) }
+    var seed by remember(artworkCacheKey) {
+        mutableStateOf(
+            artworkCacheKey.takeIf { imageUrl != null }?.let { key ->
+                seedCache[key] ?: readPersistentSeed(context, key)?.also { seedCache[key] = it }
+            },
+        )
+    }
     // Whether the colours were there from the first frame. If they were, there
     // is nothing to crossfade *from* and animating would only put a delay in
     // front of a surface that could already be right.
@@ -131,6 +138,7 @@ fun rememberArtworkPalette(
             // tinted as it opens and one that turns colour a second later.
             .data(imageUrl.artworkAt(artPx))
             .size(PALETTE_PX) // palette quality holds up here, and it's far faster
+            .diskCacheKey("artwork-palette-v1:${stableArtworkHash(imageUrl)}:$PALETTE_PX")
             .allowHardware(false) // Palette needs pixel access
             .build()
         val result = SingletonImageLoader.get(context).execute(request)
@@ -149,6 +157,7 @@ fun rememberArtworkPalette(
             pixelSeedCache[extracted.first] = it
         }
         seedCache[artworkCacheKey] = resolved
+        withContext(Dispatchers.IO) { writePersistentSeed(context, artworkCacheKey, resolved) }
         seed = resolved
     }
 
@@ -278,6 +287,54 @@ private const val PALETTE_PX = 128
 
 /** Short: this is a surface settling into its colour, not an effect in itself. */
 private const val TINT_FADE_MS = 260
+
+private const val PERSISTENT_SEED_CACHE_ENTRIES = 512
+private const val PALETTE_SEED_PREFERENCES = "artwork_palette_cache"
+private const val PALETTE_SEED_PREFIX = "seed_"
+private val persistentSeedLock = Any()
+
+private fun stableArtworkHash(value: String): String = MessageDigest.getInstance("SHA-256")
+    .digest(value.toByteArray(Charsets.UTF_8))
+    .joinToString("") { byte -> "%02x".format(byte) }
+
+/** Persist only extracted colours; source URLs can expire while the colours remain useful. */
+private fun readPersistentSeed(context: android.content.Context, key: String): Seed? = synchronized(persistentSeedLock) {
+    val serialized = context.getSharedPreferences(PALETTE_SEED_PREFERENCES, android.content.Context.MODE_PRIVATE)
+        .getString(PALETTE_SEED_PREFIX + stableArtworkHash(key), null)
+        ?: return@synchronized null
+    val parts = serialized.split(',')
+    if (parts.size != 7 || parts[6] != "1") return@synchronized null
+    fun color(index: Int): Color? = parts[index].toLongOrNull(16)?.let(::Color)
+    val dominant = color(0) ?: return@synchronized null
+    val vibrant = parts[1].takeUnless { it == "-" }?.toLongOrNull(16)?.let(::Color)
+    val edge = color(2) ?: return@synchronized null
+    val widgetSurface = parts[3].toLongOrNull(16)?.toInt() ?: return@synchronized null
+    val widgetForeground = parts[4].toLongOrNull(16)?.toInt() ?: return@synchronized null
+    val widgetAccent = parts[5].toLongOrNull(16)?.toInt() ?: return@synchronized null
+    Seed(dominant, vibrant, edge, MediaWidgetPalette.Colors(widgetSurface, widgetForeground, widgetAccent))
+}
+
+private fun writePersistentSeed(context: android.content.Context, key: String, seed: Seed) {
+    synchronized(persistentSeedLock) {
+        val preferences = context.getSharedPreferences(PALETTE_SEED_PREFERENCES, android.content.Context.MODE_PRIVATE)
+        val serialized = listOf(
+            seed.dominant.toArgb().toUInt().toString(16),
+            seed.vibrant?.toArgb()?.toUInt()?.toString(16) ?: "-",
+            seed.edge.toArgb().toUInt().toString(16),
+            seed.widget4x1Colors.surface.toUInt().toString(16),
+            seed.widget4x1Colors.foreground.toUInt().toString(16),
+            seed.widget4x1Colors.accent.toUInt().toString(16),
+            "1",
+        ).joinToString(",")
+        val cacheKey = PALETTE_SEED_PREFIX + stableArtworkHash(key)
+        val editor = preferences.edit().putString(cacheKey, serialized)
+        val existing = preferences.all.keys.filter { it.startsWith(PALETTE_SEED_PREFIX) && it != cacheKey }
+        if (existing.size >= PERSISTENT_SEED_CACHE_ENTRIES) {
+            existing.take(existing.size - PERSISTENT_SEED_CACHE_ENTRIES + 1).forEach(editor::remove)
+        }
+        editor.apply()
+    }
+}
 
 /**
  * The raw artwork colours: what the page is mostly made of, its brightest

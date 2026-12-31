@@ -46,14 +46,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.artworkDiskCacheKey
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.icons.BitChordIcons
@@ -146,6 +149,7 @@ fun MiniPlayer(
     queue: List<Song> = emptyList(),
 ) {
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val savedDownloadRecords by Downloads.saved.collectAsStateWithLifecycle()
     val localAwareArtworkModel = remember(song, folderArtworkFallbackMode) { song.artworkAt(ROW_ART_PX) }
     val savedDownloadArtwork = remember(song.videoId, song.thumbnailUrl, savedDownloadRecords) {
@@ -161,6 +165,15 @@ fun MiniPlayer(
     }
     var triedArtworkFallback by remember(song, folderArtworkFallbackMode) { mutableStateOf(false) }
     val artworkModel = if (useRemoteArtworkFallback) remoteArtworkFallback else localAwareArtworkModel
+    val artworkRequest = remember(song, artworkModel, context) {
+        artworkModel?.let { model ->
+            ImageRequest.Builder(context)
+                .data(model)
+                .memoryCacheKey(model)
+                .diskCacheKey(song.artworkDiskCacheKey(ROW_ART_PX, model))
+                .build()
+        }
+    }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useArtworkColor by AppSettings.miniPlayerArtworkColor.collectAsStateWithLifecycle()
     val usePlayerBackgroundColor by AppSettings.miniPlayerPlayerBackgroundColor.collectAsStateWithLifecycle()
@@ -348,7 +361,7 @@ fun MiniPlayer(
         ) {
             Box(Modifier.size(40.dp)) {
                 AsyncImage(
-                    model = artworkModel,
+                    model = artworkRequest,
                     contentDescription = null,
                     onError = {
                         val alternateArtwork = if (useRemoteArtworkFallback) {

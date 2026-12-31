@@ -4,6 +4,7 @@ import android.net.Uri
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.FolderArtworkFallbackMode
 import java.io.File
+import java.security.MessageDigest
 import kotlin.math.abs
 
 /** A playable YouTube Music track. */
@@ -248,6 +249,34 @@ fun Song.artworkAt(px: Int): String? {
         .appendQueryParameter(sourcePolicyParameter, LOCAL_ARTWORK_SOURCE_POLICY_VALUE)
         .build()
         .toString()
+}
+
+/**
+ * A stable Coil disk-cache key for a song thumbnail. Online thumbnail URLs can
+ * change or expire between launches even when the track is unchanged, so the
+ * currently valid URL is not a reliable cache identity. Local artwork also
+ * includes its file revision and folder-art policy so edited covers and
+ * fallback-setting changes do not keep showing stale bytes.
+ */
+fun Song.artworkDiskCacheKey(px: Int, artworkModel: String?): String {
+    val modelUri = artworkModel?.let { raw -> runCatching { Uri.parse(raw) }.getOrNull() }
+    val localModel = modelUri?.scheme in setOf("content", "file") &&
+        (!localUri.isNullOrBlank() || !localPath.isNullOrBlank())
+    val identity = if (localModel) {
+        listOf(
+            "local",
+            localUri.orEmpty(),
+            localPath.orEmpty(),
+            localDateModifiedSeconds?.toString().orEmpty(),
+            AppSettings.folderArtworkFallbackMode.value.persistedValue.toString(),
+        ).joinToString("|")
+    } else {
+        "track|${videoId.ifBlank { thumbnailUrl.orEmpty() }}|${isVideoOrigin}"
+    }
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest(identity.toByteArray(Charsets.UTF_8))
+        .joinToString("") { byte -> "%02x".format(byte) }
+    return "song-artwork-v2:$digest:$px"
 }
 
 /**

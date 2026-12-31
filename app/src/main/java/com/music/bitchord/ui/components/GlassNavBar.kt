@@ -67,7 +67,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
@@ -581,9 +580,9 @@ private fun GlassNowPlaying(
                 ),
         ) {
                 Box(Modifier.size(artSize)) {
-                    AsyncImage(
-                        model = song.artworkAt(ROW_ART_PX),
-                        contentDescription = null,
+                    SongArtworkImage(
+                        song = song,
+                        artworkPx = ROW_ART_PX,
                         modifier = Modifier
                             .fillMaxSize()
                             .playerDockArt(LocalPlayerDock.current, if (isInline) 6.dp else 8.dp)

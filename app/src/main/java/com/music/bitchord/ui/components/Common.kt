@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.R
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.artworkDiskCacheKey
 import com.music.bitchord.data.model.artworkAt
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -167,6 +168,7 @@ internal fun SongArtworkImage(
             ImageRequest.Builder(requestContext)
                 .data(model)
                 .memoryCacheKey(model)
+                .diskCacheKey(song.artworkDiskCacheKey(artworkPx, model))
                 .apply {
                     if (skipCrossfade) crossfade(false)
                     if (placeholderModel != null && placeholderModel != model) {
