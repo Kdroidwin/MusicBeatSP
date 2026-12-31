@@ -1103,6 +1103,8 @@ object AppSettings {
 
     /** Put the playing track's codec, bitrate and sample rate on the player. */
     val showNerdStats = MutableStateFlow(false)
+    /** Shows a jump to the most replayed section when YouTube or synced lyrics identifies one. */
+    val showBestPart = MutableStateFlow(false)
     /** Keep technical stats over the artwork instead of toggling the quality badge. */
     val nerdStatsAlwaysOnArtwork = MutableStateFlow(false)
 
@@ -2468,6 +2470,7 @@ object AppSettings {
         }.getOrDefault(MediaControlSecondaryAction.SHUFFLE)
         hideMediaControlCustomActions.value = prefs.getBoolean(KEY_HIDE_MEDIA_CONTROL_CUSTOM_ACTIONS, false)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
+        showBestPart.value = prefs.getBoolean(KEY_SHOW_BEST_PART, false)
         nerdStatsAlwaysOnArtwork.value = prefs.getBoolean(KEY_NERD_STATS_ALWAYS_ON_ARTWORK, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         playerArtworkTransition.value = prefs.getBoolean(KEY_PLAYER_ARTWORK_TRANSITION, true)
@@ -3547,6 +3550,11 @@ object AppSettings {
     fun setShowNerdStats(value: Boolean) {
         showNerdStats.value = value
         prefs.edit().putBoolean(KEY_NERD_STATS, value).apply()
+    }
+
+    fun setShowBestPart(value: Boolean) {
+        showBestPart.value = value
+        prefs.edit().putBoolean(KEY_SHOW_BEST_PART, value).apply()
     }
 
     fun setNerdStatsAlwaysOnArtwork(value: Boolean) {
@@ -7490,6 +7498,7 @@ object AppSettings {
     private const val KEY_MEDIA_CONTROL_SECONDARY_ACTION = "media_control_secondary_action"
     private const val KEY_HIDE_MEDIA_CONTROL_CUSTOM_ACTIONS = "hide_media_control_custom_actions"
     private const val KEY_NERD_STATS = "show_nerd_stats"
+    private const val KEY_SHOW_BEST_PART = "show_best_part"
     private const val KEY_NERD_STATS_ALWAYS_ON_ARTWORK = "nerd_stats_always_on_artwork"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"

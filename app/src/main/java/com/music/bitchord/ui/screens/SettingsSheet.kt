@@ -3454,6 +3454,7 @@ fun SettingsScreen(
     val surround360Enabled by AppSettings.surround360Enabled.collectAsStateWithLifecycle()
     val panorama360Enabled by AppSettings.panorama360Enabled.collectAsStateWithLifecycle()
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
+    val showBestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
     val nerdStatsAlwaysOnArtwork by AppSettings.nerdStatsAlwaysOnArtwork.collectAsStateWithLifecycle()
     val showAnalogDigitalPeakMeter by AppSettings.showAnalogDigitalPeakMeter.collectAsStateWithLifecycle()
     val showSpectrumAnalyzer by AppSettings.showSpectrumAnalyzer.collectAsStateWithLifecycle()
@@ -5172,6 +5173,13 @@ fun SettingsScreen(
             keywords = listOf("technical information", "codec", "bitrate", "nerd stats", "技術情報", "コーデック", "ビットレート"),
             checked = nerdStats,
             activate = { AppSettings.setShowNerdStats(!nerdStats) },
+        ),
+        SettingsSearchEntry(
+            title = context.getString(R.string.show_best_part),
+            subtitle = context.getString(R.string.show_best_part_subtitle),
+            keywords = listOf("best part", "most replayed", "chorus", "highlight", "ベストパート", "一番聴かれた", "サビ", "ハイライト"),
+            checked = showBestPart,
+            activate = { AppSettings.setShowBestPart(!showBestPart) },
         ),
         SettingsSearchEntry(
             title = context.getString(R.string.screen_orientation),
@@ -11013,6 +11021,23 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { AppSettings.setShowNerdStats(!nerdStats) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.show_best_part),
+                subtitle = stringResource(R.string.show_best_part_subtitle),
+                trailing = {
+                    Switch(
+                        checked = showBestPart,
+                        onCheckedChange = AppSettings::setShowBestPart,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                },
+                onClick = { AppSettings.setShowBestPart(!showBestPart) },
             )
             RowDivider()
             AudioVisualizationSettingsRows(

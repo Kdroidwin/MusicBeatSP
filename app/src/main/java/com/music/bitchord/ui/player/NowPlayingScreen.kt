@@ -2834,6 +2834,7 @@ fun NowPlayingScreen(
             // line now lives inside the sleeve itself, so the art Box below
             // needs these before the seek bar does.
             val showNerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
+            val showBestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
             val nerdStatsAlwaysOnArtwork by AppSettings.nerdStatsAlwaysOnArtwork.collectAsStateWithLifecycle()
             val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
             // Height the artwork block below turns out not to need, spent by the
@@ -3732,7 +3733,9 @@ fun NowPlayingScreen(
                     // evidence, and the two no longer swap for each other on a
                     // tap. Fades out with the sleeve as it collapses to a
                     // thumbnail, where there's no room to read it anyway.
-                    if (showNerdStats && nerdStatsAlwaysOnArtwork && p < 0.5f) {
+                    if (((showNerdStats && nerdStatsAlwaysOnArtwork) || showBestPart) &&
+                        p < 0.5f && !queueOpen && !lyricsOpen
+                    ) {
                         // A plain white line reads fine over the usual dark
                         // tile, but a light stretch of an animated cover — sky,
                         // snow, a pale sleeve — washes it out entirely. The
@@ -3752,14 +3755,23 @@ fun NowPlayingScreen(
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
                                 .graphicsLayer { alpha = 1f - p * 2f },
                         ) {
-                            nerdStats?.describe(context)?.let { stats ->
-                                Text(
-                                    text = stats,
-                                    style = nerdStyle,
-                                    color = Color.White.copy(alpha = 0.65f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
+                            if (showNerdStats && nerdStatsAlwaysOnArtwork) {
+                                nerdStats?.describe(context)?.let { stats ->
+                                    Text(
+                                        text = stats,
+                                        style = nerdStyle,
+                                        color = Color.White.copy(alpha = 0.65f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                            if (showBestPart) {
+                                BestPartPill(
+                                    song = song,
+                                    positionMs = positionMs,
+                                    onSeek = onSeek,
                                 )
                             }
                         }

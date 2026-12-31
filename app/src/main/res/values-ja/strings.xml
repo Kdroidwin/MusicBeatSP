@@ -440,6 +440,9 @@
     <string name="reverb_amount">残響量</string>
     <string name="show_nerd_stats">技術情報を表示</string>
     <string name="show_nerd_stats_subtitle">ロスレス表示をタップして音質表示と技術情報を切り替えます</string>
+    <string name="show_best_part">Best Part</string>
+    <string name="show_best_part_subtitle">YouTubeの再生データまたは同期歌詞から曲の聴きどころへ移動するボタンを表示します。初期設定はオフです。</string>
+    <string name="best_part_description">曲の聴きどころへ移動</string>
     <string name="nerd_stats_always_on_artwork">アルバムアート上に技術情報を常時表示</string>
     <string name="nerd_stats_always_on_artwork_subtitle">オンにすると従来どおりカバー上に表示し、オフではロスレス表示をタップしたときだけ表示します</string>
     <string name="audio_info">音声情報</string>
