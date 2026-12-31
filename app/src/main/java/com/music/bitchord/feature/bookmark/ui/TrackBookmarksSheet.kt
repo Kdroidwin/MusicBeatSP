@@ -33,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -263,6 +264,9 @@ fun TrackBookmarksSheet(
                 val editingExisting = titleEditorBookmarkId != null
                 AlertDialog(
                     onDismissRequest = { showTitleEditor = false },
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = palette.background,
+                    tonalElevation = 0.dp,
                     title = { Text(stringResource(R.string.track_bookmark_title), color = foreground) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -278,6 +282,17 @@ fun TrackBookmarksSheet(
                                 onValueChange = { titleDraft = it.take(120) },
                                 singleLine = true,
                                 label = { Text(stringResource(R.string.track_bookmark_title_hint)) },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = foreground,
+                                    unfocusedTextColor = foreground,
+                                    focusedContainerColor = palette.background,
+                                    unfocusedContainerColor = palette.background,
+                                    focusedBorderColor = accent,
+                                    unfocusedBorderColor = divider,
+                                    focusedLabelColor = accent,
+                                    unfocusedLabelColor = secondary,
+                                    cursorColor = accent,
+                                ),
                             )
                         }
                     },
