@@ -1203,6 +1203,8 @@ object AppSettings {
     val hideStatusBarInLibraryPlaylists = MutableStateFlow(true)
     /** Status bar visibility while the player is expanded over the library. */
     val showPlayerStatusBar = MutableStateFlow(true)
+    /** Shares the actual visible player as an app-content screenshot by default. */
+    val shareNowPlayingScreenshot = MutableStateFlow(true)
     val instantStatusBarOnPlayerClose = MutableStateFlow(true)
     val showNavigationBar = MutableStateFlow(true)
     /** Uses Android's user-confirmed screen pinning and exposes the player over the lock screen. */
@@ -2567,6 +2569,7 @@ object AppSettings {
                 prefs.edit().putBoolean(KEY_SHOW_PLAYER_STATUS_BAR, migratedValue).apply()
             }
         }
+        shareNowPlayingScreenshot.value = prefs.getBoolean(KEY_SHARE_NOW_PLAYING_SCREENSHOT, true)
         instantStatusBarOnPlayerClose.value = prefs.getBoolean(KEY_INSTANT_STATUS_BAR_ON_PLAYER_CLOSE, true)
         showNavigationBar.value = prefs.getBoolean(KEY_SHOW_NAVIGATION_BAR, true)
         musicOnlyDeviceMode.value = prefs.getBoolean(KEY_MUSIC_ONLY_DEVICE_MODE, false)
@@ -4768,6 +4771,11 @@ object AppSettings {
     fun setShowPlayerStatusBar(value: Boolean) {
         showPlayerStatusBar.value = value
         prefs.edit().putBoolean(KEY_SHOW_PLAYER_STATUS_BAR, value).apply()
+    }
+
+    fun setShareNowPlayingScreenshot(value: Boolean) {
+        shareNowPlayingScreenshot.value = value
+        prefs.edit().putBoolean(KEY_SHARE_NOW_PLAYING_SCREENSHOT, value).apply()
     }
 
     fun setInstantStatusBarOnPlayerClose(value: Boolean) {
@@ -7553,6 +7561,7 @@ object AppSettings {
     private const val KEY_SHOW_STATUS_BAR = "show_status_bar"
     private const val KEY_HIDE_STATUS_BAR_IN_LIBRARY_PLAYLISTS = "hide_status_bar_in_library_playlists"
     private const val KEY_SHOW_PLAYER_STATUS_BAR = "show_player_status_bar"
+    private const val KEY_SHARE_NOW_PLAYING_SCREENSHOT = "share_now_playing_screenshot"
     private const val KEY_INSTANT_STATUS_BAR_ON_PLAYER_CLOSE = "instant_status_bar_on_player_close"
     private const val KEY_SHOW_NAVIGATION_BAR = "show_navigation_bar"
     private const val KEY_MUSIC_ONLY_DEVICE_MODE = "music_only_device_mode"

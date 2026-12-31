@@ -2058,6 +2058,8 @@
     <string name="edit_lyrics">Edit lyrics</string>
     <string name="share_file">Share file</string>
     <string name="share_now_playing">Share Now Playing</string>
+    <string name="share_now_playing_screenshot">Share the player screen as a screenshot</string>
+    <string name="share_now_playing_screenshot_subtitle">Share the visible player screen without Android’s status bar or navigation bar. Turn off to use the existing designed share image.</string>
     <string name="now_playing_share_failed">Could not create the Now Playing image</string>
     <string name="metadata">Metadata</string>
     <string name="file">File</string>

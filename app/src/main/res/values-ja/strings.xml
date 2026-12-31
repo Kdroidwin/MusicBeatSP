@@ -1930,6 +1930,8 @@
     <string name="edit_lyrics">歌詞を編集</string>
     <string name="share_file">ファイルを共有</string>
     <string name="share_now_playing">再生中の曲を共有</string>
+    <string name="share_now_playing_screenshot">プレイヤー画面をスクリーンショットで共有</string>
+    <string name="share_now_playing_screenshot_subtitle">表示中のプレイヤー画面を共有します。Androidのステータスバーとナビゲーションバーは含みません。OFFにすると従来の専用画像を使います。</string>
     <string name="now_playing_share_failed">再生中の曲の共有画像を作成できませんでした</string>
     <string name="metadata">メタデータ</string>
     <string name="file">ファイル</string>

@@ -3571,6 +3571,7 @@ fun SettingsScreen(
     val showStatusBar by AppSettings.showStatusBar.collectAsStateWithLifecycle()
     val hideStatusBarInLibraryPlaylists by AppSettings.hideStatusBarInLibraryPlaylists.collectAsStateWithLifecycle()
     val showPlayerStatusBar by AppSettings.showPlayerStatusBar.collectAsStateWithLifecycle()
+    val shareNowPlayingScreenshot by AppSettings.shareNowPlayingScreenshot.collectAsStateWithLifecycle()
     val instantStatusBarOnPlayerClose by AppSettings.instantStatusBarOnPlayerClose.collectAsStateWithLifecycle()
     val showNavigationBar by AppSettings.showNavigationBar.collectAsStateWithLifecycle()
     val musicOnlyDeviceMode by AppSettings.musicOnlyDeviceMode.collectAsStateWithLifecycle()
@@ -4355,6 +4356,12 @@ fun SettingsScreen(
         SettingsSearchEntry(context.getString(R.string.show_status_bar), context.getString(R.string.show_status_bar_search_help), listOf("status bar", "library", "ステータスバー", "ライブラリ", "battery", "電池"), showStatusBar) { AppSettings.setShowStatusBar(!showStatusBar) },
         settingsSearchExtras.hideStatusBarInLibraryPlaylists,
         SettingsSearchEntry(context.getString(R.string.show_player_status_bar), context.getString(R.string.show_player_status_bar_subtitle), listOf("status bar", "player", "ステータスバー", "プレイヤー", "battery", "電池"), showPlayerStatusBar) { AppSettings.setShowPlayerStatusBar(!showPlayerStatusBar) },
+        SettingsSearchEntry(
+            context.getString(R.string.share_now_playing_screenshot),
+            context.getString(R.string.share_now_playing_screenshot_subtitle),
+            listOf("share", "screenshot", "player screen", "status bar", "navigation bar", "共有", "スクリーンショット", "プレイヤー画面", "ステータスバー", "ナビゲーションバー"),
+            shareNowPlayingScreenshot,
+        ) { AppSettings.setShareNowPlayingScreenshot(!shareNowPlayingScreenshot) },
         settingsSearchExtras.instantStatusBarOnPlayerClose,
         settingsSearchExtras.hideRadioTopLabels,
         SettingsSearchEntry(context.getString(R.string.show_navigation_bar), context.getString(R.string.show_navigation_bar_search_help), listOf("navigation bar", "ナビゲーションバー", "戻る", "home"), showNavigationBar) { AppSettings.setShowNavigationBar(!showNavigationBar) },
@@ -7543,6 +7550,19 @@ fun SettingsScreen(
                     )
                 },
                 onClick = { AppSettings.setTabletFullscreenPlayer(!tabletFullscreenPlayer) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Share,
+                title = stringResource(R.string.share_now_playing_screenshot),
+                subtitle = stringResource(R.string.share_now_playing_screenshot_subtitle),
+                trailing = {
+                    Switch(
+                        checked = shareNowPlayingScreenshot,
+                        onCheckedChange = AppSettings::setShareNowPlayingScreenshot,
+                    )
+                },
+                onClick = { AppSettings.setShareNowPlayingScreenshot(!shareNowPlayingScreenshot) },
             )
             RowDivider()
             playerControlOrder.forEachIndexed { index, control ->

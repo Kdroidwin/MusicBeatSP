@@ -3,6 +3,7 @@ package com.music.bitchord.ui.player
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -10,12 +11,18 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.view.PixelCopy
+import android.view.View
 import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
 import coil3.SingletonImageLoader
@@ -27,7 +34,11 @@ import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import androidx.palette.graphics.Palette
 import java.io.File
 import java.io.FileOutputStream
@@ -68,6 +79,73 @@ suspend fun shareNowPlayingPoster(context: Context, song: Song): Boolean = runCa
     context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.share_now_playing)))
     true
 }.getOrDefault(false)
+
+/** Shares the rendered app content without Android-owned status or navigation bars. */
+suspend fun shareNowPlayingScreenshot(activity: Activity, song: Song): Boolean = runCatching {
+    // The action dismisses its sheet first. Let Compose render the player again
+    // so the shared image matches what the listener saw before tapping Share.
+    delay(450)
+    val content = activity.findViewById<View>(android.R.id.content) ?: return@runCatching false
+    val screenshot = withContext(Dispatchers.Main.immediate) {
+        captureAppContent(activity, content)
+    } ?: return@runCatching false
+    val sharedFile = try {
+        withContext(Dispatchers.IO) {
+            val directory = File(activity.cacheDir, "shared").apply { mkdirs() }
+            File(directory, "now-playing-screen.png").also { file ->
+                FileOutputStream(file).use { stream ->
+                    check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                }
+            }
+        }
+    } finally {
+        screenshot.recycle()
+    }
+    val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", sharedFile)
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(
+            Intent.EXTRA_TEXT,
+            listOf(song.title, song.artist.takeIf(String::isNotBlank), "#MusicBeatSP")
+                .filterNotNull()
+                .joinToString("\n"),
+        )
+        clipData = ClipData.newUri(activity.contentResolver, "Now Playing", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    activity.startActivity(Intent.createChooser(sendIntent, activity.getString(R.string.share_now_playing)))
+    true
+}.getOrDefault(false)
+
+private suspend fun captureAppContent(activity: Activity, content: View): Bitmap? {
+    val width = content.width
+    val height = content.height
+    if (width <= 0 || height <= 0) return null
+    val location = IntArray(2)
+    content.getLocationInWindow(location)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val result = withTimeoutOrNull(2_000L) {
+            suspendCancellableCoroutine { continuation ->
+                PixelCopy.request(
+                    activity.window,
+                    Rect(location[0], location[1], location[0] + width, location[1] + height),
+                    bitmap,
+                    { status -> if (continuation.isActive) continuation.resume(status) },
+                    Handler(Looper.getMainLooper()),
+                )
+            }
+        }
+        if (result == PixelCopy.SUCCESS) return bitmap
+        bitmap.recycle()
+    }
+    // This view is the app's content root, not the decor view; Android's
+    // status icons and navigation handle live in separate system windows.
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+        content.draw(Canvas(bitmap))
+    }
+}
 
 private fun renderPoster(context: Context, song: Song, artwork: Bitmap?): Bitmap {
     val bitmap = Bitmap.createBitmap(POSTER_WIDTH, POSTER_HEIGHT, Bitmap.Config.ARGB_8888)

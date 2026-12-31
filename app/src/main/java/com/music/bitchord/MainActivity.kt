@@ -328,6 +328,7 @@ import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.playback.SingleSongPlaybackManager
 import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.shareNowPlayingPoster
+import com.music.bitchord.ui.player.shareNowPlayingScreenshot
 import com.music.bitchord.ui.player.TabletLyricsPane
 import com.music.bitchord.ui.player.TabletPlayerBackdrop
 import com.music.bitchord.ui.player.PlayerBackgroundThemeBackdrop
@@ -5286,7 +5287,12 @@ private fun BitChordApp(
                             {
                                 songActions = null
                                 scope.launch {
-                                    if (!shareNowPlayingPoster(context, song)) {
+                                    val shared = if (AppSettings.shareNowPlayingScreenshot.value) {
+                                        context.findActivity()?.let { shareNowPlayingScreenshot(it, song) } == true
+                                    } else {
+                                        shareNowPlayingPoster(context, song)
+                                    }
+                                    if (!shared) {
                                         Toast.makeText(context, R.string.now_playing_share_failed, Toast.LENGTH_SHORT).show()
                                     }
                                 }
@@ -5410,7 +5416,12 @@ private fun BitChordApp(
                         {
                             songActions = null
                             scope.launch {
-                                if (!shareNowPlayingPoster(context, song)) {
+                                val shared = if (AppSettings.shareNowPlayingScreenshot.value) {
+                                    context.findActivity()?.let { shareNowPlayingScreenshot(it, song) } == true
+                                } else {
+                                    shareNowPlayingPoster(context, song)
+                                }
+                                if (!shared) {
                                     Toast.makeText(context, R.string.now_playing_share_failed, Toast.LENGTH_SHORT).show()
                                 }
                             }
@@ -7326,6 +7337,12 @@ private class RootTabTopBarScrollConnection(
  * prefix has to be the one thing both the writing and the reading agree on.
  */
 private const val TAB_KEY = "tab:"
+
+private tailrec fun android.content.Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /** Lets the artwork travel above the modal sheet's top edge while it docks. */
 private object PlayerSheetShape : Shape {
