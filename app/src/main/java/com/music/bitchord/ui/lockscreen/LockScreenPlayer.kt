@@ -144,6 +144,8 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import com.music.bitchord.data.lyrics.withBackgroundVocals
+import com.music.bitchord.feature.lyricseditor.data.LocalLyricsManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1164,5 +1166,17 @@ private fun rememberLockScreenLyrics(song: Song, durationMs: Long): LockLyrics {
         val lines = found?.lines?.takeIf { embedded == null || it.any { line -> line.timeMs > 0L } } ?: embedded ?: found?.lines
         result = LockLyrics(lines, true)
     }
-    return result
+
+    val edit by LocalLyricsManager.lastEdit.collectAsStateWithLifecycle()
+    // Only saves made after this track appeared; older ones are already on disk.
+    val seenRevision = remember(song.videoId) { LocalLyricsManager.lastEdit.value?.revision }
+    var edited by remember(song.videoId) { mutableStateOf<LockLyrics?>(null) }
+    LaunchedEffect(song.videoId, edit) {
+        val saved = edit ?: return@LaunchedEffect
+        if (saved.revision == seenRevision) return@LaunchedEffect
+        if (!LocalLyricsManager.isSameAudio(context, song, saved.song)) return@LaunchedEffect
+        val lines = EmbeddedLyrics.parseLyrics(saved.text).withBackgroundVocals()
+        edited = LockLyrics(lines.takeIf { all -> all.any { !it.isGap && it.text.isNotBlank() } }, true)
+    }
+    return edited ?: result
 }

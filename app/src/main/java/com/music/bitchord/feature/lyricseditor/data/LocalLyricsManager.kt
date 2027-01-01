@@ -22,6 +22,11 @@ import com.music.bitchord.feature.lyricseditor.domain.model.LyricsSearchResultIt
 import com.music.bitchord.feature.lyricseditor.domain.model.LyricsMatchScorer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import com.music.bitchord.data.model.isSameTrackAs
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -63,6 +68,27 @@ object LocalLyricsManager {
         val mutex: Mutex = Mutex(),
         var references: Int = 0,
     )
+
+    /** A successful save. [revision] makes two identical saves distinct. */
+    data class LyricsEdit(val song: Song, val text: String, val revision: Long)
+
+    private val _lastEdit = MutableStateFlow<LyricsEdit?>(null)
+    val lastEdit: StateFlow<LyricsEdit?> = _lastEdit.asStateFlow()
+
+    /**
+     * Whether two rows play the same audio. A library row and a queue item for
+     * one downloaded file can differ in both id and URI, so the resolved file
+     * path is compared as well.
+     */
+    suspend fun isSameAudio(context: Context, first: Song, second: Song): Boolean {
+        if (first.isSameTrackAs(second)) return true
+        // CUE tracks share one file and differ only by where they start.
+        if (first.localStartMs != second.localStartMs) return false
+        return withContext(Dispatchers.IO) {
+            val a = resolveFilePath(context, first)?.let { runCatching { File(it).canonicalPath }.getOrNull() }
+            a != null && a == resolveFilePath(context, second)?.let { runCatching { File(it).canonicalPath }.getOrNull() }
+        }
+    }
 
     data class DownloadedLyricsResult(
         val plain: String? = null,
@@ -138,7 +164,10 @@ object LocalLyricsManager {
             LyricsEditorSource.File -> saveFileLyrics(context, song, lyricsText)
             LyricsEditorSource.Downloaded -> saveDownloadedLyrics(song, lyricsText)
         }
-        if (saved) invalidateSearchableLyrics(song)
+        if (saved) {
+            invalidateSearchableLyrics(song)
+            _lastEdit.update { LyricsEdit(song, lyricsText, (it?.revision ?: 0L) + 1L) }
+        }
         saved
     }
 

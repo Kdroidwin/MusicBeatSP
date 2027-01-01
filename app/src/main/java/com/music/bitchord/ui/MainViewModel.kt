@@ -576,14 +576,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             song == null -> currentlyLoadedSong ?: return
             currentlyLoadedSong == null -> song
             currentlyLoadedSong.isSameTrackAs(song) -> currentlyLoadedSong
-            else -> return
+            else -> {
+                // Same file under another id or URI: check off the main thread.
+                viewModelScope.launch {
+                    if (LocalLyricsManager.isSameAudio(getApplication(), currentlyLoadedSong, song) &&
+                        lastSong?.videoId == currentlyLoadedSong.videoId
+                    ) {
+                        reloadLyrics(currentlyLoadedSong)
+                    }
+                }
+                return
+            }
         }
         lyricsFor = null
+        // Keep the known length: the playback effect won't run again for the
+        // same track, so a lookup started with 0 would never finish.
+        val durationMs = activeLyricsRequest?.takeIf { it.videoId == target.videoId }?.durationMs ?: 0L
         loadLyrics(
             videoId = target.videoId,
             title = target.title,
             artist = target.artist,
-            durationMs = 0L,
+            durationMs = durationMs,
             album = target.albumName,
             localUri = target.localUri,
             song = target,
@@ -594,8 +607,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Immediately show the exact text the editor just saved for the playing track. */
     fun applySavedLyrics(song: Song, rawLyrics: String) {
         val current = lastSong ?: return
-        if (!current.isSameTrackAs(song)) return
+        viewModelScope.launch {
+            if (!LocalLyricsManager.isSameAudio(getApplication(), current, song)) return@launch
+            // Playback may have moved on while the paths were being resolved.
+            if (lastSong?.videoId != current.videoId) return@launch
+            showSavedLyrics(current, rawLyrics)
+        }
+    }
 
+    // Listens to the save itself, so it still arrives if the editor was closed.
+    init {
+        viewModelScope.launch {
+            LocalLyricsManager.lastEdit.collect { edit ->
+                if (edit != null) applySavedLyrics(edit.song, edit.text)
+            }
+        }
+    }
+
+    private fun showSavedLyrics(current: Song, rawLyrics: String) {
         lyricsRequestGeneration++
         lyricsJob?.cancel()
         pendingLyricsProvider = null
