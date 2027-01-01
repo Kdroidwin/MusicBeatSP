@@ -113,6 +113,8 @@ data class LocalArtworkPreloadState(
     val errorMessage: String? = null,
 )
 
+private const val PENDING_ARTIST_PREFIX = "pending-artist:"
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private data class MusicServerSearchOutcome(
@@ -2630,13 +2632,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * only supplies the header and the remaining catalogue shelves.
      */
     fun openHybridArtist(
-        artistBrowseId: String,
+        artistBrowseId: String?,
         artistName: String,
         openedFromSearch: Boolean = false,
+        isLocalOnly: (String) -> Boolean = { false },
     ) {
         val cleanName = artistName.trim()
-        if (artistBrowseId.isBlank() || cleanName.isBlank()) return
+        if (cleanName.isBlank()) return
+        // Push first: looking up the channel id is a network search, and
+        // waiting for it left the tapped screen unchanged for seconds.
+        var pageId = artistBrowseId ?: "$PENDING_ARTIST_PREFIX$cleanName"
+        _detailStack.value += DetailPage(
+            browseId = pageId,
+            title = cleanName,
+            subtitle = text(R.string.artist),
+            thumbnailUrl = null,
+            songs = UiState.Loading,
+            type = BrowseType.ARTIST,
+            hybridArtist = true,
+            artistIdentityId = artistBrowseId,
+            openedFromSearch = openedFromSearch,
+        )
+        fun update(transform: (DetailPage) -> DetailPage) {
+            _detailStack.value = _detailStack.value.map {
+                if (it.browseId == pageId) transform(it) else it
+            }
+        }
         viewModelScope.launch {
+            // Runs alongside the local scan instead of after it.
+            val resolvedId = async {
+                artistBrowseId ?: YtMusicRepository.findArtistPageId(cleanName).getOrNull()
+            }
             val context = getApplication<Application>()
             val localSongs = (_localSongs.value as? UiState.Success)?.data
                 ?: LocalMediaRepository.getLocalMusic(context)
@@ -2661,35 +2687,75 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 sortedSongs to shelves
             }
-            val initialArt = popularSongs.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) }
-            val page = DetailPage(
-                browseId = artistBrowseId,
-                title = cleanName,
-                subtitle = text(R.string.artist),
-                thumbnailUrl = initialArt,
-                songs = UiState.Success(popularSongs),
-                type = BrowseType.ARTIST,
-                sections = localShelves,
-                hybridArtist = true,
-                localSectionsCount = localShelves.size,
-                artistIdentityId = artistBrowseId,
-                openedFromSearch = openedFromSearch,
-            )
-            _detailStack.value += page
+            update {
+                it.copy(
+                    songs = UiState.Success(popularSongs),
+                    thumbnailUrl = popularSongs.firstNotNullOfOrNull { song -> song.thumbnailUrl?.takeIf(String::isNotBlank) },
+                    sections = localShelves,
+                    localSectionsCount = localShelves.size,
+                )
+            }
 
-            val result = YtMusicRepository.artistPage(artistBrowseId).getOrNull() ?: return@launch
-            val current = _detailStack.value.lastOrNull()
-            if (current == null || current.browseId != artistBrowseId || !current.hybridArtist) return@launch
-            _detailStack.value = _detailStack.value.dropLast(1) + current.copy(
-                // Keep the credited spelling so a user-selected portrait remains
-                // keyed to the same artist name after the online page arrives.
-                thumbnailUrl = result.thumbnailUrl?.takeIf { it.isNotBlank() } ?: current.thumbnailUrl,
-                sections = localShelves + result.sections,
-                localSectionsCount = localShelves.size,
-                description = result.description,
-                subscriberCountText = result.subscriberCountText,
-                monthlyListenerCount = result.monthlyListenerCount,
-                subscription = result.subscription,
+            val id = resolvedId.await()
+            if (id == null || isLocalOnly(id)) {
+                // No online page: become an ordinary local artist page.
+                val localId = "local:artist:$cleanName"
+                update { it.copy(browseId = localId, hybridArtist = false, artistIdentityId = id) }
+                return@launch
+            }
+            if (id != pageId) {
+                update { it.copy(browseId = id, artistIdentityId = id) }
+                pageId = id
+            }
+
+            val result = YtMusicRepository.artistPage(id).getOrNull() ?: return@launch
+            update {
+                if (!it.hybridArtist) it else it.copy(
+                    // Keep the credited spelling so a user-selected portrait remains
+                    // keyed to the same artist name after the online page arrives.
+                    thumbnailUrl = result.thumbnailUrl?.takeIf(String::isNotBlank) ?: it.thumbnailUrl,
+                    sections = localShelves + result.sections,
+                    localSectionsCount = localShelves.size,
+                    description = result.description,
+                    subscriberCountText = result.subscriberCountText,
+                    monthlyListenerCount = result.monthlyListenerCount,
+                    subscription = result.subscription,
+                )
+            }
+        }
+    }
+
+    /** Online-mode counterpart: shows a loading page while the name is resolved. */
+    fun openOnlineArtistByName(
+        artistName: String,
+        openedFromSearch: Boolean = false,
+        onResolved: (String) -> Unit,
+    ) {
+        val pendingId = "$PENDING_ARTIST_PREFIX$artistName"
+        _detailStack.value += DetailPage(
+            browseId = pendingId,
+            title = artistName,
+            subtitle = text(R.string.artist),
+            thumbnailUrl = null,
+            songs = UiState.Loading,
+            type = BrowseType.ARTIST,
+            openedFromSearch = openedFromSearch,
+        )
+        viewModelScope.launch {
+            YtMusicRepository.findArtistPageId(artistName).fold(
+                onSuccess = { id ->
+                    // The user may have backed out or moved on while waiting.
+                    if (_detailStack.value.lastOrNull()?.browseId == pendingId) {
+                        _detailStack.value = _detailStack.value.dropLast(1)
+                        onResolved(id)
+                    }
+                },
+                onFailure = {
+                    val message = getApplication<Application>().getString(R.string.couldnt_find, artistName)
+                    _detailStack.value = _detailStack.value.map {
+                        if (it.browseId == pendingId) it.copy(songs = UiState.Error(message)) else it
+                    }
+                },
             )
         }
     }

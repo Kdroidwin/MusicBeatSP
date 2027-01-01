@@ -2010,43 +2010,30 @@ private fun BitChordApp(
                     openLocalArtist(cleanName, null, remoteId, openedFromSearch)
                     return
                 }
+                if (mode == PlayerArtistPageMode.HYBRID) {
+                    viewModel.openHybridArtist(remoteId, cleanName, openedFromSearch) { id ->
+                        ArtistPageModeStore.isLocalOnly(cleanName, id, localOnlyArtistKeys)
+                    }
+                    return
+                }
                 fun openResolved(id: String) {
                     if (ArtistPageModeStore.isLocalOnly(cleanName, id, localOnlyArtistKeys)) {
                         openLocalArtist(cleanName, null, id, openedFromSearch)
                         return
                     }
-                    if (mode == PlayerArtistPageMode.HYBRID) {
-                        viewModel.openHybridArtist(id, cleanName, openedFromSearch)
-                    } else {
-                        viewModel.openDetail(
-                            browseId = id,
-                            title = cleanName,
-                            subtitle = context.getString(R.string.artist),
-                            type = BrowseType.ARTIST,
-                            artistIdentityId = id,
-                            openedFromSearch = openedFromSearch,
-                        )
-                    }
+                    viewModel.openDetail(
+                        browseId = id,
+                        title = cleanName,
+                        subtitle = context.getString(R.string.artist),
+                        type = BrowseType.ARTIST,
+                        artistIdentityId = id,
+                        openedFromSearch = openedFromSearch,
+                    )
                 }
                 if (remoteId != null) {
                     openResolved(remoteId)
                 } else {
-                    scope.launch {
-                        YtMusicRepository.findArtistPageId(cleanName).fold(
-                            onSuccess = ::openResolved,
-                            onFailure = {
-                                if (mode == PlayerArtistPageMode.HYBRID) {
-                                    openLocalArtist(cleanName, null, openedFromSearch = openedFromSearch)
-                                } else {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.couldnt_find, cleanName),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            },
-                        )
-                    }
+                    viewModel.openOnlineArtistByName(cleanName, openedFromSearch, ::openResolved)
                 }
             }
         }
