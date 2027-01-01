@@ -110,6 +110,15 @@ object LyricsRepository {
         lines: List<LyricLine>,
         title: String = "",
         artist: String = "",
+    ): List<LyricLine> = convertListedTraditionalKanji(
+        applyProviderDisplayOptions(source, lines, title, artist),
+    )
+
+    private fun applyProviderDisplayOptions(
+        source: LyricsSource,
+        lines: List<LyricLine>,
+        title: String,
+        artist: String,
     ): List<LyricLine> = when (source.id) {
         "qq_music" -> if (com.music.bitchord.data.settings.AppSettings.removeQqMusicLyricMetadata.value ||
             com.music.bitchord.data.settings.AppSettings.removeQqMusicTimestampArtifacts.value
@@ -147,6 +156,32 @@ object LyricsRepository {
         else -> lines
     }
 
+    /** Convert the listed forms only when the lyric content identifies itself as Japanese. */
+    private fun convertListedTraditionalKanji(lines: List<LyricLine>): List<LyricLine> {
+        if (!com.music.bitchord.data.settings.AppSettings.convertLyricsTraditionalToJapaneseKanji.value) return lines
+        val hasKana = lines.any { line ->
+            sequenceOf(line, line.background).filterNotNull().any { part ->
+                JapaneseKanji.containsKana(part.text) ||
+                    part.words.any { JapaneseKanji.containsKana(it.text) }
+            }
+        }
+        return if (hasKana) lines.map(::convertListedTraditionalLine) else lines
+    }
+
+    private fun convertListedTraditionalLine(line: LyricLine): LyricLine = line.copy(
+        text = JapaneseKanji.convertListedTraditional(line.text),
+        words = line.words.map { word -> word.copy(text = JapaneseKanji.convertListedTraditional(word.text)) },
+        background = line.background?.let(::convertListedTraditionalLine),
+    )
+
+    /** Same kana-gated conversion for plain, LRC, and search-result text. */
+    internal fun convertListedTraditionalText(lyrics: String): String =
+        if (com.music.bitchord.data.settings.AppSettings.convertLyricsTraditionalToJapaneseKanji.value &&
+            JapaneseKanji.containsKana(lyrics)
+        ) {
+            JapaneseKanji.convertListedTraditional(lyrics)
+        } else lyrics
+
     /** Applies provider display options to search-result text without rewriting timestamps. */
     internal fun applySourceDisplayOptionsToText(
         source: LyricsSource,
@@ -174,9 +209,8 @@ object LyricsRepository {
                     }
                 }
             }
-            else -> return lyrics
         }
-        return rows.joinToString("\n")
+        return convertListedTraditionalText(rows.joinToString("\n"))
     }
 
     /** Kuwo can append timestamped simplified-Chinese credit rows after the actual lyrics. */

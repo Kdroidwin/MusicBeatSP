@@ -1717,6 +1717,8 @@
     <string name="remove_kugou_lyric_metadata_subtitle">先頭の曲名・歌手名や、「作詞」「作曲」「歌」などの情報行を削除します。一文字ずつ時刻が付いた行にも対応します。初期設定はオンです。</string>
     <string name="remove_kuwo_trailing_timestamp">Kuwo歌詞の末尾のクレジット行を削除</string>
     <string name="remove_kuwo_trailing_timestamp_subtitle">歌詞の最後にあるタイムスタンプ付きの簡体字クレジット行（作词・作曲など）だけを削除します。初期設定はオンです。</string>
+    <string name="lyrics_traditional_japanese_kanji">歌詞の繁体字10文字を日本語の漢字に変換</string>
+    <string name="lyrics_traditional_japanese_kanji_subtitle">ひらがな・カタカナを含む歌詞だけ変換：屆邊驛廣歸寫聲單對覽 → 届辺駅広帰写声単対覧。初期設定はオンです。</string>
     <string name="lyrics_sync_seek_back_5">5秒戻る</string>
     <string name="lyrics_sync_seek_forward_5">5秒進む</string>
     <string name="lyrics_sync_five_second_seek">歌詞同期編集で5秒スキップを使う</string>

@@ -1293,6 +1293,7 @@ private fun supplementalSettingsSearchEntries(
     onConfirmUsbFixedVolume: () -> Unit,
 ): List<SettingsSearchEntry> {
     val removeKuwoTrailingTimestamp by AppSettings.removeKuwoTrailingTimestamp.collectAsStateWithLifecycle()
+    val convertLyricsTraditionalKanji by AppSettings.convertLyricsTraditionalToJapaneseKanji.collectAsStateWithLifecycle()
     return listOf(
     SettingsSearchEntry(
         title = stringResource(R.string.settings_hierarchical_navigation),
@@ -1392,6 +1393,12 @@ private fun supplementalSettingsSearchEntries(
         checked = removeKuwoTrailingTimestamp,
     ) { AppSettings.setRemoveKuwoTrailingTimestamp(!removeKuwoTrailingTimestamp) },
     SettingsSearchEntry(
+        title = stringResource(R.string.lyrics_traditional_japanese_kanji),
+        subtitle = stringResource(R.string.lyrics_traditional_japanese_kanji_subtitle),
+        keywords = listOf("lyrics", "traditional chinese", "japanese kanji", "繁体字", "日本語漢字", "歌詞"),
+        checked = convertLyricsTraditionalKanji,
+    ) { AppSettings.setConvertLyricsTraditionalToJapaneseKanji(!convertLyricsTraditionalKanji) },
+    SettingsSearchEntry(
         title = stringResource(R.string.lyrics_debug_logs),
         subtitle = stringResource(R.string.lyrics_debug_logs_subtitle),
         keywords = listOf("lyrics", "debug", "logs", "歌詞", "デバッグ", "ログ"),
@@ -1457,6 +1464,28 @@ private fun KuwoTrailingTimestampSettingRow() {
             )
         },
         onClick = { AppSettings.setRemoveKuwoTrailingTimestamp(!enabled) },
+    )
+}
+
+@Composable
+private fun LyricsTraditionalKanjiSettingRow() {
+    val enabled by AppSettings.convertLyricsTraditionalToJapaneseKanji.collectAsStateWithLifecycle()
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.Language,
+        title = stringResource(R.string.lyrics_traditional_japanese_kanji),
+        subtitle = stringResource(R.string.lyrics_traditional_japanese_kanji_subtitle),
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = AppSettings::setConvertLyricsTraditionalToJapaneseKanji,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        },
+        onClick = { AppSettings.setConvertLyricsTraditionalToJapaneseKanji(!enabled) },
     )
 }
 
@@ -10398,6 +10427,7 @@ fun SettingsScreen(
                     onClick = { AppSettings.setRemoveKugouLyricMetadata(!removeKugouLyricMetadata) },
                 )
                 KuwoTrailingTimestampSettingRow()
+                LyricsTraditionalKanjiSettingRow()
             }
         }
 

@@ -47,6 +47,22 @@ internal object JapaneseKanji {
         '龍' to '竜', '龜' to '亀',
     )
 
+    /** Traditional forms selected for Japanese lyric text without touching general Chinese lyrics. */
+    private val listedTraditionalVariants = mapOf(
+        '屆' to '届', '邊' to '辺', '驛' to '駅', '廣' to '広', '歸' to '帰',
+        '寫' to '写', '聲' to '声', '單' to '単', '對' to '対', '覽' to '覧',
+    )
+
+    /** Hiragana or katakana; shared punctuation does not identify a lyric as Japanese. */
+    fun containsKana(text: String): Boolean = text.any { character ->
+        val script = Character.UnicodeScript.of(character.code)
+        script == Character.UnicodeScript.HIRAGANA || script == Character.UnicodeScript.KATAKANA
+    }
+
+    fun convertListedTraditional(text: String): String = buildString(text.length) {
+        text.forEach { character -> append(listedTraditionalVariants[character] ?: character) }
+    }
+
     fun convert(text: String): String = buildString(text.length) {
         text.forEach { character -> append(variants[character] ?: character) }
     }

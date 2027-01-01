@@ -1327,6 +1327,9 @@ object AppSettings {
     /** Removes a timestamped simplified-Chinese credit row at the end of Kuwo lyrics. */
     val removeKuwoTrailingTimestamp = MutableStateFlow(true)
 
+    /** Converts selected traditional glyphs only when lyrics contain Japanese kana. */
+    val convertLyricsTraditionalToJapaneseKanji = MutableStateFlow(true)
+
     /** Adds an optional on-device translation below each original lyric line. */
     val translateLyricsWithPlamo = MutableStateFlow(false)
 
@@ -2674,6 +2677,8 @@ object AppSettings {
         convertKugouToJapaneseKanji.value = prefs.getBoolean(KEY_CONVERT_KUGOU_TO_JAPANESE_KANJI, true)
         removeKugouLyricMetadata.value = prefs.getBoolean(KEY_REMOVE_KUGOU_LYRIC_METADATA, true)
         removeKuwoTrailingTimestamp.value = prefs.getBoolean(KEY_REMOVE_KUWO_TRAILING_TIMESTAMP, true)
+        convertLyricsTraditionalToJapaneseKanji.value =
+            prefs.getBoolean(KEY_CONVERT_LYRICS_TRADITIONAL_TO_JAPANESE_KANJI, true)
         translateLyricsWithPlamo.value = prefs.getBoolean(KEY_TRANSLATE_LYRICS_WITH_PLAMO, false)
         hideLyricsTranslationProgress.value = prefs.getBoolean(KEY_HIDE_LYRICS_TRANSLATION_PROGRESS, false)
         showLyricsCloseButton.value = prefs.getBoolean(KEY_SHOW_LYRICS_CLOSE_BUTTON, false)
@@ -5338,6 +5343,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_REMOVE_KUWO_TRAILING_TIMESTAMP, value).apply()
     }
 
+    fun setConvertLyricsTraditionalToJapaneseKanji(value: Boolean) {
+        convertLyricsTraditionalToJapaneseKanji.value = value
+        prefs.edit().putBoolean(KEY_CONVERT_LYRICS_TRADITIONAL_TO_JAPANESE_KANJI, value).apply()
+    }
+
     fun setTranslateLyricsWithPlamo(value: Boolean) {
         translateLyricsWithPlamo.value = value
         prefs.edit().putBoolean(KEY_TRANSLATE_LYRICS_WITH_PLAMO, value).apply()
@@ -7721,6 +7731,7 @@ object AppSettings {
     private const val KEY_CONVERT_KUGOU_TO_JAPANESE_KANJI = "convert_kugou_to_japanese_kanji"
     private const val KEY_REMOVE_KUGOU_LYRIC_METADATA = "remove_kugou_lyric_metadata"
     private const val KEY_REMOVE_KUWO_TRAILING_TIMESTAMP = "remove_kuwo_trailing_timestamp"
+    private const val KEY_CONVERT_LYRICS_TRADITIONAL_TO_JAPANESE_KANJI = "convert_lyrics_traditional_to_japanese_kanji"
     private const val KEY_TRANSLATE_LYRICS_WITH_PLAMO = "translate_lyrics_with_plamo"
     private const val KEY_HIDE_LYRICS_TRANSLATION_PROGRESS = "hide_lyrics_translation_progress"
     private const val KEY_SHOW_LYRICS_CLOSE_BUTTON = "show_lyrics_close_button"

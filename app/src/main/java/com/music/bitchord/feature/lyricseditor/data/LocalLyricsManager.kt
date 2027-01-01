@@ -255,7 +255,10 @@ object LocalLyricsManager {
             } else null
 
         if (directResult != null) {
-            return@withContext directResult
+            return@withContext DownloadedLyricsResult(
+                plain = directResult.plain?.let(LyricsRepository::convertListedTraditionalText),
+                synced = directResult.synced?.let(LyricsRepository::convertListedTraditionalText),
+            )
         }
 
         val lines = runCatching {
@@ -477,7 +480,12 @@ object LocalLyricsManager {
             }
         }
 
-        results
+        results.map { item ->
+            item.copy(
+                syncedLyrics = item.syncedLyrics?.let(LyricsRepository::convertListedTraditionalText),
+                plainLyrics = item.plainLyrics?.let(LyricsRepository::convertListedTraditionalText),
+            )
+        }
     }
 
     /**
