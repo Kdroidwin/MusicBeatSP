@@ -653,6 +653,57 @@ private fun playerDetailsMenuSearchEntries(
     }
 }
 
+private fun masteringDspSearchEntries(
+    context: Context,
+    openEqualizer: () -> Unit,
+): List<SettingsSearchEntry> = listOf(
+    SettingsSearchEntry(
+        title = context.getString(R.string.multiband_compressor),
+        subtitle = context.getString(R.string.multiband_compressor_subtitle),
+        keywords = listOf("compressor", "multiband", "コンプレッサー", "マルチバンド", "マスタリング"),
+        checked = AppSettings.multibandCompressorEnabled.value,
+        activate = openEqualizer,
+    ),
+    SettingsSearchEntry(
+        title = context.getString(R.string.true_peak_limiter),
+        subtitle = context.getString(R.string.true_peak_limiter_subtitle),
+        keywords = listOf("limiter", "true peak", "リミッター", "マスタリング"),
+        checked = AppSettings.truePeakLimiterEnabled.value,
+        activate = openEqualizer,
+    ),
+)
+
+private fun masteringMeterSearchEntries(context: Context): List<SettingsSearchEntry> = listOf(
+    SettingsSearchEntry(
+        title = context.getString(R.string.loudness_meter),
+        subtitle = context.getString(R.string.loudness_meter_subtitle),
+        keywords = listOf("LUFS", "loudness", "ラウドネス"),
+        checked = AppSettings.loudnessMeterEnabled.value,
+        activate = { AppSettings.setLoudnessMeterEnabled(!AppSettings.loudnessMeterEnabled.value) },
+    ),
+    SettingsSearchEntry(
+        title = context.getString(R.string.ebu_r128_meter),
+        subtitle = context.getString(R.string.ebu_r128_meter_subtitle),
+        keywords = listOf("EBU R128", "integrated", "momentary", "ラウドネス"),
+        checked = AppSettings.ebuR128MeterEnabled.value,
+        activate = { AppSettings.setEbuR128MeterEnabled(!AppSettings.ebuR128MeterEnabled.value) },
+    ),
+    SettingsSearchEntry(
+        title = context.getString(R.string.dynamic_range_meter),
+        subtitle = context.getString(R.string.dynamic_range_meter_subtitle),
+        keywords = listOf("dynamic range", "DR", "ダイナミックレンジ"),
+        checked = AppSettings.dynamicRangeMeterEnabled.value,
+        activate = { AppSettings.setDynamicRangeMeterEnabled(!AppSettings.dynamicRangeMeterEnabled.value) },
+    ),
+    SettingsSearchEntry(
+        title = context.getString(R.string.true_peak_meter),
+        subtitle = context.getString(R.string.true_peak_meter_subtitle),
+        keywords = listOf("peak", "dBTP", "dBFS", "ピーク"),
+        checked = AppSettings.truePeakMeterEnabled.value,
+        activate = { AppSettings.setTruePeakMeterEnabled(!AppSettings.truePeakMeterEnabled.value) },
+    ),
+)
+
 @Composable
 private fun downmixAndPauseSearchEntries(): List<SettingsSearchEntry> {
     var showDownmix by remember { mutableStateOf(false) }
@@ -3585,25 +3636,7 @@ fun SettingsScreen(
     val persistentLocalArtwork by AppSettings.persistentLocalArtwork.collectAsStateWithLifecycle()
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
     var showFolderArtworkFallbackModeDialog by remember { mutableStateOf(false) }
-    // Folder covers are image files, which audio access alone cannot read on API 33+.
-    val folderImageContext = LocalContext.current
-    val folderImagePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (!granted) {
-            Toast.makeText(folderImageContext, R.string.folder_artwork_permission_denied, Toast.LENGTH_LONG).show()
-        }
-    }
-    LaunchedEffect(folderArtworkFallbackMode) {
-        if (folderArtworkFallbackMode != FolderArtworkFallbackMode.DISABLED &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !Environment.isExternalStorageManager() &&
-            folderImageContext.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            folderImagePermissionLauncher.launch(android.Manifest.permission.READ_MEDIA_IMAGES)
-        }
-    }
+    FolderArtworkPermissionEffect(folderArtworkFallbackMode)
     var showPlaylistRefreshIndicatorStyleDialog by remember { mutableStateOf(false) }
     var showPlayerArtistPageModeDialog by remember { mutableStateOf(false) }
     var showHomeTabTitleModeDialog by remember { mutableStateOf(false) }
@@ -4191,7 +4224,7 @@ fun SettingsScreen(
         val nowPlayingSkinEntry = nowPlayingSkinSearchEntry(nowPlayingSkin, nowPlayingSkinLabel)
     }
 
-    val settingsSearchBuilder = object {
+    val settingsSearchBuilderPartOne = object {
     fun buildPlayerSurfaceSearchEntriesPart1(): List<SettingsSearchEntry> = listOf(
         SettingsSearchEntry(context.getString(R.string.hide_lyrics_status_text), context.getString(R.string.hide_lyrics_status_text_subtitle), listOf("lyrics", "歌詞", "状態", "status"), hideLyricsStatusText) { AppSettings.setHideLyricsStatusText(!hideLyricsStatusText) },
         SettingsSearchEntry(context.getString(R.string.show_lyrics_close_button), context.getString(R.string.show_lyrics_close_button_subtitle), listOf("lyrics", "歌詞", "close", "閉じる", "×"), showLyricsCloseButton) { AppSettings.setShowLyricsCloseButton(!showLyricsCloseButton) },
@@ -4596,8 +4629,7 @@ fun SettingsScreen(
         SettingsSearchEntry(context.getString(R.string.panorama_360), context.getString(R.string.panorama_360_subtitle), listOf("360", "panorama", "pinna", "room reverb", "surround", "パノラマ", "耳介", "ルームリバーブ", "サラウンド"), panorama360Enabled) { AppSettings.setPanorama360Enabled(!panorama360Enabled) },
         SettingsSearchEntry(context.getString(R.string.stereo_width), context.getString(R.string.stereo_width_subtitle), listOf("stereo width", "width", "mid side", "stereo image", "ステレオ幅", "ステレオ", "広がり", "音場"), stereoWidthEnabled) { showEqualizerSheet = true },
         SettingsSearchEntry(context.getString(R.string.crossfeed), context.getString(R.string.crossfeed_subtitle), listOf("crossfeed", "headphone", "stereo", "クロスフィード", "ヘッドホン", "左右", "音場"), crossfeedEnabled) { showEqualizerSheet = true },
-        SettingsSearchEntry(context.getString(R.string.multiband_compressor), context.getString(R.string.multiband_compressor_subtitle), listOf("compressor", "multiband", "コンプレッサー", "マルチバンド", "マスタリング"), AppSettings.multibandCompressorEnabled.value) { showEqualizerSheet = true },
-        SettingsSearchEntry(context.getString(R.string.true_peak_limiter), context.getString(R.string.true_peak_limiter_subtitle), listOf("limiter", "true peak", "リミッター", "マスタリング"), AppSettings.truePeakLimiterEnabled.value) { showEqualizerSheet = true },
+        *masteringDspSearchEntries(context) { showEqualizerSheet = true }.toTypedArray(),
         SettingsSearchEntry(
             context.getString(R.string.karaoke_center_cancellation),
             context.getString(R.string.karaoke_center_cancellation_subtitle),
@@ -4616,6 +4648,9 @@ fun SettingsScreen(
         SettingsSearchEntry(context.getString(R.string.center_player_track_info), context.getString(R.string.center_player_track_info_subtitle), listOf("center", "中央", "曲情報"), centerPlayerTrackInfo) { AppSettings.setCenterPlayerTrackInfo(!centerPlayerTrackInfo) },
         )
 
+    }
+
+    val settingsSearchBuilderPartTwo = object {
     fun buildSettingsSearchEntriesPart3(): List<SettingsSearchEntry> = listOf(
         SettingsSearchEntry(context.getString(R.string.player_playlist_library_icon), context.getString(R.string.player_playlist_library_icon_subtitle), listOf("playlist", "library", "プレイリスト", "ライブラリ", "icon"), useLibraryIconForPlaylistControl) { AppSettings.setUseLibraryIconForPlaylistControl(!useLibraryIconForPlaylistControl) },
         settingsSearchExtras.appleMusicLyricsButtonStyle,
@@ -4895,6 +4930,9 @@ fun SettingsScreen(
         ) { AppSettings.setShowCollectionSongArtwork(!showCollectionSongArtwork) },
         )
 
+    }
+
+    val settingsSearchBuilderPartThree = object {
     fun buildSettingsSearchEntriesPart5(): List<SettingsSearchEntry> = listOf(
         SettingsSearchEntry(
             context.getString(R.string.local_search_collection_song_artwork),
@@ -5350,20 +5388,23 @@ fun SettingsScreen(
         ) { AppSettings.setOnlineAlbumArtistArtwork(!onlineAlbumArtistArtwork) },
     )
 
+    }
+
+    val settingsSearchBuilder = object {
     fun buildSettingsSearchEntries(): List<SettingsSearchEntry> =
-        buildPlayerSurfaceSearchEntries() +
+        settingsSearchBuilderPartOne.buildPlayerSurfaceSearchEntries() +
         settingsSearchExtras.queueHeaderControl +
         listOf(settingsSearchExtras.hideExplicitBadge) +
-        buildSettingsSearchEntriesPart1() +
+        settingsSearchBuilderPartOne.buildSettingsSearchEntriesPart1() +
         settingsSearchExtras.sponsorBlock +
-        buildSettingsSearchEntriesPart2() +
-        buildSettingsSearchEntriesPart3() +
-        buildSettingsSearchEntriesPart4() +
-        buildSettingsSearchEntriesPart5() +
-        buildPreviouslyUnindexedPlaybackSearchEntries() +
-        buildPreviouslyUnindexedPlayerAndLyricsSearchEntries() +
-        buildPreviouslyUnindexedAppearanceSearchEntries() +
-        buildSettingsSearchTailEntries()
+        settingsSearchBuilderPartOne.buildSettingsSearchEntriesPart2() +
+        settingsSearchBuilderPartTwo.buildSettingsSearchEntriesPart3() +
+        settingsSearchBuilderPartTwo.buildSettingsSearchEntriesPart4() +
+        settingsSearchBuilderPartThree.buildSettingsSearchEntriesPart5() +
+        settingsSearchBuilderPartThree.buildPreviouslyUnindexedPlaybackSearchEntries() +
+        settingsSearchBuilderPartThree.buildPreviouslyUnindexedPlayerAndLyricsSearchEntries() +
+        settingsSearchBuilderPartThree.buildPreviouslyUnindexedAppearanceSearchEntries() +
+        settingsSearchBuilderPartThree.buildSettingsSearchTailEntries()
 
     fun buildAllSettingsSearchEntries(): List<SettingsSearchEntry> = buildSettingsSearchEntries() +
         settingsSearchExtras.lockScreenPlayerEntries +
@@ -6380,36 +6421,7 @@ fun SettingsScreen(
                 onMilkDropClick = { AppSettings.setMilkDropVisualizerEnabled(!milkDropVisualizerEnabled) },
             ) + listOf(
                 liquidGlassLegacySearchEntry(liquidGlassLegacy),
-            ) + listOf(
-                SettingsSearchEntry(
-                    title = stringResource(R.string.loudness_meter),
-                    subtitle = stringResource(R.string.loudness_meter_subtitle),
-                    keywords = listOf("LUFS", "loudness", "ラウドネス"),
-                    checked = AppSettings.loudnessMeterEnabled.value,
-                    activate = { AppSettings.setLoudnessMeterEnabled(!AppSettings.loudnessMeterEnabled.value) },
-                ),
-                SettingsSearchEntry(
-                    title = stringResource(R.string.ebu_r128_meter),
-                    subtitle = stringResource(R.string.ebu_r128_meter_subtitle),
-                    keywords = listOf("EBU R128", "integrated", "momentary", "ラウドネス"),
-                    checked = AppSettings.ebuR128MeterEnabled.value,
-                    activate = { AppSettings.setEbuR128MeterEnabled(!AppSettings.ebuR128MeterEnabled.value) },
-                ),
-                SettingsSearchEntry(
-                    title = stringResource(R.string.dynamic_range_meter),
-                    subtitle = stringResource(R.string.dynamic_range_meter_subtitle),
-                    keywords = listOf("dynamic range", "DR", "ダイナミックレンジ"),
-                    checked = AppSettings.dynamicRangeMeterEnabled.value,
-                    activate = { AppSettings.setDynamicRangeMeterEnabled(!AppSettings.dynamicRangeMeterEnabled.value) },
-                ),
-                SettingsSearchEntry(
-                    title = stringResource(R.string.true_peak_meter),
-                    subtitle = stringResource(R.string.true_peak_meter_subtitle),
-                    keywords = listOf("peak", "dBTP", "dBFS", "ピーク"),
-                    checked = AppSettings.truePeakMeterEnabled.value,
-                    activate = { AppSettings.setTruePeakMeterEnabled(!AppSettings.truePeakMeterEnabled.value) },
-                ),
-            ) + fontResetSearchEntry +
+            ) + masteringMeterSearchEntries(context) + fontResetSearchEntry +
             volumeHandoffPermissionSearchEntry + settingsActionSearchEntries + wearSearchEntry
 
         if (settingsSearchQuery.isNotBlank()) {
