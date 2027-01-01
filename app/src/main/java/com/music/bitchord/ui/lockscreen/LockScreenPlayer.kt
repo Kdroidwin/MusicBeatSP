@@ -213,6 +213,7 @@ internal fun LockScreenPlayer(
     val largeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()
     val quickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
     val cameraAction by AppSettings.lockScreenCameraAction.collectAsStateWithLifecycle()
+    val appleFlashlight by AppSettings.lockScreenAppleFlashlight.collectAsStateWithLifecycle()
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
     val song = player.song
@@ -332,6 +333,7 @@ internal fun LockScreenPlayer(
                             spotify = spotify,
                             largeClock = largeClock,
                             quickActions = quickActions,
+                            appleFlashlight = appleFlashlight,
                             torchAvailable = torchAvailable,
                             torchOn = torchOn,
                             onToggleTorch = onToggleTorch,
@@ -682,6 +684,7 @@ private fun LockScreenChrome(
     spotify: Boolean,
     largeClock: Boolean,
     quickActions: Boolean,
+    appleFlashlight: Boolean,
     torchAvailable: Boolean,
     torchOn: Boolean,
     onToggleTorch: () -> Unit,
@@ -786,8 +789,12 @@ private fun LockScreenChrome(
             ) {
                 if (torchAvailable) {
                     QuickAction(
-                        iconSize = DpSize(22.dp, 22.dp),
-                        icon = rememberVectorPainter(Icons.Rounded.FlashOn),
+                        iconSize = if (appleFlashlight) DpSize(11.dp, 26.dp) else DpSize(22.dp, 22.dp),
+                        icon = when {
+                            !appleFlashlight -> rememberVectorPainter(Icons.Rounded.FlashOn)
+                            torchOn -> painterResource(R.drawable.ic_flashlight_apple_on)
+                            else -> painterResource(R.drawable.ic_flashlight_apple_off)
+                        },
                         contentDescription = stringResource(R.string.lock_screen_flashlight),
                         active = torchOn,
                         haze = haze,

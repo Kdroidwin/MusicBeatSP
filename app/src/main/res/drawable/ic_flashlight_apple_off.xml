@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10.9dp"
+    android:height="26dp"
+    android:viewportWidth="388"
+    android:viewportHeight="924">
+    <!-- Lens cap -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M65,0 H323 C359,0 388,29 388,65 V87 Q388,95 380,95 H8 Q0,95 0,87 V65 C0,29 29,0 65,0 Z" />
+    <!-- Body with the switch slot cut out, and the knob filled back in -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M8,138 H380 Q388,138 388,146 V195 C388,248 312,288 312,355 V863 C312,896 285,923 252,923 H140 C107,923 80,896 80,863 V355 C80,288 0,248 0,195 V146 Q0,138 8,138 Z M127,431.5 C127,393.7 157.7,363 195.5,363 C233.3,363 264,393.7 264,431.5 V541.5 C264,579.3 233.3,610 195.5,610 C157.7,610 127,579.3 127,541.5 Z M148.5,545 a47,47 0 1,0 94,0 a47,47 0 1,0 -94,0 Z" />
+</vector>

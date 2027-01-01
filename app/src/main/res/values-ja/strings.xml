@@ -2061,6 +2061,8 @@
     <string name="lock_screen_tall_artwork_subtitle">正方形ではなく縦長の3:4で表示します</string>
     <string name="lock_screen_quick_actions">クイック操作</string>
     <string name="lock_screen_quick_actions_subtitle">プレイヤーの下にライトと2つ目の操作を表示します</string>
+    <string name="lock_screen_apple_flashlight">Apple風のライトアイコン</string>
+    <string name="lock_screen_apple_flashlight_subtitle">ロック画面のライトボタンをApple風のアイコンにします</string>
     <string name="lock_screen_secondary_action">2つ目のクイック操作</string>
     <string name="lock_screen_open_app">BitChord</string>
     <string name="lock_screen_camera">カメラ</string>

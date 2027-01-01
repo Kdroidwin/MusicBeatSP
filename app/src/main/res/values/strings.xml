@@ -2189,6 +2189,8 @@
     <string name="lock_screen_tall_artwork_subtitle">Use a portrait 3:4 artwork frame instead of a square</string>
     <string name="lock_screen_quick_actions">Quick actions</string>
     <string name="lock_screen_quick_actions_subtitle">Show flashlight and a second action below the player</string>
+    <string name="lock_screen_apple_flashlight">Apple-style flashlight icon</string>
+    <string name="lock_screen_apple_flashlight_subtitle">Use an Apple-style flashlight on the lock-screen quick action</string>
     <string name="lock_screen_secondary_action">Second quick action</string>
     <string name="lock_screen_open_app">BitChord</string>
     <string name="lock_screen_camera">Camera</string>

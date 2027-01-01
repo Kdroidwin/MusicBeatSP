@@ -1515,6 +1515,7 @@ private fun lockScreenPlayerSearchEntries(): List<SettingsSearchEntry> {
     val tallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
     val quickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
     val cameraAction by AppSettings.lockScreenCameraAction.collectAsStateWithLifecycle()
+    val appleFlashlight by AppSettings.lockScreenAppleFlashlight.collectAsStateWithLifecycle()
     val overlayGranted = rememberOverlayPermissionGranted(context)
     LaunchedEffect(overlayGranted, enableOnReturn) {
         if (overlayGranted && enableOnReturn) {
@@ -1582,6 +1583,14 @@ private fun lockScreenPlayerSearchEntries(): List<SettingsSearchEntry> {
             activate = { AppSettings.setLockScreenQuickActions(!quickActions) },
         ),
         SettingsSearchEntry(
+            title = stringResource(R.string.lock_screen_apple_flashlight),
+            subtitle = stringResource(R.string.lock_screen_apple_flashlight_subtitle),
+            keywords = listOf("flashlight", "torch", "apple", "icon", "ライト", "アイコン", "ロック画面"),
+            checked = appleFlashlight,
+            enabled = enabled && quickActions,
+            activate = { AppSettings.setLockScreenAppleFlashlight(!appleFlashlight) },
+        ),
+        SettingsSearchEntry(
             title = stringResource(R.string.lock_screen_secondary_action),
             subtitle = stringResource(R.string.lock_screen_quick_actions_subtitle),
             keywords = listOf("camera", "bit chord", "open app", "ライトとカメラ", "ライトとBitChord", "ロック画面"),
@@ -1603,6 +1612,7 @@ private fun LockScreenPlayerSettingsGroup() {
     val tallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
     val quickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
     val cameraAction by AppSettings.lockScreenCameraAction.collectAsStateWithLifecycle()
+    val appleFlashlight by AppSettings.lockScreenAppleFlashlight.collectAsStateWithLifecycle()
     val overlayGranted = rememberOverlayPermissionGranted(context)
     LaunchedEffect(overlayGranted, enableOnReturn) {
         if (overlayGranted && enableOnReturn) {
@@ -1719,6 +1729,21 @@ private fun LockScreenPlayerSettingsGroup() {
             },
             enabled = enabled,
             onClick = { if (enabled) AppSettings.setLockScreenQuickActions(!quickActions) },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = Icons.Rounded.FlashOn,
+            title = stringResource(R.string.lock_screen_apple_flashlight),
+            subtitle = stringResource(R.string.lock_screen_apple_flashlight_subtitle),
+            trailing = {
+                Switch(
+                    checked = appleFlashlight,
+                    enabled = enabled && quickActions,
+                    onCheckedChange = AppSettings::setLockScreenAppleFlashlight,
+                )
+            },
+            enabled = enabled && quickActions,
+            onClick = { if (enabled && quickActions) AppSettings.setLockScreenAppleFlashlight(!appleFlashlight) },
         )
         RowDivider()
         SettingsRow(

@@ -1236,6 +1236,8 @@ object AppSettings {
     val lockScreenQuickActions = MutableStateFlow(true)
     /** When true, the secondary lock-screen action opens the secure camera instead of BitChord. */
     val lockScreenCameraAction = MutableStateFlow(false)
+    /** Draws the lock-screen flashlight button as the Apple-style torch instead of the bolt. */
+    val lockScreenAppleFlashlight = MutableStateFlow(true)
     /** Keeps the display awake while the full lyrics panel is open. */
     val keepScreenOnDuringLyrics = MutableStateFlow(true)
     val screenOrientationMode = MutableStateFlow(ScreenOrientationMode.SYSTEM)
@@ -2608,6 +2610,7 @@ object AppSettings {
         lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
         lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
         lockScreenCameraAction.value = prefs.getBoolean(KEY_LOCK_SCREEN_CAMERA_ACTION, false)
+        lockScreenAppleFlashlight.value = prefs.getBoolean(KEY_LOCK_SCREEN_APPLE_FLASHLIGHT, true)
         keepScreenOnDuringLyrics.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON_DURING_LYRICS, true)
         screenOrientationMode.value = runCatching {
             ScreenOrientationMode.valueOf(prefs.getString(KEY_SCREEN_ORIENTATION, ScreenOrientationMode.SYSTEM.name) ?: ScreenOrientationMode.SYSTEM.name)
@@ -4924,6 +4927,11 @@ object AppSettings {
     fun setLockScreenCameraAction(value: Boolean) {
         lockScreenCameraAction.value = value
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_CAMERA_ACTION, value).apply()
+    }
+
+    fun setLockScreenAppleFlashlight(value: Boolean) {
+        lockScreenAppleFlashlight.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_APPLE_FLASHLIGHT, value).apply()
     }
 
     fun setKeepScreenOnDuringLyrics(value: Boolean) {
@@ -7671,6 +7679,7 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
     private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"
     private const val KEY_LOCK_SCREEN_CAMERA_ACTION = "lock_screen_camera_action"
+    private const val KEY_LOCK_SCREEN_APPLE_FLASHLIGHT = "lock_screen_apple_flashlight"
     private const val KEY_KEEP_SCREEN_ON_DURING_LYRICS = "keep_screen_on_during_lyrics"
     private const val KEY_SCREEN_ORIENTATION = "screen_orientation_mode"
     private const val KEY_FAVORITE_USES_STAR = "favorite_uses_star"
