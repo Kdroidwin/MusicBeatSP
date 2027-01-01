@@ -26,6 +26,9 @@ import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioSink
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.AudioVisualizationPcmAnalyzer
+import com.music.bitchord.playback.mastering.MasteringAudioProcessor
+import com.music.bitchord.playback.mastering.MasteringSourceTap
+import androidx.media3.common.C
 import java.nio.ByteBuffer
 
 /**
@@ -55,6 +58,8 @@ import java.nio.ByteBuffer
 internal class BitPerfectRoutingSink(
     private val normal: AudioSink,
     private val bitPerfect: BitPerfectAudioSink,
+    private val mastering: MasteringAudioProcessor? = null,
+    private val floatOutput: Boolean = false,
 ) : AudioSink {
 
     private var active: AudioSink = normal
@@ -64,6 +69,8 @@ internal class BitPerfectRoutingSink(
     private var lastConfig: AudioSink.AudioSinkConfig? = null
     private var playing = false
     private var normalInput: ByteBuffer? = null
+    private var tappedInput: ByteBuffer? = null
+    private val masteringTap = MasteringSourceTap()
     private val visualizationAnalyzer = AudioVisualizationPcmAnalyzer()
 
     /** Whether the current stream is going to the exclusive output. */
@@ -93,12 +100,26 @@ internal class BitPerfectRoutingSink(
         presentationTimeUs: Long,
         encodedAccessUnitCount: Int,
     ): Boolean {
+        val consumed = routeBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        if (consumed) tappedInput = null
+        return consumed
+    }
+
+    private fun routeBuffer(
+        buffer: ByteBuffer,
+        presentationTimeUs: Long,
+        encodedAccessUnitCount: Int,
+    ): Boolean {
         retiring?.let { outgoing ->
             outgoing.playToEndOfStream()
             if (!outgoing.isEnded()) return false
             outgoing.reset()
             retiring = null
             if (playing) active.play()
+        }
+        if (buffer !== tappedInput) {
+            tappedInput = buffer
+            tapMastering(buffer)
         }
         if (active !== bitPerfect) {
             // Straight after direct USB, until the DAC is an Android output again.
@@ -152,6 +173,7 @@ internal class BitPerfectRoutingSink(
 
     override fun flush() {
         normalInput = null
+        tappedInput = null
         retiring?.let { it.flush(); it.reset() }
         retiring = null
         active.flush()
@@ -249,6 +271,21 @@ internal class BitPerfectRoutingSink(
     private inline fun both(action: (AudioSink) -> Unit) {
         action(normal)
         action(bitPerfect)
+    }
+
+    private fun tapMastering(buffer: ByteBuffer) {
+        if (mastering?.isPrimaryChain != true) return
+        val format = lastConfig?.format ?: return
+        if (format.sampleMimeType != MimeTypes.AUDIO_RAW) return
+        val hiRes = format.pcmEncoding == C.ENCODING_PCM_24BIT ||
+            format.pcmEncoding == C.ENCODING_PCM_32BIT || format.pcmEncoding == C.ENCODING_PCM_FLOAT
+        masteringTap.process(
+            input = buffer,
+            encoding = format.pcmEncoding,
+            channels = format.channelCount,
+            sampleRate = format.sampleRate,
+            processorRuns = active !== bitPerfect && !(floatOutput && hiRes),
+        )
     }
 
     /** Analyze decoded PCM through a duplicate; the sink receives the original buffer unchanged. */

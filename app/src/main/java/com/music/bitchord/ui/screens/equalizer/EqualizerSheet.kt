@@ -61,6 +61,7 @@ import com.music.bitchord.ui.screens.equalizer.components.BalanceControl
 import com.music.bitchord.ui.screens.equalizer.components.GlobalGraphicEqControls
 import com.music.bitchord.ui.screens.equalizer.components.EbuR128Controls
 import com.music.bitchord.ui.screens.equalizer.components.ConvolutionEqControls
+import com.music.bitchord.ui.screens.equalizer.components.MasteringControls
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -356,6 +357,8 @@ fun EqualizerSheet(
                     )
                 }
             }
+
+            MasteringControls(bitPerfect = bitPerfectPlayback)
 
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),

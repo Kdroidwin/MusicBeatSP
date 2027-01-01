@@ -146,6 +146,8 @@ import com.music.bitchord.playback.cast.Speakers
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectAudioSink
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectRoutingSink
+import com.music.bitchord.playback.mastering.MasteringAudioProcessor
+import com.music.bitchord.playback.mastering.MasteringMeters
 import com.music.bitchord.playback.audio.bitperfect.usb.UsbDirectDevices
 import com.music.bitchord.playback.dsp.dsd.DsdPcmDataSource
 import com.music.bitchord.wear.WearBridge
@@ -250,6 +252,7 @@ private data class PlaybackAudioChain(
     val pioneerMsr: PioneerMsrAudioProcessor = PioneerMsrAudioProcessor(),
     val dseeHx: DseeHxAudioProcessor = DseeHxAudioProcessor(),
     val darUpsampler: DarPcmUpsamplingAudioProcessor = DarPcmUpsamplingAudioProcessor(),
+    val mastering: MasteringAudioProcessor = MasteringAudioProcessor(),
 )
 
 /**
@@ -1080,6 +1083,7 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
+            MasteringMeters.reset()
             activeAudioChain.dseeHx.sourceMediaId = mediaItem?.mediaId
             activeAudioChain.dseeHx.sourceCodec = dseeHxCodecFor(mediaItem)
             applySkipSilenceFor(exoPlayer, mediaItem)
@@ -2480,6 +2484,7 @@ class PlaybackService : MediaLibraryService() {
                 chain.pioneerMsr,
                 chain.dseeHx,
                 chain.darUpsampler,
+                chain.mastering,
             ),
         )
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
@@ -2526,6 +2531,7 @@ class PlaybackService : MediaLibraryService() {
         applyParametricEqToChain(chain, item, bitPerfect)
         chain.replayGain.normalizationMediaId = item.mediaId
         chain.replayGain.normalizationBypassed = bitPerfect
+        chain.mastering.bypassAll = bitPerfect
         applyVolumeBoost(chain)
         chain.resampler.cutoffHz = if (bitPerfect) 0 else AppSettings.resamplerCutoffHz.value
         chain.spatial.enabled = !bitPerfect && AppSettings.spatialAudio.value &&
@@ -2667,6 +2673,8 @@ class PlaybackService : MediaLibraryService() {
         val previousChain = activeAudioChain
         activeAudioChain = spareAudioChain
         spareAudioChain = previousChain
+        activeAudioChain.mastering.isPrimaryChain = true
+        spareAudioChain.mastering.isPrimaryChain = false
         val previousEffects = audioEffectManager
         audioEffectManager = spareAudioEffectManager
         spareAudioEffectManager = previousEffects
@@ -5500,6 +5508,7 @@ class PlaybackService : MediaLibraryService() {
         pioneerMsr: PioneerMsrAudioProcessor,
         dseeHx: DseeHxAudioProcessor,
         darUpsampler: DarPcmUpsamplingAudioProcessor,
+        mastering: MasteringAudioProcessor,
     ) = object : DefaultRenderersFactory(this) {
         init {
             // The MIDI renderer is an optional Media3 extension. Keeping its
@@ -5616,13 +5625,15 @@ class PlaybackService : MediaLibraryService() {
                         SilenceSkippingAudioProcessor.DEFAULT_SILENCE_THRESHOLD_LEVEL,
                     ),
                     SonicAudioProcessor(),
-                    afterAudioProcessors = arrayOf(surround360),
+                    afterAudioProcessors = arrayOf(surround360, mastering),
                 ),
             )
             .build()
             return BitPerfectRoutingSink(
                 normal = normalSink,
                 bitPerfect = BitPerfectAudioSink(BitPerfectOutput.forContext(context)),
+                mastering = mastering,
+                floatOutput = enableFloatOutput,
             )
         }
     }
@@ -5638,6 +5649,7 @@ class PlaybackService : MediaLibraryService() {
         chain.downmix.config = AppSettings.currentDownmixConfig()
         chain.replayGain.normalizationGainDbFor = ::loudnessNormalizationGainDbFor
         chain.replayGain.normalizationBypassed = bitPerfect
+        chain.mastering.bypassAll = bitPerfect
         chain.pioneerMsr.outputSupports96kPcm24 = currentOutputSupportsPioneerMsr()
         chain.pioneerMsr.enabled = AppSettings.pioneerMsrEnabled.value && PioneerMsrNative.isAvailable &&
             chain.pioneerMsr.outputSupports96kPcm24 && !bitPerfect
@@ -5688,6 +5700,12 @@ class PlaybackService : MediaLibraryService() {
         player.repeatMode = AppSettings.repeatMode.value
     }
 
+    private fun isMasteringPcmNeeded(): Boolean =
+        AppSettings.dynamicRangeMeterEnabled.value || AppSettings.truePeakMeterEnabled.value ||
+            AppSettings.isLoudnessMeterActive() ||
+            (!BitPerfectOutput.ready.value && (AppSettings.multibandCompressorEnabled.value ||
+                AppSettings.truePeakLimiterEnabled.value))
+
     private fun applyVolumeBoost(chain: PlaybackAudioChain) {
         chain.replayGain.volumeBoostDb = if (
             !BitPerfectOutput.ready.value && AppSettings.volumeBoostEnabled.value
@@ -5696,6 +5714,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun wireDownmixCallbacks(chain: PlaybackAudioChain) {
         chain.downmix.isPrimaryChain = chain === activeAudioChain
+        chain.mastering.isPrimaryChain = chain === activeAudioChain
         chain.downmix.onAutoHeadroomAdjusted = { preampDb ->
             if (chain === activeAudioChain) {
                 scope.launch { AppSettings.setMultichannelDownmixPreampDb(preampDb) }
@@ -6181,6 +6200,8 @@ class PlaybackService : MediaLibraryService() {
 
     private fun shouldEnableFloatOutput(): Boolean {
         val usb = preferredUsbDevice()
+        // Float output would skip the mastering processors for hi-res PCM.
+        if (AppSettings.multibandCompressorEnabled.value || AppSettings.truePeakLimiterEnabled.value) return false
         return AudioOutputPolicy.shouldUseFloatOutput(
             requestedMode = AppSettings.outputPcmMode.value,
             isPreferredUsbRoute = AppSettings.preferUsbDac.value && usb != null,
@@ -6296,8 +6317,15 @@ class PlaybackService : MediaLibraryService() {
                         (!audioProcessing.first || audioProcessing.second) &&
                         (!audioProcessing.third || audioProcessing.second)
                 },
-            ) { base, optionalPcmProcessing ->
-                base.first && base.second && optionalPcmProcessing
+                combine(
+                    AppSettings.multibandCompressorEnabled,
+                    AppSettings.truePeakLimiterEnabled,
+                    AppSettings.loudnessMeterEnabled,
+                    AppSettings.ebuR128MeterEnabled,
+                    combine(AppSettings.dynamicRangeMeterEnabled, AppSettings.truePeakMeterEnabled) { a, b -> a || b },
+                ) { a, b, c, d, e -> a || b || c || d || e },
+            ) { base, optionalPcmProcessing, mastering ->
+                base.first && base.second && optionalPcmProcessing && !mastering
             }.distinctUntilChanged().collect { effectiveOffload ->
                 eachPlayer(::applyAudioOffloadPreference)
                 // Do not let an already armed overlap run after offload becomes
@@ -6492,6 +6520,12 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             AppSettings.stereoWidthPercent.collect { updateAdvancedAudioEffects() }
         }
+        // Float output skips every processor for hi-res PCM, so it is turned
+        // off while the compressor or limiter is on.
+        scope.launch {
+            combine(AppSettings.multibandCompressorEnabled, AppSettings.truePeakLimiterEnabled) { a, b -> a || b }
+                .distinctUntilChanged().drop(1).collect { requestOutputReconfiguration() }
+        }
         scope.launch {
             AppSettings.crossfeedEnabled.collect { updateAdvancedAudioEffects() }
         }
@@ -6645,6 +6679,7 @@ class PlaybackService : MediaLibraryService() {
                 currentOutputSupportsPioneerMsr() && !BitPerfectOutput.ready.value) &&
             !AppSettings.showAnalogDigitalPeakMeter.value &&
             !AppSettings.showSpectrumAnalyzer.value &&
+            !isMasteringPcmNeeded() &&
             !AppSettings.milkDropVisualizerEnabled.value &&
             !AppSettings.surround360Enabled.value &&
             !AppSettings.panorama360Enabled.value &&
@@ -6686,6 +6721,8 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.stereoWidthPercent.value,
             bitPerfect,
         )
+        activeAudioChain.mastering.bypassAll = bitPerfect
+        spareAudioChain.mastering.bypassAll = bitPerfect
         activeAudioChain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
         spareAudioChain.crossfeed.setConfig(AppSettings.crossfeedEnabled.value, bypassAll = bitPerfect)
         activeAudioChain.karaoke.setConfig(

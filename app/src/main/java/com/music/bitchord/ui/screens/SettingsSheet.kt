@@ -4596,6 +4596,8 @@ fun SettingsScreen(
         SettingsSearchEntry(context.getString(R.string.panorama_360), context.getString(R.string.panorama_360_subtitle), listOf("360", "panorama", "pinna", "room reverb", "surround", "パノラマ", "耳介", "ルームリバーブ", "サラウンド"), panorama360Enabled) { AppSettings.setPanorama360Enabled(!panorama360Enabled) },
         SettingsSearchEntry(context.getString(R.string.stereo_width), context.getString(R.string.stereo_width_subtitle), listOf("stereo width", "width", "mid side", "stereo image", "ステレオ幅", "ステレオ", "広がり", "音場"), stereoWidthEnabled) { showEqualizerSheet = true },
         SettingsSearchEntry(context.getString(R.string.crossfeed), context.getString(R.string.crossfeed_subtitle), listOf("crossfeed", "headphone", "stereo", "クロスフィード", "ヘッドホン", "左右", "音場"), crossfeedEnabled) { showEqualizerSheet = true },
+        SettingsSearchEntry(context.getString(R.string.multiband_compressor), context.getString(R.string.multiband_compressor_subtitle), listOf("compressor", "multiband", "コンプレッサー", "マルチバンド", "マスタリング"), AppSettings.multibandCompressorEnabled.value) { showEqualizerSheet = true },
+        SettingsSearchEntry(context.getString(R.string.true_peak_limiter), context.getString(R.string.true_peak_limiter_subtitle), listOf("limiter", "true peak", "リミッター", "マスタリング"), AppSettings.truePeakLimiterEnabled.value) { showEqualizerSheet = true },
         SettingsSearchEntry(
             context.getString(R.string.karaoke_center_cancellation),
             context.getString(R.string.karaoke_center_cancellation_subtitle),
@@ -6378,6 +6380,35 @@ fun SettingsScreen(
                 onMilkDropClick = { AppSettings.setMilkDropVisualizerEnabled(!milkDropVisualizerEnabled) },
             ) + listOf(
                 liquidGlassLegacySearchEntry(liquidGlassLegacy),
+            ) + listOf(
+                SettingsSearchEntry(
+                    title = stringResource(R.string.loudness_meter),
+                    subtitle = stringResource(R.string.loudness_meter_subtitle),
+                    keywords = listOf("LUFS", "loudness", "ラウドネス"),
+                    checked = AppSettings.loudnessMeterEnabled.value,
+                    activate = { AppSettings.setLoudnessMeterEnabled(!AppSettings.loudnessMeterEnabled.value) },
+                ),
+                SettingsSearchEntry(
+                    title = stringResource(R.string.ebu_r128_meter),
+                    subtitle = stringResource(R.string.ebu_r128_meter_subtitle),
+                    keywords = listOf("EBU R128", "integrated", "momentary", "ラウドネス"),
+                    checked = AppSettings.ebuR128MeterEnabled.value,
+                    activate = { AppSettings.setEbuR128MeterEnabled(!AppSettings.ebuR128MeterEnabled.value) },
+                ),
+                SettingsSearchEntry(
+                    title = stringResource(R.string.dynamic_range_meter),
+                    subtitle = stringResource(R.string.dynamic_range_meter_subtitle),
+                    keywords = listOf("dynamic range", "DR", "ダイナミックレンジ"),
+                    checked = AppSettings.dynamicRangeMeterEnabled.value,
+                    activate = { AppSettings.setDynamicRangeMeterEnabled(!AppSettings.dynamicRangeMeterEnabled.value) },
+                ),
+                SettingsSearchEntry(
+                    title = stringResource(R.string.true_peak_meter),
+                    subtitle = stringResource(R.string.true_peak_meter_subtitle),
+                    keywords = listOf("peak", "dBTP", "dBFS", "ピーク"),
+                    checked = AppSettings.truePeakMeterEnabled.value,
+                    activate = { AppSettings.setTruePeakMeterEnabled(!AppSettings.truePeakMeterEnabled.value) },
+                ),
             ) + fontResetSearchEntry +
             volumeHandoffPermissionSearchEntry + settingsActionSearchEntries + wearSearchEntry
 
@@ -11116,6 +11147,9 @@ fun SettingsScreen(
                     showMilkDrop = milkDropVisualizerEnabled,
                 )
             }
+            RowDivider()
+            com.music.bitchord.ui.player.MasteringMeterSettings()
+            RowDivider()
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
                 title = stringResource(R.string.nerd_stats_always_on_artwork),

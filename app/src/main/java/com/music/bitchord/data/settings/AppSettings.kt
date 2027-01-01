@@ -857,6 +857,18 @@ object AppSettings {
     val stereoWidthPercent = MutableStateFlow(100)
     /** Low-frequency headphone crossfeed; disabled unless explicitly enabled. */
     val crossfeedEnabled = MutableStateFlow(false)
+    val multibandCompressorEnabled = MutableStateFlow(false)
+    val truePeakLimiterEnabled = MutableStateFlow(false)
+    val loudnessMeterEnabled = MutableStateFlow(false)
+    val ebuR128MeterEnabled = MutableStateFlow(false)
+    val dynamicRangeMeterEnabled = MutableStateFlow(false)
+    val truePeakMeterEnabled = MutableStateFlow(false)
+    val truePeakLimiterCeilingTenthsDb = MutableStateFlow(-10)
+    val compressorLowCrossoverHz = MutableStateFlow(200)
+    val compressorHighCrossoverHz = MutableStateFlow(3000)
+    private val DEFAULT_COMPRESSOR_BANDS = listOf(-18, 20, 0, -18, 20, 0, -18, 20, 0)
+    /** Per band (low, mid, high): threshold dB, ratio x10, make-up dB x10. */
+    val compressorBandValues = MutableStateFlow(DEFAULT_COMPRESSOR_BANDS)
     /** Classic stereo centre-channel vocal reduction for karaoke playback. */
     val karaokeCenterCancellationEnabled = MutableStateFlow(false)
     val karaokeVocalReductionPercent = MutableStateFlow(80)
@@ -2215,6 +2227,19 @@ object AppSettings {
         stereoWidthEnabled.value = prefs.getBoolean(KEY_STEREO_WIDTH_ENABLED, false)
         stereoWidthPercent.value = prefs.getInt(KEY_STEREO_WIDTH_PERCENT, 100).coerceIn(0, 200)
         crossfeedEnabled.value = prefs.getBoolean(KEY_CROSSFEED_ENABLED, false)
+        multibandCompressorEnabled.value = prefs.getBoolean("multiband_compressor_enabled", false)
+        truePeakLimiterEnabled.value = prefs.getBoolean("true_peak_limiter_enabled", false)
+        loudnessMeterEnabled.value = prefs.getBoolean("loudness_meter_enabled", false)
+        ebuR128MeterEnabled.value = prefs.getBoolean("ebu_r128_meter_enabled", false)
+        dynamicRangeMeterEnabled.value = prefs.getBoolean("dynamic_range_meter_enabled", false)
+        truePeakMeterEnabled.value = prefs.getBoolean("true_peak_meter_enabled", false)
+        truePeakLimiterCeilingTenthsDb.value = prefs.getInt("true_peak_ceiling_tenths", -10).coerceIn(-60, 0)
+        compressorLowCrossoverHz.value = prefs.getInt("mbc_low_xover", 200).coerceIn(60, 600)
+        compressorHighCrossoverHz.value = prefs.getInt("mbc_high_xover", 3000).coerceIn(1000, 8000)
+        compressorBandValues.value = prefs.getString("mbc_bands", null)
+            ?.split(',')?.mapNotNull(String::toIntOrNull)
+            ?.takeIf { it.size == DEFAULT_COMPRESSOR_BANDS.size }
+            ?: DEFAULT_COMPRESSOR_BANDS
         karaokeCenterCancellationEnabled.value = prefs.getBoolean(KEY_KARAOKE_CENTER_CANCELLATION_ENABLED, false)
         karaokeVocalReductionPercent.value = prefs.getInt(
             KEY_KARAOKE_VOCAL_REDUCTION_PERCENT,
@@ -3464,6 +3489,71 @@ object AppSettings {
         panorama360Enabled.value = value
         prefs.edit().putBoolean(KEY_PANORAMA_360, value).apply()
     }
+
+    fun setMultibandCompressorEnabled(value: Boolean) {
+        multibandCompressorEnabled.value = value
+        prefs.edit().putBoolean("multiband_compressor_enabled", value).apply()
+    }
+
+    fun setTruePeakLimiterEnabled(value: Boolean) {
+        truePeakLimiterEnabled.value = value
+        prefs.edit().putBoolean("true_peak_limiter_enabled", value).apply()
+    }
+
+    fun setLoudnessMeterEnabled(value: Boolean) {
+        loudnessMeterEnabled.value = value
+        prefs.edit().putBoolean("loudness_meter_enabled", value).apply()
+    }
+
+    fun setEbuR128MeterEnabled(value: Boolean) {
+        ebuR128MeterEnabled.value = value
+        prefs.edit().putBoolean("ebu_r128_meter_enabled", value).apply()
+    }
+
+    fun setDynamicRangeMeterEnabled(value: Boolean) {
+        dynamicRangeMeterEnabled.value = value
+        prefs.edit().putBoolean("dynamic_range_meter_enabled", value).apply()
+    }
+
+    fun setTruePeakMeterEnabled(value: Boolean) {
+        truePeakMeterEnabled.value = value
+        prefs.edit().putBoolean("true_peak_meter_enabled", value).apply()
+    }
+
+    fun setTruePeakLimiterCeilingTenthsDb(value: Int) {
+        val safe = value.coerceIn(-60, 0)
+        truePeakLimiterCeilingTenthsDb.value = safe
+        prefs.edit().putInt("true_peak_ceiling_tenths", safe).apply()
+    }
+
+    fun setCompressorLowCrossoverHz(value: Int) {
+        val safe = value.coerceIn(60, 600)
+        compressorLowCrossoverHz.value = safe
+        prefs.edit().putInt("mbc_low_xover", safe).apply()
+    }
+
+    fun setCompressorHighCrossoverHz(value: Int) {
+        val safe = value.coerceIn(1000, 8000)
+        compressorHighCrossoverHz.value = safe
+        prefs.edit().putInt("mbc_high_xover", safe).apply()
+    }
+
+    fun setCompressorBandValue(index: Int, value: Int) {
+        val next = compressorBandValues.value.toMutableList().also { it[index] = value }
+        compressorBandValues.value = next
+        prefs.edit().putString("mbc_bands", next.joinToString(",")).apply()
+    }
+
+    internal fun currentCompressorBands(): Array<com.music.bitchord.playback.mastering.BandSettings> {
+        val v = compressorBandValues.value
+        return Array(3) {
+            com.music.bitchord.playback.mastering.BandSettings(
+                v[it * 3].toDouble(), v[it * 3 + 1] / 10.0, v[it * 3 + 2] / 10.0,
+            )
+        }
+    }
+
+    fun isLoudnessMeterActive(): Boolean = loudnessMeterEnabled.value || ebuR128MeterEnabled.value
 
     fun setStereoWidthEnabled(value: Boolean) {
         stereoWidthEnabled.value = value
