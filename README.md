@@ -59,6 +59,8 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Adjust stereo width from 0% to 200% with mid/side processing. It is off by default, supports stereo PCM, and is bypassed for bit-perfect output.
 - Optionally enable headphone crossfeed: each stereo channel receives a quiet, low-passed blend of the other. It is off by default, applies to stereo PCM, and is bypassed for bit-perfect output.
 - Optionally normalize local PCM tracks with EBU R128 integrated loudness (LUFS), separately from ReplayGain. It is off by default, supports an adjustable loudness target, and leaves tracks with no measurement at unity gain.
+- Use optional three-band multiband compression and an inter-sample true-peak limiter on the regular PCM playback path. Tune crossover points, each band's threshold, ratio and make-up gain, and the limiter ceiling. Both processors are off by default and bypassed during bit-perfect playback.
+- Monitor live momentary LUFS, EBU R128 integrated/short-term/momentary loudness, dynamic range, sample peak (dBFS), and true peak (dBTP). Each meter can be enabled separately and its readings can be reset.
 - Optionally enable 360° Surround for a stereo-to-surround mix that can use Android's spatializer and supported headphone head tracking. 360° Panorama adds height cues and quiet room reflections. Both are off by default; headphones and a compatible spatializer are recommended.
 - Turn on the lyrics-view karaoke controls for centre-channel vocal reduction and vocal/instrument balance. They are off by default, affect stereo PCM, and are bypassed during bit-perfect playback.
 - Automix analyzes beats/downbeats and vocal activity on-device with `beat_this_int8.onnx` and `vocals_umxhq_int8.onnx`. Models can be downloaded into app storage or selected from an external folder; model weights are not bundled in the APK.
@@ -152,6 +154,7 @@ The standard Android package is `io.pockets.musicbestsp`. Because this differs f
 - Optionally translate lyrics into the device language on-device with the PLaMo 3 Translate 0.8B Q4_K_M GGUF model. The model is downloaded separately (about 573 MB), is not included in the APK, and requires the Standard build with network access for its initial download. Original lyrics and timestamps are preserved; translations are cached locally.
 - Use the downloaded PLaMo model to preview Japanese lyric orthography corrections before applying them.
 - Align plain lyrics to audio with optional CTC forced alignment. First use downloads a separate model of about 1.26 GB; the audio is processed on-device.
+- Optionally append a separate one-character-synchronized search result made with the CTC model. Regular provider results appear first; the CTC model then aligns a found lyric, or a fetched fallback lyric, to locally available track audio. This setting is off by default and may download the approximately 1.26 GB model.
 - Search full local lyrics from the Search tab and identify word-synchronized results in the result list.
 - Lyrics are supported from Apple Music, KuGou, LyricsPlus, LRCLIB, Irc.red, PaxSenix, BiniLyrics, BetterLyrics, BetterLyrics Portato, PaxSenix: Spotify, PaxSenix: Musixmatch, Unison, YouTube captions, YouTube Music, Musixmatch, Genius, PetitLyrics, QQ Music, Followlyrics, NetEase Cloud Music, JoySound, 歌ネット, UtaTen and　J-Lyric.
 
