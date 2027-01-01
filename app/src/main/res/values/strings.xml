@@ -3044,4 +3044,27 @@
     <string name="lyrics_blur_strength">Lyrics blur strength</string>
     <string name="lyrics_blur_strength_subtitle">How much lines other than the current one are blurred</string>
     <string name="lyrics_blur_strength_value">%1$d%%</string>
+    <string name="multiband_compressor">Multiband Compressor</string>
+    <string name="multiband_compressor_subtitle">Compress low, mid and high bands independently</string>
+    <string name="mbc_low_crossover">Low / mid split: %1$d Hz</string>
+    <string name="mbc_high_crossover">Mid / high split: %1$d Hz</string>
+    <string name="mbc_band_low">Low</string>
+    <string name="mbc_band_mid">Mid</string>
+    <string name="mbc_band_high">High</string>
+    <string name="mbc_threshold">Threshold: %1$d dB</string>
+    <string name="mbc_ratio">Ratio: %1$.1f:1</string>
+    <string name="mbc_makeup">Make-up: %1$.1f dB</string>
+    <string name="true_peak_limiter">True Peak Limiter</string>
+    <string name="true_peak_limiter_subtitle">Limit peaks including inter-sample peaks</string>
+    <string name="limiter_ceiling">Ceiling: %1$.1f dBTP</string>
+    <string name="loudness_meter">Loudness Meter</string>
+    <string name="loudness_meter_subtitle">Real-time loudness in LUFS</string>
+    <string name="ebu_r128_meter">EBU R128 Loudness Meter</string>
+    <string name="ebu_r128_meter_subtitle">Integrated, short-term and momentary LUFS</string>
+    <string name="dynamic_range_meter">Dynamic Range Meter</string>
+    <string name="dynamic_range_meter_subtitle">Estimate the dynamic range of the source</string>
+    <string name="true_peak_meter">Peak / True Peak Meter</string>
+    <string name="true_peak_meter_subtitle">Show peaks in dBFS and dBTP</string>
+    <string name="meter_reset">Reset meters</string>
+    <string name="folder_artwork_permission_denied">Without photo access, folder artwork cannot be shown</string>
 </resources>

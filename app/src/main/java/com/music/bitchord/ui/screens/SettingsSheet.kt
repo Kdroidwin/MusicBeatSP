@@ -3585,6 +3585,25 @@ fun SettingsScreen(
     val persistentLocalArtwork by AppSettings.persistentLocalArtwork.collectAsStateWithLifecycle()
     val folderArtworkFallbackMode by AppSettings.folderArtworkFallbackMode.collectAsStateWithLifecycle()
     var showFolderArtworkFallbackModeDialog by remember { mutableStateOf(false) }
+    // Folder covers are image files, which audio access alone cannot read on API 33+.
+    val folderImageContext = LocalContext.current
+    val folderImagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(folderImageContext, R.string.folder_artwork_permission_denied, Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(folderArtworkFallbackMode) {
+        if (folderArtworkFallbackMode != FolderArtworkFallbackMode.DISABLED &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !Environment.isExternalStorageManager() &&
+            folderImageContext.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            folderImagePermissionLauncher.launch(android.Manifest.permission.READ_MEDIA_IMAGES)
+        }
+    }
     var showPlaylistRefreshIndicatorStyleDialog by remember { mutableStateOf(false) }
     var showPlayerArtistPageModeDialog by remember { mutableStateOf(false) }
     var showHomeTabTitleModeDialog by remember { mutableStateOf(false) }

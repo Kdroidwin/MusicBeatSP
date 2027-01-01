@@ -39,6 +39,8 @@
 
     <!-- Reading local audio files across the device -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Folder artwork (cover.jpg etc.) beside audio files; asked only when enabled. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <!-- Optional user-granted special access for full-device file operations. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission

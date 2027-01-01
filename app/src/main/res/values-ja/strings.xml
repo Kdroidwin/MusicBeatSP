@@ -3017,4 +3017,27 @@
     <string name="lyrics_blur_strength">歌詞のぼかしの強さ</string>
     <string name="lyrics_blur_strength_subtitle">現在行以外の歌詞をどれくらいぼかすか</string>
     <string name="lyrics_blur_strength_value">%1$d%%</string>
+    <string name="multiband_compressor">マルチバンドコンプレッサー</string>
+    <string name="multiband_compressor_subtitle">低域・中域・高域を独立して圧縮</string>
+    <string name="mbc_low_crossover">低域/中域の境界: %1$d Hz</string>
+    <string name="mbc_high_crossover">中域/高域の境界: %1$d Hz</string>
+    <string name="mbc_band_low">低域</string>
+    <string name="mbc_band_mid">中域</string>
+    <string name="mbc_band_high">高域</string>
+    <string name="mbc_threshold">スレッショルド: %1$d dB</string>
+    <string name="mbc_ratio">レシオ: %1$.1f:1</string>
+    <string name="mbc_makeup">メイクアップ: %1$.1f dB</string>
+    <string name="true_peak_limiter">トゥルーピークリミッター</string>
+    <string name="true_peak_limiter_subtitle">サンプル間ピークを考慮してピークを制限</string>
+    <string name="limiter_ceiling">上限: %1$.1f dBTP</string>
+    <string name="loudness_meter">ラウドネスメーター</string>
+    <string name="loudness_meter_subtitle">LUFSで音量をリアルタイム測定</string>
+    <string name="ebu_r128_meter">EBU R128ラウドネスメーター</string>
+    <string name="ebu_r128_meter_subtitle">Integrated / Short-term / Momentary LUFSを表示</string>
+    <string name="dynamic_range_meter">ダイナミックレンジメーター</string>
+    <string name="dynamic_range_meter_subtitle">音源のダイナミックレンジを測定</string>
+    <string name="true_peak_meter">ピーク/トゥルーピークメーター</string>
+    <string name="true_peak_meter_subtitle">dBFS / dBTPを表示</string>
+    <string name="meter_reset">メーターをリセット</string>
+    <string name="folder_artwork_permission_denied">写真へのアクセスを許可しないとフォルダー画像を表示できません</string>
 </resources>
