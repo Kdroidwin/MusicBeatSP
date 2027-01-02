@@ -1038,12 +1038,36 @@ object YtMusicRepository {
             .getOrNull()
             ?.takeIf(String::isNotBlank)
             ?: page.description
-        val localizedPage = page.copy(description = localizedDescription)
+        val localizedPage = page.copy(
+            description = localizedDescription,
+            sections = page.sections.map { expandReleases(it) },
+        )
         val fullSongs = localizedPage.moreSongsBrowseId?.takeIf(SAFE_BROWSE_ID::matches)?.let { playlistId ->
             runCatching { songsPaged(playlistId) }.getOrNull()
         }
         if (!fullSongs.isNullOrEmpty()) localizedPage.copy(songs = fullSongs) else localizedPage
         }
+    }
+
+    /** Albums and singles rows hold only the first few; read their "see all" grid. */
+    private suspend fun expandReleases(shelf: HomeShelf): HomeShelf {
+        val id = shelf.moreBrowseId?.takeIf(SAFE_BROWSE_ID::matches) ?: return shelf
+        if (shelf.items.none { it.browseId?.startsWith("MPREb") == true }) return shelf
+        val all = LinkedHashMap<String, ShelfItem>()
+        runCatching {
+            var response = Innertube.browse(id, shelf.moreParams)
+            var pages = 1
+            while (true) {
+                val parsed = InnertubeParser.parseLibraryItemPage(response, keepVideo = true)
+                parsed.items.filter { it.browseId?.startsWith("MPREb") == true }
+                    .forEach { all.putIfAbsent(it.browseId!!, it) }
+                val token = parsed.continuation ?: break
+                if (pages++ >= MAX_PAGES) break
+                response = Innertube.browseContinuation(token)
+            }
+        }.onFailure { if (it is CancellationException) throw it }
+        // Keep the original row if the grid failed or came back smaller.
+        return if (all.size >= shelf.items.size) shelf.copy(items = all.values.toList()) else shelf
     }
 
     private suspend fun <T> call(label: String, block: suspend () -> T): Result<T> =

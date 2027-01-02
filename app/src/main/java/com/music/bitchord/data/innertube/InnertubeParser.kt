@@ -511,8 +511,12 @@ object InnertubeParser {
                 val title = header.o("title").runs()
                 if (VIDEO_WORD.containsMatchIn(title)) return@let
                 val items = carousel.a("contents").orEmpty().mapNotNull {
-                    parseTwoRowItem(it.o("musicTwoRowItemRenderer"))
+                    parseTwoRowItem(it.o("musicTwoRowItemRenderer"), keepVideo = true)
                 }.filter { it.browseId != null }
+                val more = header.o("title").a("runs")?.firstNotNullOfOrNull {
+                    it.o("navigationEndpoint").o("browseEndpoint")
+                } ?: header.o("moreContentButton").o("buttonRenderer")
+                    .o("navigationEndpoint").o("browseEndpoint")
                 if (title.isNotBlank() && items.isNotEmpty()) {
                     val isArtistRecommendations = items.all { item ->
                         item.browseId?.startsWith("UC") == true
@@ -521,6 +525,8 @@ object InnertubeParser {
                         title = title,
                         items = items,
                         isArtistRecommendations = isArtistRecommendations,
+                        moreBrowseId = more.s("browseId"),
+                        moreParams = more.s("params"),
                     )
                 }
             }
@@ -773,10 +779,10 @@ object InnertubeParser {
      */
     fun parseLibraryItems(root: JsonElement): List<ShelfItem> = parseLibraryItemPage(root).items
 
-    fun parseLibraryItemPage(root: JsonElement): LibraryItemPage {
+    fun parseLibraryItemPage(root: JsonElement, keepVideo: Boolean = false): LibraryItemPage {
         val out = LinkedHashMap<String, ShelfItem>()
         collectRenderers(root, "musicTwoRowItemRenderer").forEach { renderer ->
-            val item = parseTwoRowItem(renderer) ?: return@forEach
+            val item = parseTwoRowItem(renderer, keepVideo) ?: return@forEach
             item.browseId?.let { out.putIfAbsent(it, item) }
         }
         collectRenderers(root, "musicResponsiveListItemRenderer").forEach { renderer ->
@@ -1482,7 +1488,7 @@ object InnertubeParser {
             )
         }
 
-    private fun parseTwoRowItem(renderer: JsonObject?): ShelfItem? {
+    private fun parseTwoRowItem(renderer: JsonObject?, keepVideo: Boolean = false): ShelfItem? {
         if (renderer == null) return null
         val title = renderer.o("title").runs()
         if (title.isBlank()) return null
@@ -1508,7 +1514,7 @@ object InnertubeParser {
         // Top Music Videos") — is the same dead-end as in parseBrowseItem.
         // A plain track card is exempt: a song can legitimately be titled
         // "Video Games" without being a music-video upload.
-        if (resolvedBrowseId != null &&
+        if (!keepVideo && resolvedBrowseId != null &&
             (VIDEO_WORD.containsMatchIn(title) || VIDEO_WORD.containsMatchIn(subtitle))
         ) {
             return null
