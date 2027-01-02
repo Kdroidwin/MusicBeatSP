@@ -1628,7 +1628,9 @@ private fun scheduleRadioAutoRecording(
             artworkUrl = program.imageUrl,
         ).copy(userRequested = true)
         val now = System.currentTimeMillis()
-        if (recording.startTimeMs <= now || recording.endTimeMs <= now) return RadioScheduleResult.ENDED
+        val finished = recording.endTimeMs <= now
+        val tooOld = recording.startTimeMs < now - 7L * 24L * 60L * 60L * 1000L
+        if (tooOld || (!finished && recording.startTimeMs <= now)) return RadioScheduleResult.ENDED
         val overlaps = RadioAutoRecordingStore.recordings(context).any { existing ->
             existing.id != recording.id && recording.startTimeMs < existing.endTimeMs && existing.startTimeMs < recording.endTimeMs
         }

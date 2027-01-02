@@ -150,7 +150,10 @@ class RadioAutoRecordingService : Service() {
 
     private suspend fun record(recording: RadioAutoRecording) {
         val now = System.currentTimeMillis()
-        if (recording.endTimeMs <= now) throw IOException(getString(R.string.radio_recording_time_passed))
+        val timefree = recording.endTimeMs <= now
+        if (timefree && recording.startTimeMs < now - TIMEFREE_WINDOW_MS) {
+            throw IOException(getString(R.string.radio_recording_time_passed))
+        }
         if (recording.startTimeMs > now) delay(recording.startTimeMs - now)
 
         val folderUri = RadioAutoRecordingStore.folderUri(this)
@@ -160,7 +163,7 @@ class RadioAutoRecordingService : Service() {
         val root = File(filesDir, "radio-auto-recording/${recording.id.hashCode().toUInt().toString(16)}")
         if (!root.exists() && !root.mkdirs()) throw IOException("Could not prepare recording storage")
         try {
-            val capture = captureStream(recording, station, root)
+            val capture = if (timefree) captureTimefree(recording, station, root) else captureStream(recording, station, root)
             val output = File(root, "recording.m4a")
             val durationMs = capture.totalDurationMs
             val clipStart = capture.firstProgramDateTimeMs?.let { (recording.startTimeMs - it).coerceAtLeast(0L) } ?: 0L
@@ -308,6 +311,72 @@ class RadioAutoRecordingService : Service() {
             firstProgramDateTimeMs = captured.firstOrNull()?.programDateTimeMs,
             totalDurationMs = captured.sumOf { (it.durationSeconds * 1000.0).toLong() },
         )
+    }
+
+    /** Downloads a finished programme in short time-free windows, using its saved app-selected area. */
+    private suspend fun captureTimefree(
+        recording: RadioAutoRecording,
+        station: com.music.bitchord.radio.model.Station,
+        root: File,
+    ): CaptureResult = withContext(Dispatchers.IO) {
+        val stream = RadioRepository.prepareTimefree(station, recording.areaId)
+        val format = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+            .withZone(java.time.ZoneId.of("Asia/Tokyo"))
+        fun stamp(ms: Long) = format.format(Instant.ofEpochMilli(ms))
+
+        val lsid = java.util.UUID.randomUUID().toString().replace("-", "")
+        val seen = mutableSetOf<String>()
+        val lines = StringBuilder()
+        var count = 0
+        var totalSeconds = 0.0
+        var longest = 1.0
+        var seek = recording.startTimeMs
+
+        while (seek < recording.endTimeMs - 500L) {
+            currentCoroutineContext().ensureActive()
+            val url = Uri.parse(stream.streamUrl).buildUpon()
+                .appendQueryParameter("station_id", station.id)
+                .appendQueryParameter("start_at", stamp(recording.startTimeMs))
+                .appendQueryParameter("ft", stamp(recording.startTimeMs))
+                .appendQueryParameter("end_at", stamp(recording.endTimeMs))
+                .appendQueryParameter("to", stamp(recording.endTimeMs))
+                .appendQueryParameter("seek", stamp(seek))
+                .appendQueryParameter("l", "15")
+                .appendQueryParameter("lsid", lsid)
+                .appendQueryParameter("type", "b")
+                .build()
+                .toString()
+            val media = resolveMediaPlaylist(url, stream.authHeaders)
+            val text = getText(media, stream.authHeaders)
+            if (Regex("#EXT-X-KEY:[^\\n]*METHOD=(?!NONE)").containsMatchIn(text)) {
+                throw IOException("Encrypted radio streams cannot be written to M4A")
+            }
+            val fresh = parseSegments(text, media).filter { seen.add(it.uri) }
+            if (fresh.isEmpty()) break
+
+            for (segment in fresh) {
+                val name = "segment-${(count++).toString().padStart(5, '0')}.aac"
+                download(segment.uri, stream.authHeaders, File(root, name))
+                lines.appendLine("#EXTINF:${String.format(Locale.US, "%.3f", segment.durationSeconds)},")
+                lines.appendLine(name)
+                totalSeconds += segment.durationSeconds
+                longest = maxOf(longest, segment.durationSeconds)
+            }
+            val last = fresh.last()
+            seek = last.programDateTimeMs?.plus((last.durationSeconds * 1000).toLong())?.takeIf { it > seek }
+                ?: (seek + (fresh.sumOf { it.durationSeconds } * 1000).toLong())
+            delay(100L)
+        }
+
+        if (totalSeconds * 1000 < (recording.endTimeMs - recording.startTimeMs) - 30_000L) {
+            throw IOException("Time-free download was incomplete")
+        }
+        val playlist = File(root, "recording.m3u8")
+        playlist.writeText(
+            "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${ceil(longest).toInt()}\n" +
+                "#EXT-X-MEDIA-SEQUENCE:0\n$lines#EXT-X-ENDLIST\n",
+        )
+        CaptureResult(playlist, null, (totalSeconds * 1000).toLong())
     }
 
     private fun resolveMediaPlaylist(url: String, headers: Map<String, String>): String {
@@ -594,6 +663,7 @@ class RadioAutoRecordingService : Service() {
         const val CHANNEL_ID = "radio_auto_recordings"
         const val NOTIFICATION_ID = 0x8176
         const val ACTION_CANCEL = "com.music.bitchord.radio.CANCEL_RECORDING"
+        const val TIMEFREE_WINDOW_MS = 7L * 24L * 60L * 60L * 1000L
         const val END_TAIL_MS = 45_000L
         const val AUTH_REFRESH_MS = 55L * 60L * 1000L
         const val COPY_BUFFER_SIZE = 128 * 1024

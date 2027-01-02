@@ -41,21 +41,36 @@ object RadioRepository {
         updatePlaybackSession: Boolean = true,
     ): LiveStream = withContext(Dispatchers.IO) {
         ensureNetworkAllowed()
-        val candidateAreas = buildList {
-            if (preferredAreaId in station.areaIds) add(preferredAreaId)
-            addAll(station.areaIds.filterNot { it == preferredAreaId })
-        }
-        val session = candidateAreas.asSequence()
-            .mapNotNull(sessions::get)
-            .firstOrNull { System.currentTimeMillis() - it.createdAtMs < SESSION_MAX_AGE_MS }
-            ?: authenticate(candidateAreas.firstOrNull() ?: preferredAreaId)
+        requireStationInArea(station, preferredAreaId)
+        val session = sessionFor(preferredAreaId)
         val streamUrl = buildLiveStreamUrl(station.id)
         val headers = mapOf(
             "X-Radiko-AuthToken" to session.token,
-            "X-Radiko-AreaId" to session.areaId,
+            "X-Radiko-AreaId" to preferredAreaId,
         )
         if (updatePlaybackSession) RadioPlaybackSession.setHeaders(headers)
-        LiveStream(station, streamUrl, headers, session.areaId)
+        LiveStream(station, streamUrl, headers, preferredAreaId)
+    }
+
+    /** Prepare a time-free stream using the area the user selected in the app. */
+    suspend fun prepareTimefree(station: Station, areaId: String): LiveStream = withContext(Dispatchers.IO) {
+        ensureNetworkAllowed()
+        requireStationInArea(station, areaId)
+        val session = sessionFor(areaId)
+        val xml = getText("https://radiko.jp/v3/station/stream/pc_html5/${Uri.encode(station.id)}.xml")
+        val url = Regex("""<url\b([^>]*)>([\s\S]*?)</url>""").findAll(xml).firstNotNullOfOrNull { match ->
+            val attributes = parseAttributes(match.groupValues[1])
+            if (attributes["areafree"] == "0" && attributes["timefree"] == "1") {
+                extractTag(match.groupValues[2], "playlist_create_url")
+            } else {
+                null
+            }
+        }?.takeIf(::isHttpsUrl) ?: throw IOException("Time-free stream is unavailable in the selected area")
+        val headers = mapOf(
+            "X-Radiko-AuthToken" to session.token,
+            "X-Radiko-AreaId" to areaId,
+        )
+        LiveStream(station, url, headers, areaId)
     }
 
     suspend fun fetchWeeklyPrograms(stationId: String): List<ProgramEntry> = withContext(Dispatchers.IO) {
@@ -162,7 +177,7 @@ object RadioRepository {
             ?: throw IOException("Radio authentication returned an invalid key length")
         val partialKey = runCatching { PartialKeyGenerator.generate(offset, length) }
             .getOrElse { throw IOException("Radio authentication key was invalid", it) }
-        val auth2 = request("https://radiko.jp/v2/api/auth2") {
+        request("https://radiko.jp/v2/api/auth2") {
             header("X-Radiko-App", appName)
             header("X-Radiko-App-Version", device.appVersion)
             header("X-Radiko-Device", device.device)
@@ -173,10 +188,21 @@ object RadioRepository {
             header("X-Radiko-Connection", "wifi")
             header("User-Agent", device.userAgent)
         }
-        val resolvedArea = Regex("JP\\d{1,2}").find(auth2.body)?.value ?: areaId
-        return CachedSession(token, resolvedArea, System.currentTimeMillis()).also { cached ->
+        // Keep the app's selected area as the session identity. Do not replace it
+        // with the area returned by the service, which may be inferred from IP.
+        return CachedSession(token, areaId, System.currentTimeMillis()).also { cached ->
             sessions[areaId] = cached
-            sessions[resolvedArea] = cached
+        }
+    }
+
+    private suspend fun sessionFor(areaId: String): CachedSession =
+        sessions[areaId]
+            ?.takeIf { it.areaId == areaId && System.currentTimeMillis() - it.createdAtMs < SESSION_MAX_AGE_MS }
+            ?: authenticate(areaId)
+
+    private fun requireStationInArea(station: Station, areaId: String) {
+        if (!areaId.matches(Regex("JP\\d{1,2}")) || areaId !in station.areaIds) {
+            throw IOException("Station is outside the selected radio area")
         }
     }
 
